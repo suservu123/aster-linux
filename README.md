@@ -8,7 +8,7 @@ Thay màn Home trong Game Mode của Steam bằng màn Home theo phong cách [As
 
 ## Cài đặt
 
-1. Tải `aster-linux.zip` ở trang Releases về máy Linux. Repo riêng tư nên cần đăng nhập GitHub.
+1. Tải [aster-linux.zip](https://github.com/suservu123/aster-linux/releases/download/v0.1.0/aster-linux.zip) về máy Linux.
 2. Trong Game Mode, mở menu `…` → Decky → bánh răng → bật **Developer mode**.
 3. Mở tab **Developer** → **Install Plugin from ZIP File** → chọn file vừa tải.
 
