@@ -1,0 +1,94 @@
+// Everything read from Steam's own UI stores. They are internal and change between client
+// versions, so each call is optional and artwork always ends in a public CDN address.
+
+const steam = globalThis as any;
+const SHORTCUT = 1073741824;
+const SHELF_SIZE = 20;
+
+export interface Game {
+  id: number;
+  name: string;
+  installed: boolean;
+  shortcut: boolean;
+  minutes: number;
+  lastPlayed: number;
+  score: number;
+  covers: string[];
+  /** Steam's own object for the app. */
+  app: any;
+}
+
+const cdn = (id: number, file: string) => `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/${file}`;
+
+export function toGame(app: any): Game {
+  const store = steam.appStore;
+  const shortcut = app.app_type === SHORTCUT;
+  return {
+    id: app.appid,
+    name: app.display_name,
+    installed: !!app.installed,
+    shortcut,
+    minutes: app.minutes_playtime_forever || 0,
+    lastPlayed: app.rt_last_time_played || 0,
+    score: app.metacritic_score || 0,
+    covers: [
+      ...(store?.GetCustomVerticalCapsuleURLs?.(app) ?? []),
+      ...(shortcut ? [] : [
+        ...(store?.GetCachedVerticalCapsuleURL?.(app) ?? []),
+        store?.GetVerticalCapsuleURLForApp?.(app),
+        cdn(app.appid, "library_600x900.jpg"),
+      ]),
+    ].filter(Boolean),
+    app,
+  };
+}
+
+/** Recent games first, without tools, soundtracks or anything the user hid. */
+export function readShelf(): Game[] {
+  const collections = steam.collectionStore;
+  const apps: any[] = collections?.allRecentAppsCollection?.allApps ?? collections?.allGamesCollection?.allApps ?? [];
+  const shown: Game[] = [];
+  for (const app of apps) {
+    if (app.app_type !== 1 && app.app_type !== SHORTCUT) continue;
+    if (app.visible_in_game_list === false || collections.BIsHidden?.(app.appid)) continue;
+    if (!app.installed && !app.rt_last_time_played) continue;
+    shown.push(toGame(app));
+    if (shown.length === SHELF_SIZE) break;
+  }
+  return shown;
+}
+
+export interface Details {
+  heroes: string[];
+  logos: string[];
+  achievements?: { done: number; total: number };
+}
+
+export async function readDetails({ app, id, shortcut }: Game): Promise<Details> {
+  const store = steam.appDetailsStore;
+  // Steam answers from its cache; a game it knows nothing about would never answer.
+  const details = await Promise.race([
+    Promise.resolve(store?.RequestAppDetails?.(id)).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(resolve, 3000, null)),
+  ]);
+  const { nAchieved, nTotal } = details?.achievements ?? {};
+  return {
+    heroes: [
+      ...(steam.appStore?.GetCustomHeroImageURLs?.(app) ?? []),
+      ...(shortcut ? [] : [store?.GetHeroImage?.(app)?.strHeroURL, cdn(id, "library_hero.jpg")]),
+    ].filter(Boolean),
+    logos: [
+      ...(steam.appStore?.GetCustomLogoImageURLs?.(app) ?? []),
+      ...(shortcut ? [] : [
+        ...(store?.GetLogoImagesForAppId?.(id, app.local_cache_version, app.rt_store_asset_mtime)?.rgLogoImages ?? []),
+        cdn(id, "logo.png"),
+      ]),
+    ].filter(Boolean),
+    achievements: nTotal > 0 ? { done: nAchieved ?? 0, total: nTotal } : undefined,
+  };
+}
+
+export function play({ app }: Game) {
+  // 100: launched from the library's main button.
+  steam.SteamClient.Apps.RunGame(app.GetGameID?.() ?? app.gameid, "", -1, 100);
+}

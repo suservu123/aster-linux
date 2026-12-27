@@ -1,0 +1,11 @@
+{
+  "name": "Aster",
+  "author": "aster-linux, based on Aster by LoZazaMastro",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["library", "home", "trailer"],
+    "description": "Aster's Home screen for Steam Game Mode: full-screen art, game logo, cover shelf, playtime and trailers.",
+    "image": ""
+  }
+}
