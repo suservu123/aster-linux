@@ -49,6 +49,11 @@ export function toGame(app: any): Game {
   };
 }
 
+export function gameById(id: number): Game | null {
+  const app = steam.appStore?.GetAppOverviewByAppID?.(id);
+  return app ? toGame(app) : null;
+}
+
 /** Recent games first, without tools, soundtracks or anything the user hid. */
 export function readShelf(): Game[] {
   const collections = steam.collectionStore;

@@ -3,10 +3,12 @@
 // Every variable needs the prefix: Steam registers short names with a type, such as --r as an <angle>.
 const rem = (n: number) => `calc(var(--aster-r) * ${n})`;
 
-/** For the Home alone, not the launch effect, which is always mounted: Steam's bottom bar gives its room to the picture, and its corner icons stay. */
+/** For the Home alone, not the launch effect, which is always mounted: Steam's bottom bar gives its room to the picture, and .corner stands in for its icons. */
 export const barsCss = `
 #Footer { display: none !important; }
-#header { --gamepadui-header-opacity: 1 !important; --gamepadui-header-background-opacity: 0 !important; }
+/* Steam's own corner comes back while it has the focus, with everything that can be pressed there. */
+#header:not(:has(.gpfocus)) { --gamepadui-header-opacity: 0 !important; --gamepadui-header-background-opacity: 0 !important; }
+:root:has(#header .gpfocus) .aster-home .corner { opacity: 0; }
 `;
 
 export const css = `
@@ -37,10 +39,59 @@ export const css = `
   linear-gradient(0deg, rgb(11 11 12 / .97) 0%, rgb(11 11 12 / .7) 24%, rgb(11 11 12 / 0) 50%); }
 .aster-home .bg-grain { opacity: .05; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 
-.aster-home .eye { position: absolute; z-index: 1; top: 20px; width: 38px; height: 38px; transform: translateY(-50%); transition: right .3s ease; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .5)); }
-.aster-home .eye svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform .1s ease; }
-.aster-home .eye.is-blinking svg { transform: scaleY(.08); }
+.aster-home .corner { position: absolute; z-index: 1; top: 0; right: ${rem(4.5)}; height: ${rem(5)}; display: flex; align-items: center; gap: ${rem(1.5)}; white-space: nowrap; color: var(--aster-ink); font-variant-numeric: tabular-nums; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .55)); transition: opacity .25s ease; }
+.aster-home .corner-date { font-size: ${rem(1.05)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--aster-ink-2); }
+.aster-home .corner-time { font-size: ${rem(1.9)}; font-weight: 420; letter-spacing: -.02em; }
+.aster-home .corner-net { display: flex; }
+.aster-home .corner-net svg { width: ${rem(2)}; height: ${rem(2)}; }
+.aster-home .corner-battery { display: flex; align-items: center; gap: ${rem(0.6)}; font-size: ${rem(1.25)}; font-weight: 600; }
+.aster-home .corner-battery svg { width: ${rem(2.5)}; }
+.aster-home .corner-level { fill: currentColor; }
+.aster-home .is-charging .corner-level { fill: var(--aster-accent); }
+.aster-home .is-low .corner-level { fill: #ff5d52; }
+.aster-home .corner-bolt { fill: #fff; stroke: #0b0b0c; stroke-width: 1.4; paint-order: stroke; }
+.aster-home .eye { position: relative; width: ${rem(2.7)}; height: ${rem(2.7)}; margin-right: ${rem(0.4)}; }
+.aster-home .eye-face { display: block; width: 100%; height: 100%; overflow: visible; }
+/* The white arc is the eyelid: its inner edge sweeps sideways across the dot and back. */
+.aster-home .eye-lid { transform-origin: 50px 50px; }
+.aster-home .eye-lid path { d: path("M50 0C77.6 0 100 22.4 100 50S77.600 100 50 100V82.500C68 82.500 82.500 68 82.500 50S68 17.500 50 17.500Z"); transition: d .15s ease-out, opacity .5s ease; }
+.aster-home .eye.is-blinking .eye-lid path { d: path("M50 0C77.6 0 100 22.4 100 50S77.600 100 50 100V82.500C32 82.500 17.500 68 17.500 50S32 17.500 50 17.500Z"); transition: d .1s ease-in, opacity .5s ease; }
 .aster-home .eye-dot { transition: transform .16s ease-out; }
+.aster-home .eye mask .eye-dot { transition: transform .16s ease-out, r .1s ease; }
+.aster-home .eye.is-blinking mask .eye-dot { r: 0; transition-duration: .16s, .04s; }
+.aster-home .eye.is-blinking .eye-dot { transform: none !important; }
+.aster-home .eye { transition: width .4s var(--aster-rail), height .4s var(--aster-rail); }
+.aster-home .eye.is-loading { width: ${rem(3.8)}; height: ${rem(3.8)}; }
+.aster-home .is-loading .eye-mark { opacity: 0; transition: opacity .3s ease; }
+.aster-home .eye-load { transform-origin: 50px 50px; animation: aster-eye-load .7s var(--aster-rail) both; }
+.aster-home :is(.eye-track, .eye-ring) { fill: none; stroke: #fff; stroke-width: 11; }
+.aster-home .lid-colour { opacity: 0; }
+.aster-home .is-coloured .lid-colour { opacity: 1; }
+.aster-home .is-coloured .eye-ring { stroke: url(#aster-lid); }
+.aster-home .eye-track { opacity: .25; }
+.aster-home .eye-ring { transform-origin: 50px 50px; transform: rotate(-90deg); transition: stroke-dasharray 1s linear, stroke .3s ease; }
+.aster-home .is-loading.is-paused .eye-ring { stroke: var(--aster-accent); }
+.aster-home .eye-pause { opacity: 0; transition: opacity .3s ease; fill: rgb(11 11 12 / .62); stroke: #fff; stroke-width: 9; stroke-linecap: round; }
+.aster-home .eye-pause circle { stroke: none; }
+.aster-home .is-paused .eye-pause { opacity: 1; }
+/* The beat: down on one, up on two, leaning a little to each side. */
+.aster-home .is-near .eye-face { animation: aster-eye-dance 1s ease-in-out infinite; }
+.aster-home .eye-note { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; color: var(--aster-accent); opacity: 0; animation: aster-note 2.4s ease-out infinite; }
+.aster-home .note-0 { --aster-x: -52px; --aster-y: 6px; }
+.aster-home .note-1 { --aster-x: 40px; --aster-y: 52px; animation-delay: .6s; color: #fff; }
+.aster-home .note-2 { --aster-x: -46px; --aster-y: 48px; animation-delay: 1.2s; color: #9fb0ff; }
+.aster-home .note-3 { --aster-x: -8px; --aster-y: 64px; animation-delay: 1.8s; }
+@keyframes aster-eye-dance {
+  0%, 100% { transform: none; } 15%, 65% { transform: translateY(5px) scale(1.08, .9); }
+  32% { transform: translateY(-1px) rotate(-10deg) scale(.98, 1.05); } 82% { transform: translateY(-1px) rotate(10deg) scale(.98, 1.05); }
+}
+@keyframes aster-note {
+  0% { opacity: 0; transform: translate(calc(var(--aster-x) * .6), calc(var(--aster-y) * .45)) scale(.4); } 18% { opacity: 1; }
+  45% { transform: translate(calc(var(--aster-x) * .8), calc(var(--aster-y) * .7)) rotate(-16deg) scale(1); }
+  70% { opacity: 1; transform: translate(calc(var(--aster-x) * .95), calc(var(--aster-y) * .85)) rotate(14deg) scale(1.05); }
+  100% { opacity: 0; transform: translate(var(--aster-x), var(--aster-y)) rotate(-8deg) scale(.9); }
+}
+@keyframes aster-eye-load { from { opacity: 0; transform: rotate(-200deg) scale(.7); } }
 .aster-home .hero {
   position: absolute; left: ${rem(4.5)}; top: ${rem(8)}; width: ${rem(74)};
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
@@ -85,6 +136,17 @@ export const css = `
 .aster-home .btn-play { min-width: ${rem(16)}; padding: 0 ${rem(2.4)}; }
 .aster-home .btn-round { width: ${rem(4.6)}; }
 .aster-home .btn.is-focused { transform: scale(1.05); background: var(--aster-ink); color: #0b0b0c; box-shadow: 0 0 ${rem(1.1)} color-mix(in oklab, var(--aster-accent) 30%, transparent); }
+.aster-home .btn-load { width: ${rem(36)}; padding: 0 ${rem(1.8)}; justify-content: flex-start; }
+.aster-home .btn-load.is-focused { transform: scale(1.02); background: rgb(28 28 31 / .9); color: var(--aster-ink); box-shadow: 0 0 0 2px var(--aster-accent), 0 0 ${rem(1.4)} color-mix(in oklab, var(--aster-accent) 30%, transparent); }
+.aster-home .load-bar { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.aster-home .load-fill { position: absolute; inset: 0; transform-origin: 0 50%; background: linear-gradient(90deg, rgb(84 104 208 / .45), rgb(84 104 208 / .95)); transition: transform 1s linear, filter .3s ease; overflow: hidden; }
+.aster-home .load-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .28), transparent); animation: aster-sheen 2.2s ease-in-out infinite; }
+.aster-home .is-held .load-fill { filter: grayscale(1); }
+.aster-home .is-held .load-fill::after { display: none; }
+.aster-home .btn-load > :not(.load-bar, .load-note) { position: relative; }
+.aster-home .load-percent { margin-left: auto; font-size: ${rem(1.7)}; font-variant-numeric: tabular-nums; }
+.aster-home .load-note { position: absolute; left: ${rem(0.3)}; top: calc(100% + var(--aster-r) * .7); font-size: ${rem(1.05)}; font-weight: 600; color: var(--aster-ink-2); font-variant-numeric: tabular-nums; }
+@keyframes aster-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .aster-home .btn-tip { position: absolute; top: calc(100% + var(--aster-r) * .5); font-size: ${rem(1)}; font-weight: 600; color: var(--aster-ink); }
 .aster-home .page-info { position: absolute; left: ${rem(4.5)}; bottom: ${rem(14.4)}; transition: opacity .3s ease, transform .5s var(--aster-rail); width: ${rem(58)}; max-width: 62vw; animation: aster-rise .5s var(--aster-rail) both; }
 .aster-home .page-about { margin: 0 0 ${rem(0.9)}; font-size: ${rem(1.25)}; line-height: 1.4; color: var(--aster-ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

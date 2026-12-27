@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { played } from "../src/playtime.ts";
-import { pickArticle, stillsOf } from "../src/storeInfo.ts";
+import { parseYouTube, pickArticle, stillsOf } from "../src/storeInfo.ts";
 
 const page = (index: number, title: string, description?: string) => ({ index, title, description, extract: `${title} is a game.` });
 const body = (...pages: object[]) => ({ query: { pages: Object.fromEntries(pages.map((p, i) => [i, p])) } });
@@ -22,4 +22,11 @@ test("time asleep is not counted as played", () => {
   assert.equal(played(30_000), 30);
   assert.equal(played(3_600_000), 0);
   assert.equal(played(-5), 0);
+});
+
+test("another game of the series is left out when the whole name is found", () => {
+  const video = (id: string, title: string) => `"videoRenderer":{"videoId":"${id}","title":{"runs":[{"text":"${title}"}]},"lengthText":{"simpleText":"2:30"}}`;
+  const page = [video("aaaaaaaaaaa", "The Legend of Zelda: Tears of the Kingdom Trailer"), video("bbbbbbbbbbb", "The Legend of Zelda: Breath of the Wild Trailer"),
+    video("ccccccccccc", "The Legend of Zelda - Breath of the Wild trailer")].join("");
+  assert.deepEqual(parseYouTube(page, "The Legend of Zelda: Breath of the Wild").map((one) => one.youtube), ["bbbbbbbbbbb"]);
 });

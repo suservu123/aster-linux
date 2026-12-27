@@ -49,7 +49,7 @@ async function find(win: SteamWindow, game: Game, youtube: boolean): Promise<Sto
   if (!trailers.length && !article) return info;
   return {
     features: [], genres: [], ...info, about: info?.about || article?.about || "", facts: info?.facts ?? (article ? [article.kind, "Wikipedia"] : []),
-    trailers, media: [...trailers, ...(info?.media.length ? info.media : stillsOf(trailers))],
+    trailers, media: [...trailers.slice(0, 3), ...(info?.media.length ? info.media : stillsOf(trailers.slice(0, 3))), ...trailers.slice(3, 5)],
   };
 }
 

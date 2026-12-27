@@ -1,17 +1,20 @@
 // Aster's Home (src/views/Home.tsx in LoZazaMastro/Aster), rebuilt on Steam's own data and focus.
 import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { gameColours } from "./colours";
+import { Corner } from "./Corner";
 import { diskSize, lastPlayed, playedTime } from "./format";
-import { Eye, lookAt } from "./Eye";
+import { watchDownloads, type Download } from "./downloads";
+import { cheer, Eye, lookAt, sulk } from "./Eye";
 import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
 import { locale, t } from "./i18n";
 import { CALENDAR, CLOCK, DISK, STAR, THUMB, TROPHY } from "./icons";
 import { cancelCurrent, isLaunching, launch } from "./Launch";
 import { loadScene, type Scene } from "./scene";
 import { useSettings } from "./settings";
-import { readShelf, type Game } from "./steam";
+import { gameById, readShelf, type Game } from "./steam";
 import { openGameMenu } from "./steamMenu";
-import { loadInfo } from "./store";
+import { get, loadInfo } from "./store";
 import type { StoreInfo } from "./storeInfo";
 import { barsCss, css } from "./style";
 import { Trailer } from "./trailer";
@@ -26,6 +29,8 @@ const FADE_MS = 1100;
 
 /** The selection survives leaving Home for a game's page and coming back. */
 let lastSelected: number | null = null;
+/** The last download the eye showed. */
+let lastLoad = 0;
 /** The game whose page is open, so that quitting it, or leaving a Steam page, comes back there. */
 let openPage: number | null = null;
 
@@ -37,7 +42,7 @@ function useShelf(): Game[] {
     const timer = setInterval(() => {
       const next = readShelf();
       setGames((now) => (signature(now) === signature(next) ? now : next));
-    }, 5000);
+    }, 2000);
     return () => clearInterval(timer);
   }, []);
   return games;
@@ -120,6 +125,18 @@ const LibraryMark = () => (
   </div>
 );
 
+/** The game's own colours once they are read; none before that. */
+function useColours(game: Game | null | undefined, root: RefObject<HTMLDivElement | null>): string[] {
+  const [found, setFound] = useState<{ id: number; colours: string[] }>();
+  const id = game?.id;
+  useEffect(() => {
+    let current = true;
+    if (game) void gameColours(root.current!.ownerDocument.defaultView!, game, get).then((colours) => current && setFound({ id: game.id, colours }));
+    return () => { current = false; };
+  }, [id]);
+  return found && found.id === id ? found.colours : [];
+}
+
 type Zone = "shelf" | "actions" | "options" | "media" | "viewer";
 
 /** The store's words about the selected game, asked for at once; its neighbours' follow, since one of them is likely next. */
@@ -178,6 +195,14 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   lastIndex.current = index;
   const game: Game | undefined = games[index];
   const scenes = useScenes(game);
+  const [downloads, setDownloads] = useState<Download[]>([]);
+  useEffect(() => watchDownloads(setDownloads), []);
+  // A download paused long ago should not hold the eye for good: only one seen running here counts.
+  const running = downloads.find((one) => one.status === "running");
+  if (running) lastLoad = running.id;
+  const load = running ?? downloads.find((one) => one.status === "paused" && one.id === lastLoad);
+  const loadGame = load && gameById(load.id);
+  const colours = useColours(loadGame ?? game, root);
   const top = scenes[scenes.length - 1];
   const info = useInfo(game, [games[index + 1], games[index - 1]], trailers && youtube, root);
   const media = info?.media ?? [];
@@ -188,14 +213,13 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     setOption(0);
     setArmed(false);
     setZone("options");
-  }) : [];
+  }, downloads.find((one) => one.id === game.id)) : [];
   const options = game && zone === "options" ? optionsFor(game) : [];
   const playable = game?.installed ? game : undefined;
 
   const select = (next: number) => {
     lastSelected = games[next]?.id ?? LIBRARY;
     setDirection(next > index ? "r" : "l");
-    lookAt(next > index ? 1 : -1, 0.5);
     setSelected(lastSelected);
   };
   const open = (at: number) => {
@@ -217,6 +241,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   };
   const press = () => {
     if (isLaunching()) return;
+    cheer();
     if (zone === "shelf") open(index);
     else if (zone === "actions") actions[clamp(button, actions.length)]?.run();
     else if (zone === "options") pick(option);
@@ -224,10 +249,12 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   };
   const back = () => {
     if (isLaunching()) {
+      sulk();
       cancelCurrent();
       return true;
     }
     if (!page) return false;
+    sulk();
     if (zone === "actions" || zone === "media") {
       openPage = null;
       remember();
@@ -239,11 +266,12 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const onDirection = (event: GamepadEvent) => {
     if (isLaunching()) return true;
     const key = event.detail.button;
+    const down = key === GamepadButton.DIR_UP ? -1 : key === GamepadButton.DIR_DOWN ? 1 : 0;
     const step = key === GamepadButton.DIR_LEFT ? -1 : key === GamepadButton.DIR_RIGHT ? 1 : 0;
+    lookAt(step, down);
     if (zone === "options") {
-      const move = key === GamepadButton.DIR_UP ? -1 : key === GamepadButton.DIR_DOWN ? 1 : 0;
-      if (move) {
-        setOption((now) => clamp(now + move, options.length));
+      if (down) {
+        setOption((now) => clamp(now + down, options.length));
         setArmed(false);
       }
       return true;
@@ -275,7 +303,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
         <div className="bg-page-shade" />
         <div className="bg-grain" />
       </div>
-      {zone !== "viewer" && <Eye />}
+      {zone !== "viewer" && <Corner><Eye load={load} images={loadGame?.covers ?? []} colours={colours} tinted={page} /></Corner>}
       {scenes.map((scene) => (
         <div key={scene.serial} className={`hero-layer${scene === top && scene.game.id === game?.id ? "" : " is-leaving"}`}>
           <Hero {...scene} info={scene.game.id === game?.id ? info : undefined} page={page} />
@@ -295,7 +323,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
         onOKActionDescription={page ? t("select") : t("open")}
         onCancelButton={back}
         onCancelActionDescription={page ? t("back") : undefined}
-        onSecondaryButton={playable && (() => { if (!isLaunching()) launch(playable); })}
+        onSecondaryButton={playable && (() => { if (!isLaunching()) { cheer(); launch(playable); } })}
         onSecondaryActionDescription={playable && t("play")}
       >
         <div className="shelf" role="listbox" data-dir={direction}>

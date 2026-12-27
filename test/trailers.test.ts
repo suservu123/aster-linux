@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDuration, pickDashUrl, planClip } from '../src/trailers.ts';
+import { deal, parseDuration, pickDashUrl, planClip } from '../src/trailers.ts';
 
 const MPD = `<?xml version='1.0'?><MPD mediaPresentationDuration="PT1M45.6S" maxSegmentDuration="PT3.0S"><Period>
 <AdaptationSet id="0" contentType="video"><Representation id="0" mimeType="video/mp4" width="940">
@@ -57,4 +57,17 @@ test('trailer curto não pede pedaços além do fim', () => {
 test('recusa manifesto fora da Steam ou malformado', () => {
   assert.equal(planClip('https://evil.example.com/dash.mpd', MPD, 30), null);
   assert.equal(planClip(URL, '<MPD></MPD>', 30), null);
+});
+
+test("every trailer is played once before any comes again, and never the same twice in a row", () => {
+  const all = ["a", "b", "c", "d"], seen = new Set<string>();
+  const played = Array.from({ length: 40 }, () => {
+    const [next] = deal(all, seen);
+    seen.delete(next);
+    seen.add(next);
+    return next;
+  });
+  assert.equal(new Set(played.slice(0, 4)).size, 4);
+  assert.ok(played.every((one, i) => one !== played[i - 1]));
+  assert.deepEqual(deal(["a"], new Set(["a"])), ["a"]);
 });

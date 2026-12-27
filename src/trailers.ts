@@ -26,6 +26,15 @@ export function pickDashUrl(body: any, appId: string): string | null {
   return null;
 }
 
+/** A random order, those not in `seen` first; once all were seen it starts over, but never with the last one again. */
+export function deal<T>(items: T[], seen: Set<T>, random = Math.random): T[] {
+  if (items.every((item) => seen.has(item))) {
+    const last = [...seen].filter((item) => items.includes(item)).pop();
+    items.forEach((item) => item !== last && seen.delete(item));
+  }
+  return items.map((item) => ({ item, at: random() + (seen.has(item) ? 1 : 0) })).sort((a, b) => a.at - b.at).map(({ item }) => item);
+}
+
 /** "PT1M45.6S" -> 105.6 */
 export function parseDuration(value: string | undefined): number {
   const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(value ?? '');

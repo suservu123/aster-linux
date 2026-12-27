@@ -8,8 +8,8 @@
   const ids = query.get("v").split(",");
   const silent = query.get("mute") === "1";
   const LOUD = 50;
-  const tell = (state) => parent.postMessage({ aster: state }, "*");
   let at = 0, failed = 0, started = false, shown = false, held = false, player, fade;
+  const tell = (state) => parent.postMessage({ aster: state, id: ids[at] }, "*");
   const fadeTo = (goal, ms, then) => {
     clearInterval(fade);
     const from = player.getVolume(), start = performance.now();

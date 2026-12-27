@@ -3,7 +3,7 @@ import type { Game } from "./steam";
 import { get, loadInfo, type SteamWindow } from "./store";
 import type { Media } from "./storeInfo";
 import { currentSettings } from "./settings";
-import { planClip } from "./trailers";
+import { deal, planClip } from "./trailers";
 import { upscale } from "./upscale";
 
 /** Long enough to run along the shelf without asking for every game's trailer. */
@@ -88,9 +88,13 @@ async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, so
   media.endOfStream();
 }
 
+/** Trailers played since Steam started, the latest last. */
+const seen = new Set<string>();
+const mark = (trailer: string) => void (seen.delete(trailer), seen.add(trailer));
+
 interface Playlist { find: () => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number }
 
-/** Plays trailers one after the other, over and over, in `host` until the returned function is called. */
+/** Plays trailers one after the other in a random order, over and over, in `host` until the returned function is called. */
 function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () => void {
   const doc = host.ownerDocument;
   const win = doc.defaultView!;
@@ -98,7 +102,9 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
 
   const playSteam = (urls: string[], signal: AbortSignal, from: number) => {
     let failed = 0;
-    const play = async (at: number, notBefore: number) => {
+    const play = async (notBefore: number) => {
+      const [url] = deal(urls, seen);
+      mark(url);
       // The video and its sharper copy fade as one.
       const film = doc.createElement("div");
       film.className = "film";
@@ -122,7 +128,7 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
       };
       signal.addEventListener("abort", gone, { once: true });
       const next = () => {
-        void play((at + 1) % urls.length, performance.now() + BETWEEN_MS);
+        void play(performance.now() + BETWEEN_MS);
       };
       video.muted = !sound;
       video.volume = 0;
@@ -164,7 +170,7 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
       };
       host.append(film);
       try {
-        await stream(win, video, urls[at], sound, over.signal);
+        await stream(win, video, url, sound, over.signal);
       } catch (error) {
         if (over.signal.aborted) return;
         console.warn("[Aster] trailer stopped", error);
@@ -172,7 +178,7 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
         if (++failed < urls.length) next();
       }
     };
-    void play(0, from);
+    void play(from);
   };
 
   const playYouTube = async (ids: string[], signal: AbortSignal) => {
@@ -189,12 +195,13 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
       Object.assign(frame.style, { width: `${across}px`, height: `${across * 9 / 16 + 240}px`, transform: `translate(-50%, -50%) scale(${cover / across})` });
     };
     fit();
-    frame.src = `${new URL("player.html", import.meta.url).href}?v=${ids.join()}&mute=${sound ? 0 : 1}`;
+    frame.src = `${new URL("player.html", import.meta.url).href}?v=${deal(ids, seen).join()}&mute=${sound ? 0 : 1}`;
     const listen = ({ source, data }: MessageEvent) => {
       if (source !== frame.contentWindow) return;
       if (data?.aster === "playing") {
         if (held) return frame.contentWindow?.postMessage("pause", "*");
         frame.classList.add("is-shown");
+        mark(data.id);
       }
       if (data?.aster === "stalled" && step < WIDTHS.length - 1) {
         step++;

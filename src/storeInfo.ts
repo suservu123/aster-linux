@@ -9,7 +9,7 @@ export interface StoreInfo {
   features: string[];
   genres: string[];
   media: Media[];
-  /** Played one after the other behind the game. */
+  /** All of them, played in a random order behind the game. */
   trailers: Media[];
 }
 
@@ -25,14 +25,14 @@ export function parseStore(body: any, id: number): StoreInfo | null {
   const trailers: Media[] = list(data.movies).flatMap((movie) => {
     const dash = dashOf(movie);
     return dash ? [{ title: movie.name ?? "", thumb: movie.thumbnail ?? "", dash }] : [];
-  }).sort((a, b) => Number(b.dash === main) - Number(a.dash === main)).slice(0, 5);
+  }).sort((a, b) => Number(b.dash === main) - Number(a.dash === main));
   const shots = list(data.screenshots).flatMap((shot) => (shot?.path_full ? [{ title: "", thumb: shot.path_thumbnail ?? shot.path_full, full: shot.path_full }] : []));
   return {
     about: data.short_description ?? "",
     facts: [data.developers?.[0], data.publishers?.[0], data.release_date?.date].filter((fact, i, all) => fact && all.indexOf(fact) === i),
     features: names(data.categories).slice(0, 5),
     genres: names(data.genres).slice(0, 3),
-    media: [...trailers.slice(0, 2), ...shots.slice(0, 10), ...trailers.slice(2)],
+    media: [...trailers.slice(0, 2), ...shots.slice(0, 10), ...trailers.slice(2, 5)],
     trailers,
   };
 }
@@ -65,10 +65,10 @@ export function pickArticle(body: any, name: string): { about: string; kind: str
 export const stillsOf = (trailers: Media[]): Media[] => trailers.flatMap(({ youtube }) =>
   (youtube ? [1, 2, 3].map((n) => ({ title: "", thumb: `https://i.ytimg.com/vi/${youtube}/mq${n}.jpg`, full: `https://i.ytimg.com/vi/${youtube}/maxres${n}.jpg` })) : []));
 
-/** Up to three short videos called a trailer, and of this game, from a YouTube results page. */
+/** Up to eight short videos called a trailer, and of this game, from a YouTube results page. */
 export function parseYouTube(html: string, name: string): Media[] {
   const wanted = words(cleanName(name));
-  return html.split('"videoRenderer":{"videoId":"').slice(1).flatMap((part) => {
+  const found = html.split('"videoRenderer":{"videoId":"').slice(1).flatMap((part) => {
     const id = /^[\w-]{11}(?=")/.exec(part)?.[0];
     const raw = /"title":\{"runs":\[\{"text":("(?:[^"\\]|\\.)*")/.exec(part)?.[1];
     const length = /"lengthText":\{.{0,160}?"simpleText":"([\d:]+)"/.exec(part)?.[1];
@@ -77,6 +77,11 @@ export function parseYouTube(html: string, name: string): Media[] {
     const said = new Set(words(title));
     const [seconds = 0, minutes = 0, hours = 0] = length.split(":").reverse().map(Number);
     const fits = said.has("trailer") && wanted.filter((word) => said.has(word)).length * 2 > wanted.length;
-    return fits && hours * 3600 + minutes * 60 + seconds <= 600 ? [{ title, thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, youtube: id }] : [];
-  }).slice(0, 3);
+    return fits && hours * 3600 + minutes * 60 + seconds <= 600 ? [{ whole: wanted.every((word) => said.has(word)), title, thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, youtube: id }] : [];
+  });
+  // Half a name may be another game of the series: only when nothing carries all of it.
+  const whole = found.filter((one) => one.whole);
+  return (whole.length ? whole : found.slice(0, 3))
+    .filter((one, i, all) => all.findIndex(({ title }) => same(words(title), words(one.title))) === i)
+    .slice(0, 8).map(({ whole: _, ...media }) => media);
 }

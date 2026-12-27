@@ -1,7 +1,10 @@
 // Aster's game page (src/views/Details.tsx), opened in place over the Home: actions, what the game is, trailers and pictures.
 import { ConfirmModal, Navigation, showModal } from "@decky/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { t } from "./i18n";
+import { toggleDownload, type Download } from "./downloads";
+import { sulk } from "./Eye";
+import { diskSize, playedTime, speedOf } from "./format";
+import { locale, t } from "./i18n";
 import { STOP, TROPHY, icon } from "./icons";
 import { launch } from "./Launch";
 import { install, isRunning, quit, uninstall, type Game } from "./steam";
@@ -10,20 +13,24 @@ import { Movie } from "./trailer";
 
 const PLAY = <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z" /></svg>;
 
-export interface Action { label: string; icon?: ReactNode; run: () => void; confirm?: boolean }
+export interface Action { label: string; icon?: ReactNode; run: () => void; confirm?: boolean; load?: Download }
+const PAUSE = icon(<path d="M9 6v12M15 6v12" strokeWidth="3" />);
 const go = (path: string) => () => Navigation.Navigate(path);
 
 /** The row of buttons; the last one opens the options. */
-export function actionsFor(game: Game, achievements: boolean, openOptions: () => void): Action[] {
+export function actionsFor(game: Game, achievements: boolean, openOptions: () => void, load?: Download): Action[] {
   const main = !game.installed ? { label: t("install"), run: () => install(game) }
     : isRunning(game) ? { label: t("resume"), run: go("/apprunning") }
     : { label: t("play"), run: () => launch(game) };
+  // An installed game with an update that waits can still be played.
+  const loading: Action | null = load && (!game.installed || load.status === "running")
+    ? { label: t(load.status), icon: load.status === "running" ? PAUSE : PLAY, run: () => toggleDownload(load), load } : null;
   return [
-    { ...main, icon: game.installed ? PLAY : icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />) },
+    loading ?? { ...main, icon: game.installed ? PLAY : icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />) },
     // Steam draws nothing at /achievements itself.
     ...(achievements ? [{ label: t("achievements"), run: go(`/library/app/${game.id}/achievements/my/individual`), icon: TROPHY }] : []),
     ...(isRunning(game) ? [{ label: t("exit"), icon: STOP,
-      run: () => void showModal(<ConfirmModal strTitle={`${t("exit")}: ${game.name}`} strDescription={t("exitSure")} strOKButtonText={t("exit")} onOK={() => quit(game)} />) }] : []),
+      run: () => void showModal(<ConfirmModal strTitle={`${t("exit")}: ${game.name}`} strDescription={t("exitSure")} strOKButtonText={t("exit")} onOK={() => { sulk(); quit(game); }} />) }] : []),
     { label: t("options"), run: openOptions, icon: icon(<path d="M5 7h14M5 12h14M5 17h14" />) },
   ];
 }
@@ -50,6 +57,10 @@ export const Options = ({ items, at, armed, onPick }: { items: Action[]; at: num
 /** The store escapes its text; DOMParser reads it without running anything. */
 const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 
+const loadNote = ({ done, total, speed, seconds }: Download) => [
+  total > 0 && `${diskSize(done, locale)} / ${diskSize(total, locale)}`, speed > 0 && speedOf(speed, locale), seconds > 0 && `${playedTime(Math.max(1, Math.round(seconds / 60)), locale)} ${t("left")}`,
+].filter(Boolean).join("  ·  ");
+
 export function GamePage({ actions, info, action, shot, onAction, onShot }: {
   actions: Action[]; info?: StoreInfo | null;
   /** The focused button or picture, or -1. */
@@ -64,9 +75,11 @@ export function GamePage({ actions, info, action, shot, onAction, onShot }: {
     <div className={`page${shot >= 0 ? " on-shots" : ""}${info?.about ? "" : " is-bare"}`}>
       <div className="page-actions" role="toolbar">
         {actions.map((item, i) => (
-          <div key={item.label} role="button" aria-label={item.label} onClick={() => onAction(i)}
-            className={`btn ${i ? "btn-round" : "btn-play"}${i === action ? " is-focused" : ""}`}>
-            {item.icon}{i === 0 ? item.label : i === action && <span className="btn-tip">{item.label}</span>}
+          <div key={i ? item.label : "main"} role="button" aria-label={item.load ? `${item.label} ${Math.floor(item.load.percent)}%` : item.label} onClick={() => onAction(i)}
+            className={`btn ${i ? "btn-round" : item.load ? `btn-load${item.load.status === "running" ? "" : " is-held"}` : "btn-play"}${i === action ? " is-focused" : ""}`}>
+            {item.load && <div className="load-bar"><div className="load-fill" style={{ transform: `scaleX(${item.load.percent / 100})` }} /></div>}
+            {item.icon}{i === 0 ? <span>{item.label}</span> : i === action && <span className="btn-tip">{item.label}</span>}
+            {item.load && <><span className="load-percent">{Math.floor(item.load.percent)}%</span><span className="load-note">{loadNote(item.load)}</span></>}
           </div>
         ))}
       </div>
