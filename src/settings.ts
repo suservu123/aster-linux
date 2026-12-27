@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 const KEY = "aster-linux";
-const defaults = { enabled: true, trailers: true };
+const defaults = { enabled: true, trailers: true, sound: true, launch: true };
 export type Settings = typeof defaults;
 
 function load(): Settings {
@@ -25,4 +25,5 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
+export const currentSettings = () => current;
 export const useSettings = () => useSyncExternalStore(subscribe, () => current);

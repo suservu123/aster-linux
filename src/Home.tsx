@@ -3,8 +3,9 @@ import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { lastPlayed, playedTime } from "./format";
 import { locale, t } from "./i18n";
+import { loadScene, type Scene } from "./scene";
 import { useSettings } from "./settings";
-import { play, readDetails, readShelf, type Details, type Game } from "./steam";
+import { play, readShelf, type Game } from "./steam";
 import { css } from "./style";
 import { Trailer } from "./trailer";
 
@@ -31,24 +32,6 @@ function useShelf(): Game[] {
     return () => clearInterval(timer);
   }, []);
   return games;
-}
-
-const loads = (src: string) => new Promise<boolean>((resolve) => {
-  const image = new Image();
-  image.onload = () => resolve(true);
-  image.onerror = () => resolve(false);
-  image.src = src;
-});
-async function firstThatLoads(sources: string[]): Promise<string | undefined> {
-  for (const src of sources) if (await loads(src)) return src;
-  return undefined;
-}
-
-interface Scene { game: Game; details: Details; hero?: string; logo?: string }
-async function loadScene(game: Game): Promise<Scene> {
-  const details = await readDetails(game);
-  const [hero, logo] = await Promise.all([firstThatLoads(details.heroes), firstThatLoads(details.logos)]);
-  return { game, details, hero, logo };
 }
 
 type Shown = Scene & { serial: number };
@@ -92,7 +75,7 @@ function Hero({ game, details, logo }: Scene) {
     <section className="hero">
       <div className="hero-eyebrow">{notes.join(" · ")}</div>
       <div className="hero-title">
-        {logo ? <img className="hero-logo" src={logo} alt={game.name} /> : <div className="hero-name">{game.name}</div>}
+        {logo ? <img className="hero-logo" data-app={game.id} src={logo} alt={game.name} /> : <div className="hero-name">{game.name}</div>}
       </div>
       <div className="hero-stats">
         {game.minutes > 0 && <Stat value={playedTime(game.minutes, locale)} label={t("played")} />}
@@ -122,7 +105,7 @@ const LibraryMark = () => (
   </div>
 );
 
-function AsterHome({ games, trailers }: { games: Game[]; trailers: boolean }) {
+function AsterHome({ games, trailers, sound }: { games: Game[]; trailers: boolean; sound: boolean }) {
   const [selected, setSelected] = useState(lastSelected);
   const [focused, setFocused] = useState(true);
   const [direction, setDirection] = useState<"l" | "r">("r");
@@ -161,7 +144,7 @@ function AsterHome({ games, trailers }: { games: Game[]; trailers: boolean }) {
         {scenes.map((scene) => (
           <div key={scene.serial} className="bg-layer">
             {scene.hero && <div className="bg-image" style={{ backgroundImage: `url("${scene.hero}")` }} />}
-            {trailers && !scene.game.shortcut && <Trailer appId={scene.game.id} />}
+            {trailers && !scene.game.shortcut && <Trailer appId={scene.game.id} sound={sound} leaving={scene !== top} />}
           </div>
         ))}
         <div className="bg-shade" />
@@ -227,9 +210,9 @@ class Fallback extends Component<{ original: ReactNode; children: ReactNode }, {
 }
 
 function Switch({ original }: { original: ReactNode }) {
-  const { enabled, trailers } = useSettings();
+  const { enabled, trailers, sound } = useSettings();
   const games = useShelf();
-  return enabled && games.length ? <AsterHome games={games} trailers={trailers} /> : original;
+  return enabled && games.length ? <AsterHome games={games} trailers={trailers} sound={sound} /> : original;
 }
 
 export const Home = ({ original }: { original: ReactNode }) => (

@@ -1,8 +1,10 @@
 // Lógica pura do trailer: achar o vídeo na API da loja e montar a lista de pedaços DASH.
 // O CDN da Steam só publica vídeo segmentado (fMP4 em pedaços de ~3 s). Como o trailer toca mudo,
 // "init + pedaços" concatenados formam um MP4 comum que o <video> reproduz sem hls.js nem MSE.
+// Changed in aster-linux: planClip also plans the audio track and reports the MIME type, for playback through MSE.
 
 export interface ClipPlan {
+  mime: string;
   init: string;
   chunks: string[];
   seconds: number;
@@ -33,10 +35,10 @@ export function parseDuration(value: string | undefined): number {
 
 const attr = (source: string, name: string) => new RegExp('(?:^|\\s)' + name + '="([^"]*)"').exec(source)?.[1];
 
-/** Primeira variante de vídeo do manifesto, limitada a `maxSeconds` de duração. */
-export function planClip(mpdUrl: string, mpd: string, maxSeconds: number): ClipPlan | null {
+/** Primeira variante de vídeo (ou de áudio) do manifesto, limitada a `maxSeconds` de duração. */
+export function planClip(mpdUrl: string, mpd: string, maxSeconds: number, kind: "video" | "audio" = "video"): ClipPlan | null {
   if (!isSteamCdn(mpdUrl)) return null;
-  const set = /<AdaptationSet\b[^>]*contentType="video"[^>]*>([\s\S]*?)<\/AdaptationSet>/.exec(mpd)?.[1];
+  const set = new RegExp(`<AdaptationSet\\b[^>]*contentType="${kind}"[^>]*>([\\s\\S]*?)</AdaptationSet>`).exec(mpd)?.[1];
   const rep = set && /<Representation\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/Representation>/.exec(set);
   const template = rep && /<SegmentTemplate\b[^>]*>/.exec(rep[2])?.[0];
   if (!rep || !template) return null;
@@ -52,7 +54,9 @@ export function planClip(mpdUrl: string, mpd: string, maxSeconds: number): ClipP
   const fill = (pattern: string, number?: number) => base + pattern
     .replace(/\$RepresentationID\$/g, rep[1])
     .replace(/\$Number(?:%0(\d+)d)?\$/g, (_all, width) => String(number ?? 0).padStart(Number(width ?? 0), '0'));
+  const codecs = attr(rep[0].slice(0, rep[0].indexOf('>')), 'codecs') ?? (kind === "video" ? 'avc1.640028' : 'mp4a.40.2');
   return {
+    mime: `${kind}/mp4; codecs="${codecs}"`,
     init: fill(initPattern),
     chunks: Array.from({ length: count }, (_unused, index) => fill(mediaPattern, start + index)),
     seconds: Math.min(total, count * segmentSeconds),

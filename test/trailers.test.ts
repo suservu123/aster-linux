@@ -37,6 +37,14 @@ test('monta init + pedaços da primeira variante de vídeo, limitando a duraçã
   assert.equal(plan.chunks[0], base + 'chunk-stream0-00001.m4s');
   assert.equal(plan.chunks[9], base + 'chunk-stream0-00010.m4s');
   assert.equal(plan.seconds, 30);
+  assert.equal(plan.mime, 'video/mp4; codecs="avc1.640028"');
+});
+
+test('plans the audio track with the codec the manifest names', () => {
+  const plan = planClip(URL, MPD.replace('<Representation id="3"', '<Representation id="3" codecs="mp4a.40.5"'), 30, 'audio')!;
+  assert.equal(plan.mime, 'audio/mp4; codecs="mp4a.40.5"');
+  assert.ok(plan.init.endsWith('/a'));
+  assert.equal(planClip(URL, MPD.replace('contentType="audio"', 'contentType="text"'), 30, 'audio'), null);
 });
 
 test('trailer curto não pede pedaços além do fim', () => {

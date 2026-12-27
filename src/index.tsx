@@ -1,10 +1,12 @@
 import { definePlugin, routerHook } from "@decky/api";
 import { PanelSection, PanelSectionRow, ToggleField, staticClasses } from "@decky/ui";
 import { Home } from "./Home";
+import { Launch } from "./Launch";
 import { change, useSettings } from "./settings";
 import { t } from "./i18n";
 
 const ROUTE = "/library/home";
+const LAUNCH = "AsterLaunch";
 
 function Settings() {
   const settings = useSettings();
@@ -16,6 +18,14 @@ function Settings() {
       <PanelSectionRow>
         <ToggleField label={t("trailers")} description={t("trailersNote")} disabled={!settings.enabled}
           checked={settings.trailers} onChange={(trailers) => change({ trailers })} />
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ToggleField label={t("sound")} disabled={!settings.enabled || !settings.trailers}
+          checked={settings.sound} onChange={(sound) => change({ sound })} />
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ToggleField label={t("launch")} disabled={!settings.enabled}
+          checked={settings.launch} onChange={(launch) => change({ launch })} />
       </PanelSectionRow>
     </PanelSection>
   );
@@ -29,11 +39,15 @@ const Icon = () => (
 
 export default definePlugin(() => {
   const patch = routerHook.addPatch(ROUTE, (route) => ({ ...route, children: <Home original={route.children as React.ReactNode} /> }));
+  routerHook.addGlobalComponent(LAUNCH, Launch);
   return {
     name: "Aster",
     titleView: <div className={staticClasses.Title}>Aster</div>,
     content: <Settings />,
     icon: <Icon />,
-    onDismount: () => routerHook.removePatch(ROUTE, patch),
+    onDismount: () => {
+      routerHook.removePatch(ROUTE, patch);
+      routerHook.removeGlobalComponent(LAUNCH);
+    },
   };
 });

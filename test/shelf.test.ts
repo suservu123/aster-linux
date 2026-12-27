@@ -1,10 +1,10 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { lastPlayed, playedTime } from "../src/format.ts";
-import { readDetails, readShelf } from "../src/steam.ts";
+import { launchedGame, onLaunch, readDetails, readShelf } from "../src/steam.ts";
 
 const steam = globalThis as any;
-afterEach(() => { delete steam.collectionStore; delete steam.appDetailsStore; delete steam.appStore; });
+afterEach(() => { delete steam.collectionStore; delete steam.appDetailsStore; delete steam.appStore; delete steam.SteamClient; delete steam.SteamUIStore; });
 
 const app = (appid: number, extra = {}) => ({ appid, display_name: `Game ${appid}`, app_type: 1, installed: true, ...extra });
 
@@ -47,4 +47,28 @@ test("last played counts calendar days", () => {
   assert.equal(lastPlayed(at(2026, 11, 26, 23), now, "en"), "yesterday");
   assert.equal(lastPlayed(at(2026, 9, 20, 12), now, "en"), "2 months ago");
   assert.equal(lastPlayed(at(2024, 11, 1, 12), now, "en"), "2 years ago");
+});
+
+test("only launches start the effect, and a question or error from Steam ends it", () => {
+  const on: Record<string, (...args: any[]) => void> = {};
+  let handles = 0;
+  const register = (name: string) => (callback: () => void) => { on[name] = callback; handles++; return { unregister: () => handles-- }; };
+  steam.SteamClient = { Apps: { RegisterForGameActionStart: register("start"), RegisterForGameActionUserRequest: register("ask"), RegisterForGameActionShowError: register("error") } };
+  const seen: string[] = [];
+  const stop = onLaunch((id) => seen.push(id), () => seen.push("stop"));
+  on.start(1, "620", "InstallApp");
+  on.start(2, "620", "LaunchApp");
+  on.ask();
+  on.error();
+  assert.deepEqual(seen, ["620", "stop", "stop"]);
+  stop();
+  assert.equal(handles, 0);
+});
+
+test("the launch effect stays out of desktop Steam's window", () => {
+  const main = {} as Window;
+  steam.appStore = { GetAppOverviewByGameID: () => app(620) };
+  steam.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: main } } };
+  assert.equal(launchedGame("620", main)?.id, 620);
+  assert.equal(launchedGame("620", {} as Window), undefined);
 });
