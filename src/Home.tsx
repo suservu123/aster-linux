@@ -196,7 +196,7 @@ function AsterHome({ games, trailers }: { games: Game[]; trailers: boolean }) {
             aria-label={entry?.name ?? t("library")}
             className={`shelf-slot${i === index && focused ? " is-focused" : ""}${entry && !entry.installed ? " is-uninstalled" : ""}`}
             style={{
-              transform: `translateX(calc(var(--r) * ${xOf(i)})) scale(${i === index ? FOCUS_SCALE : 1})`,
+              transform: `translateX(calc(var(--aster-r) * ${xOf(i)})) scale(${i === index ? FOCUS_SCALE : 1})`,
               opacity: i < index - 1 ? 0 : i === index - 1 ? 0.4 : 1,
             }}
             onClick={() => (i === index ? open(i) : select(i))}

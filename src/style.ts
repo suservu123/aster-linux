@@ -1,18 +1,19 @@
 // From Aster's src/styles.css and src/aster.css. Aster scales with the root font size; Steam owns that
-// one here, so --r stands in for Aster's rem, with a floor that keeps text readable on a handheld.
-const rem = (n: number) => `calc(var(--r) * ${n})`;
+// one here, so --aster-r stands in for Aster's rem, with a floor that keeps text readable on a handheld.
+// Every variable needs the prefix: Steam registers short names with a type, such as --r as an <angle>.
+const rem = (n: number) => `calc(var(--aster-r) * ${n})`;
 
 export const css = `
 .aster-home {
-  --r: max(min(0.8333vw, 1.4815vh), 12px);
-  --ink: #f4f4f1; --ink-2: rgb(244 244 241 / .72); --ink-3: rgb(244 244 241 / .56);
-  --line: rgb(244 244 241 / .10); --accent: #ffcf12;
-  --settle: cubic-bezier(.16, 1, .3, 1); --rail: cubic-bezier(.2, .8, .2, 1);
-  position: absolute; inset: 0; overflow: hidden; background: #0b0b0c; color: var(--ink);
+  --aster-r: max(min(0.8333vw, 1.4815vh), 12px);
+  --aster-ink: #f4f4f1; --aster-ink-2: rgb(244 244 241 / .72); --aster-ink-3: rgb(244 244 241 / .56);
+  --aster-line: rgb(244 244 241 / .10); --aster-accent: #ffcf12;
+  --aster-settle: cubic-bezier(.16, 1, .3, 1); --aster-rail: cubic-bezier(.2, .8, .2, 1);
+  position: absolute; inset: 0; max-height: 100vh; overflow: hidden; background: #0b0b0c; color: var(--aster-ink);
 }
 .aster-home * { box-sizing: border-box; }
 .aster-home :is(.bg, .bg-layer, .bg-shade, .bg-grain, .hero-layer) { position: absolute; inset: 0; pointer-events: none; }
-.aster-home .bg-layer { animation: aster-bg-in 1.1s var(--settle) both; will-change: transform, opacity; }
+.aster-home .bg-layer { animation: aster-bg-in 1.1s var(--aster-settle) both; will-change: transform, opacity; }
 .aster-home .bg-image { position: absolute; inset: 0; background-size: cover; background-position: 66% 22%; }
 .aster-home .bg-trailer {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%;
@@ -29,12 +30,12 @@ export const css = `
   position: absolute; left: ${rem(4.5)}; top: ${rem(6)}; bottom: ${rem(29)}; width: ${rem(74)};
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
 }
-.aster-home .hero > * { animation: aster-item-in .55s var(--rail) both; }
+.aster-home .hero > * { animation: aster-item-in .55s var(--aster-rail) both; }
 .aster-home .hero > :nth-child(2) { animation-delay: 45ms; }
 .aster-home .hero > :nth-child(3) { animation-delay: 90ms; }
 .aster-home .hero-layer { transition: opacity .16s ease, transform .16s ease; }
 .aster-home .hero-layer.is-leaving { opacity: 0; transform: translateX(-16px); }
-.aster-home .hero-eyebrow { margin-bottom: ${rem(2.4)}; font-size: ${rem(1)}; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.aster-home .hero-eyebrow { margin-bottom: ${rem(2.4)}; font-size: ${rem(1)}; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; color: var(--aster-ink-3); }
 .aster-home .hero-title { margin-bottom: ${rem(2.8)}; }
 .aster-home .hero-logo { display: block; max-height: min(${rem(13.5)}, 27vh); max-width: min(${rem(46)}, 40vw); object-fit: contain; }
 .aster-home .hero-name { font-size: ${rem(5)}; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
@@ -42,18 +43,18 @@ export const css = `
 .aster-home .stat { padding-right: ${rem(2.8)}; }
 .aster-home .stat + .stat { padding-left: ${rem(2.8)}; box-shadow: inset 1px 0 0 rgb(244 244 241 / .18); }
 .aster-home .stat-value { font-size: ${rem(2.5)}; font-weight: 380; letter-spacing: -.03em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.aster-home .stat-label { margin-top: ${rem(0.6)}; font-size: ${rem(0.95)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; color: var(--ink-3); }
+.aster-home .stat-label { margin-top: ${rem(0.6)}; font-size: ${rem(0.95)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; color: var(--aster-ink-3); }
 
 .aster-home .shelf { position: absolute; left: ${rem(4.5)}; right: 0; bottom: ${rem(5.8)}; height: ${rem(21)}; outline: none; }
 .aster-home .shelf-slot {
   position: absolute; left: 0; bottom: 0; width: ${rem(10.2)}; transform-origin: 0 100%;
-  transition: transform .38s var(--rail), opacity .3s ease; will-change: transform;
+  transition: transform .38s var(--aster-rail), opacity .3s ease; will-change: transform;
 }
 .aster-home .cover-frame {
   position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: ${rem(1.25)}; background: #1b1b1e; transform-origin: 50% 100%;
-  box-shadow: 0 ${rem(0.5)} ${rem(1.5)} ${rem(-1)} rgb(0 0 0 / .6), inset 0 0 0 1px var(--line); transition: box-shadow .25s var(--settle);
+  box-shadow: 0 ${rem(0.5)} ${rem(1.5)} ${rem(-1)} rgb(0 0 0 / .6), inset 0 0 0 1px var(--aster-line); transition: box-shadow .25s var(--aster-settle);
 }
-.aster-home .is-focused .cover-frame { box-shadow: 0 0 0 ${rem(0.2)} var(--ink), 0 0 ${rem(1.1)} color-mix(in oklab, var(--accent) 30%, transparent), 0 ${rem(1.25)} ${rem(3)} ${rem(-1)} rgb(0 0 0 / .7); }
+.aster-home .is-focused .cover-frame { box-shadow: 0 0 0 ${rem(0.2)} var(--aster-ink), 0 0 ${rem(1.1)} color-mix(in oklab, var(--aster-accent) 30%, transparent), 0 ${rem(1.25)} ${rem(3)} ${rem(-1)} rgb(0 0 0 / .7); }
 .aster-home [data-dir="r"] .is-focused .cover-frame { animation: aster-tilt-r .9s; }
 .aster-home [data-dir="l"] .is-focused .cover-frame { animation: aster-tilt-l .9s; }
 .aster-home .cover-img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -62,7 +63,7 @@ export const css = `
 .aster-home .cover-gloss { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease; background: linear-gradient(145deg, rgb(255 255 255 / .26) 0%, rgb(255 255 255 / .06) 22%, transparent 40%), linear-gradient(0deg, rgb(0 0 0 / .28), transparent 26%); }
 .aster-home .is-focused .cover-gloss { opacity: .55; }
 .aster-home .cover-placeholder { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: ${rem(1)}; font-size: ${rem(1.1)}; font-weight: 600; line-height: 1.15; }
-.aster-home .library-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${rem(1.1)}; color: var(--ink-2); font-size: ${rem(0.9)}; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.aster-home .library-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${rem(1.1)}; color: var(--aster-ink-2); font-size: ${rem(0.9)}; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .aster-home .library-card svg { width: ${rem(2.6)}; height: ${rem(2.6)}; fill: currentColor; }
 
 @keyframes aster-bg-in { from { opacity: 0; transform: scale(1.09); } }
