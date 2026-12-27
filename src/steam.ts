@@ -1,6 +1,8 @@
 // Everything read from Steam's own UI stores. They are internal and change between client
 // versions, so each call is optional and artwork always ends in a public CDN address.
 
+import { countedMinutes } from "./playtime.ts";
+
 const steam = globalThis as any;
 const SHORTCUT = 1073741824;
 const SHELF_SIZE = 20;
@@ -30,7 +32,7 @@ export function toGame(app: any): Game {
     name: app.display_name,
     installed: !!app.installed,
     shortcut,
-    minutes: app.minutes_playtime_forever || 0,
+    minutes: app.minutes_playtime_forever || (shortcut ? countedMinutes(app.appid) : 0),
     lastPlayed: app.rt_last_time_played || 0,
     score: app.metacritic_score || 0,
     userScore: app.review_percentage || 0,
@@ -93,6 +95,7 @@ export async function readDetails({ app, id, shortcut }: Game): Promise<Details>
 }
 
 export const install = ({ id }: Game) => steam.SteamClient.Installs.OpenInstallWizard([id]);
+export const runningShortcuts = (): number[] => (steam.SteamUIStore?.RunningApps ?? []).filter((app: any) => app?.app_type === SHORTCUT).map((app: any) => app.appid);
 export const isRunning = ({ id }: Game): boolean => !!steam.SteamUIStore?.RunningApps?.some((app: any) => app?.appid === id);
 
 /** `stay`: Steam turns to its own page of a game whenever one is started; this once it is kept from doing so. */

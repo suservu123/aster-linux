@@ -18,9 +18,11 @@ export const css = `
 .aster-home .bg-layer { animation: aster-bg-in 1.1s var(--aster-settle) both; will-change: transform, opacity; }
 .aster-home .bg-image { position: absolute; inset: 0; background-size: cover; background-position: 66% 22%; }
 .aster-home :is(.bg-trailer, .viewer-movie) { position: absolute; inset: 0; }
-.aster-home :is(video, canvas.sharp) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%; opacity: 0; transition: opacity .8s ease; }
-.aster-home :is(video, canvas.sharp).is-shown { opacity: 1; }
-.aster-home .viewer-movie :is(video, canvas.sharp) { object-fit: contain; object-position: center; background: #000; }
+.aster-home .film { position: absolute; inset: 0; opacity: 0; transform: scale(1.05); transition: opacity 1.8s cubic-bezier(.45, 0, .25, 1), transform 3.6s var(--aster-settle); }
+.aster-home .film.is-shown { opacity: 1; transform: none; }
+.aster-home .film > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%; }
+.aster-home .viewer-movie .film { transform: none; transition-duration: .5s; background: #000; }
+.aster-home .viewer-movie .film > * { object-fit: contain; object-position: center; }
 .aster-home .bg-page-shade { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; background: linear-gradient(0deg, #0b0b0c 0%, rgb(11 11 12 / .86) 36%, rgb(11 11 12 / 0) 74%); }
 .aster-home.is-page .bg-page-shade { opacity: 1; }
 .aster-home .bg-shade { background:
@@ -41,6 +43,9 @@ export const css = `
 .aster-home .hero-eyebrow { margin-bottom: ${rem(2.4)}; font-size: ${rem(1)}; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; color: var(--aster-ink-3); }
 .aster-home .hero-title { margin-bottom: ${rem(2.8)}; }
 .aster-home .hero-logo { display: block; max-height: min(${rem(13.5)}, 27vh); max-width: min(${rem(46)}, 40vw); object-fit: contain; }
+/* Little is known about the game: its logo takes the room. */
+.aster-home .hero.is-sparse .hero-logo { max-height: min(${rem(21)}, 38vh); max-width: min(${rem(62)}, 54vw); }
+.aster-home .hero.is-sparse .hero-name { font-size: ${rem(7.5)}; max-width: 60vw; }
 .aster-home .hero-name { font-size: ${rem(5)}; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
 .aster-home .hero-stats { display: flex; }
 .aster-home .stat { padding-right: ${rem(2.8)}; }
@@ -51,11 +56,16 @@ export const css = `
 
 .aster-home.is-page .hero { top: ${rem(4)}; bottom: ${rem(35)}; }
 .aster-home.is-page .hero-logo { max-height: ${rem(9)}; max-width: ${rem(34)}; }
+.aster-home.is-page .hero.is-sparse .hero-logo { max-height: ${rem(14.5)}; max-width: ${rem(52)}; }
+.aster-home.is-page .hero.is-sparse .hero-name { font-size: ${rem(5.5)}; }
+.aster-home.is-page .hero.is-bare .hero-logo { max-height: ${rem(18)}; max-width: ${rem(60)}; }
+.aster-home.is-page .hero.is-bare .hero-name { font-size: ${rem(7)}; }
+.aster-home.is-page .hero.is-bare { bottom: ${rem(31)}; }
 .aster-home.is-page :is(.hero-eyebrow, .hero-title) { margin-bottom: ${rem(1.8)}; }
 .aster-home .pad { position: absolute; inset: 0; outline: none; }
 .aster-home.is-page .shelf { opacity: 0; transform: translateY(${rem(3)}); pointer-events: none; }
 
-.aster-home .page-actions { position: absolute; left: ${rem(4.5)}; bottom: ${rem(29)}; display: flex; gap: ${rem(0.8)}; animation: aster-rise .5s var(--aster-rail) .08s both; }
+.aster-home .page-actions { position: absolute; left: ${rem(4.5)}; bottom: ${rem(30)}; transition: transform .5s var(--aster-rail); display: flex; gap: ${rem(0.8)}; animation: aster-rise .5s var(--aster-rail) .08s both; }
 .aster-home .btn {
   position: relative; display: flex; align-items: center; justify-content: center; gap: ${rem(0.75)}; height: ${rem(4.6)};
   border-radius: ${rem(0.9)}; font-size: ${rem(1.3)}; font-weight: 650; white-space: nowrap; color: var(--aster-ink); background: rgb(28 28 31 / .78);
@@ -66,12 +76,16 @@ export const css = `
 .aster-home .btn-round { width: ${rem(4.6)}; }
 .aster-home .btn.is-focused { transform: scale(1.05); background: var(--aster-ink); color: #0b0b0c; box-shadow: 0 0 ${rem(1.1)} color-mix(in oklab, var(--aster-accent) 30%, transparent); }
 .aster-home .btn-tip { position: absolute; top: calc(100% + var(--aster-r) * .5); font-size: ${rem(1)}; font-weight: 600; color: var(--aster-ink); }
-.aster-home .page-info { position: absolute; left: ${rem(4.5)}; bottom: ${rem(15.5)}; width: ${rem(58)}; max-width: 62vw; animation: aster-rise .5s var(--aster-rail) both; }
+.aster-home .page-info { position: absolute; left: ${rem(4.5)}; bottom: ${rem(17)}; transition: opacity .3s ease, transform .5s var(--aster-rail); width: ${rem(58)}; max-width: 62vw; animation: aster-rise .5s var(--aster-rail) both; }
 .aster-home .page-about { margin: 0 0 ${rem(0.9)}; font-size: ${rem(1.25)}; line-height: 1.4; color: var(--aster-ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .aster-home .page-facts { display: flex; gap: ${rem(1.8)}; margin-bottom: ${rem(0.8)}; font-size: ${rem(1.1)}; font-weight: 600; color: var(--aster-ink-2); white-space: nowrap; }
 .aster-home .page-features { display: flex; gap: ${rem(0.6)}; }
 .aster-home .page-features span { padding: ${rem(0.35)} ${rem(0.8)}; border-radius: ${rem(0.5)}; font-size: ${rem(1)}; white-space: nowrap; color: var(--aster-ink-2); background: rgb(244 244 241 / .09); }
-.aster-home .shots { position: absolute; left: 0; right: 0; bottom: ${rem(4)}; display: flex; gap: ${rem(1)}; padding: ${rem(0.8)} ${rem(4.5)}; overflow: hidden; animation: aster-rise .55s var(--aster-rail) .06s both; }
+.aster-home .shots { position: absolute; left: 0; right: 0; bottom: ${rem(5.6)}; transform-origin: 0 100%; transition: transform .5s var(--aster-rail), bottom .5s var(--aster-rail); display: flex; gap: ${rem(1)}; padding: ${rem(0.8)} ${rem(4.5)}; overflow: hidden; animation: aster-rise .55s var(--aster-rail) .06s both; }
+/* The pictures come up and grow once they are chosen. */
+.aster-home .on-shots .shots { right: 40%; transform: translateY(${rem(-3)}) scale(1.6667); }
+.aster-home .on-shots .page-info { opacity: 0; transform: translateY(${rem(-2)}); }
+.aster-home .page.is-bare .shots { bottom: ${rem(15)}; }
 .aster-home .shot { position: relative; flex: none; height: ${rem(9)}; aspect-ratio: 16 / 9; overflow: hidden; border-radius: ${rem(0.9)}; opacity: .62; transition: transform .3s var(--aster-rail), opacity .2s, box-shadow .2s; }
 .aster-home .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .aster-home .shot.is-focused { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 ${rem(0.25)} var(--aster-accent), 0 ${rem(1.25)} ${rem(3)} ${rem(-1)} rgb(0 0 0 / .7); }
@@ -84,7 +98,7 @@ export const css = `
 .aster-home .option.is-focused { background: var(--aster-ink); color: #0b0b0c; }
 .aster-home iframe.youtube {
   position: absolute; left: 50%; top: 50%;
-  border: 0; pointer-events: none; opacity: 0; transition: opacity .8s ease;
+  border: 0; pointer-events: none; opacity: 0; transition: opacity 1.8s cubic-bezier(.45, 0, .25, 1);
 }
 .aster-home iframe.youtube.is-shown { opacity: 1; }
 .aster-home .viewer { position: absolute; inset: 0; background: rgb(0 0 0 / .94); animation: aster-fade-in .25s ease both; }

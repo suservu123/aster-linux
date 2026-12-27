@@ -9,6 +9,7 @@ import { cancelCurrent, isLaunching, launch } from "./Launch";
 import { loadScene, type Scene } from "./scene";
 import { useSettings } from "./settings";
 import { readShelf, type Game } from "./steam";
+import { openGameMenu } from "./steamMenu";
 import { loadInfo } from "./store";
 import type { StoreInfo } from "./storeInfo";
 import { css } from "./style";
@@ -78,8 +79,12 @@ const Stat = ({ icon, value, label }: { icon: ReactNode; value: string; label: s
 function Hero({ game, details, logo, info, page }: Scene & { info?: StoreInfo | null; page: boolean }) {
   const { achievements } = details;
   const notes = [game.shortcut ? t("nonSteam") : "Steam", !game.installed && t("notInstalled"), ...(info?.genres ?? [])].filter(Boolean);
+  // Usually a game added by hand. "Last played" alone does not fill the row.
+  const sparse = !game.minutes && !achievements && !game.score && !game.userScore;
+  // Until the store has answered there is no telling, and the logo must not jump.
+  const bare = page && info !== undefined && !info?.about;
   return (
-    <section className="hero">
+    <section className={`hero${sparse ? " is-sparse" : ""}${bare ? " is-bare" : ""}`}>
       <div className="hero-eyebrow">{notes.join(" · ")}</div>
       <div className="hero-title">
         {logo ? <img className="hero-logo" data-app={game.id} src={logo} alt={game.name} /> : <div className="hero-name">{game.name}</div>}
@@ -177,7 +182,12 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const media = info?.media ?? [];
   const page = zone !== "shelf";
   const remember = usePageMove(root, page);
-  const actions = game && page ? actionsFor(game, !!top?.details.achievements, () => { setOption(0); setArmed(false); setZone("options"); }) : [];
+  const actions = game && page ? actionsFor(game, !!top?.details.achievements, () => {
+    if (openGameMenu(game.app, root.current!)) return;
+    setOption(0);
+    setArmed(false);
+    setZone("options");
+  }) : [];
   const options = game && zone === "options" ? optionsFor(game) : [];
   const playable = game?.installed ? game : undefined;
 

@@ -5,11 +5,11 @@ Thay màn Home trong Game Mode của Steam bằng màn Home theo phong cách [As
 
 > **Trạng thái: bản thử nghiệm.** v0.1.0 đã cài và chạy trong Game Mode thật nhưng bố cục bị vỡ.
 > Từ v0.1.1, trailer đã phát được trong Game Mode. Tiếng trailer có từ v0.1.2.
-> Trang game và hiệu ứng mở game (v0.2.0) đã chạy trong Game Mode. Phần mới của v0.3.0 và v0.4.0 mới thử với Steam giả lập.
+> Trang game và hiệu ứng mở game (v0.2.0) đã chạy trong Game Mode. v0.4.0 cũng vậy, kể cả trailer YouTube. Phần mới của v0.5.0 mới thử với Steam giả lập.
 
 ## Cài đặt
 
-1. Tải [aster-linux.zip](https://github.com/suservu123/aster-linux/releases/download/v0.4.0/aster-linux.zip) về máy Linux.
+1. Tải [aster-linux.zip](https://github.com/suservu123/aster-linux/releases/download/v0.5.0/aster-linux.zip) về máy Linux.
 2. Trong Game Mode, mở menu `…` → Decky → bánh răng → bật **Developer mode**.
 3. Mở tab **Developer** → **Install Plugin from ZIP File** → chọn file vừa tải.
 
@@ -25,9 +25,9 @@ Cần Decky Loader bản mới (có `@decky/api`).
 | X | Chơi ngay (game đã cài) |
 | Lên | Ở hàng game: chuyển focus cho Steam xử lý |
 
-Trang game có nút Chơi, Thành tích, Tùy chọn (Trang Steam, Thuộc tính, Gỡ cài đặt, Thoát game), phần giới thiệu, và hàng trailer/ảnh (bấm xuống để tới, A để xem lớn).
+Trang game có nút Chơi, Thành tích, Thoát game (khi đang chạy), Trang Steam, Tùy chọn (mở menu đầy đủ của Steam), phần giới thiệu, và hàng trailer/ảnh (bấm xuống để tới, A để xem lớn).
 
-Trong menu Decky → Aster có sáu công tắc: dùng màn Home của Aster, phát trailer, trailer từ YouTube, làm nét trailer (FSR), tiếng trailer và hiệu ứng mở game.
+Trong menu Decky → Aster có bảy công tắc: dùng màn Home của Aster, phát trailer, trailer từ YouTube, làm nét trailer (FSR), tiếng trailer, hiệu ứng mở game và giao diện Aster cho menu của Steam.
 
 Hiệu ứng mở game che màn chờ của Steam tới khi cửa sổ game hiện (tối đa 45 giây). B để hủy. Hiệu ứng tắt ngay nếu Steam cần hỏi,
 báo lỗi, hoặc bạn mở menu Steam. Bay logo chỉ có khi mở
@@ -46,7 +46,9 @@ game từ màn Home hoặc trang game của plugin; mở từ nơi khác thì lo
 - Các mục khác trên Home gốc của Steam (tin mới, bạn bè, gợi ý) không hiện khi plugin bật.
 - Menu Steam, menu `…`, thanh trên và thanh gợi ý nút vẫn là của Steam.
 - Hiển thị 20 game gần nhất. Game ngoài Steam lấy trailer theo tên: từ cửa hàng Steam nếu trùng tên, không thì từ YouTube.
-  Khi đó tên game được gửi tới Steam và YouTube; tắt bằng công tắc "Trailer từ YouTube" (chỉ phần YouTube).
+  Mô tả lấy từ Wikipedia (tiếng Anh, CC BY-SA), ảnh lấy từ trailer YouTube.
+  Khi đó tên game được gửi tới Steam, YouTube và Wikipedia; tắt bằng công tắc "Trailer từ YouTube" (phần YouTube và Wikipedia).
+- Steam không lưu giờ chơi của game ngoài Steam, nên plugin tự đếm từ ngày cài v0.5.0.
 - Các trailer phát trọn, nối tiếp nhau rồi lặp lại, tới khi sang game khác hoặc mở game.
 - Trailer Steam lấy bản nét nhất (thường 1080p, game cũ khoảng 528p). Bản nhỏ hơn màn hình được phóng bằng FSR 1 trên GPU, và tự tắt nếu GPU
   không theo kịp. Trailer YouTube xin bản 1080p nhưng không qua FSR được, vì trình duyệt không cho đọc hình từ trình phát của YouTube.

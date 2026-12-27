@@ -1,6 +1,6 @@
 {
   "name": "aster-linux",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Aster's Home screen for Steam Game Mode, as a Decky Loader plugin.",
   "type": "module",
   "license": "GPL-3.0-or-later",

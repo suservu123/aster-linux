@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 const KEY = "aster-linux";
-const defaults = { enabled: true, trailers: true, sound: true, launch: true, youtube: true, sharpen: true };
+const defaults = { enabled: true, trailers: true, sound: true, launch: true, youtube: true, sharpen: true, menus: true };
 export type Settings = typeof defaults;
 
 function load(): Settings {

@@ -1,8 +1,8 @@
 // Aster's game page (src/views/Details.tsx), opened in place over the Home: actions, what the game is, trailers and pictures.
-import { Navigation } from "@decky/ui";
-import { useEffect, useRef, type ReactNode } from "react";
+import { ConfirmModal, Navigation, showModal } from "@decky/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "./i18n";
-import { TROPHY, icon } from "./icons";
+import { PAGE, STOP, TROPHY, icon } from "./icons";
 import { launch } from "./Launch";
 import { install, isRunning, quit, uninstall, type Game } from "./steam";
 import type { Media, StoreInfo } from "./storeInfo";
@@ -22,14 +22,16 @@ export function actionsFor(game: Game, achievements: boolean, openOptions: () =>
     { ...main, icon: game.installed ? PLAY : icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />) },
     // Steam draws nothing at /achievements itself.
     ...(achievements ? [{ label: t("achievements"), run: go(`/library/app/${game.id}/achievements/my/individual`), icon: TROPHY }] : []),
+    ...(isRunning(game) ? [{ label: t("exit"), icon: STOP,
+      run: () => void showModal(<ConfirmModal strTitle={`${t("exit")}: ${game.name}`} strDescription={t("exitSure")} strOKButtonText={t("exit")} onOK={() => quit(game)} />) }] : []),
+    { label: t("steamPage"), run: go(`/library/app/${game.id}`), icon: PAGE },
     { label: t("options"), run: openOptions, icon: icon(<path d="M5 7h14M5 12h14M5 17h14" />) },
   ];
 }
 
+/** Used where Steam's own menu for a game cannot be had. */
 export function optionsFor(game: Game): Action[] {
   return [
-    ...(isRunning(game) ? [{ label: t("exit"), run: () => quit(game), confirm: true }] : []),
-    { label: t("steamPage"), run: go(`/library/app/${game.id}`) },
     { label: t("properties"), run: go(`/app/${game.id}/properties`) },
     ...(game.installed && !game.shortcut ? [{ label: t("uninstall"), run: () => uninstall(game), confirm: true }] : []),
   ];
@@ -60,7 +62,7 @@ export function GamePage({ actions, info, action, shot, onAction, onShot }: {
     if (rail && picture) rail.scrollTo({ left: picture.offsetLeft - rail.clientWidth * .3, behavior: "smooth" });
   }, [shot]);
   return (
-    <div className="page">
+    <div className={`page${shot >= 0 ? " on-shots" : ""}${info?.about ? "" : " is-bare"}`}>
       <div className="page-actions" role="toolbar">
         {actions.map((item, i) => (
           <div key={item.label} role="button" aria-label={item.label} onClick={() => onAction(i)}
@@ -91,9 +93,13 @@ export function GamePage({ actions, info, action, shot, onAction, onShot }: {
   );
 }
 
-export const Viewer = ({ item, sound }: { item: Media; sound: boolean }) => (
-  <div className="viewer">
-    <img src={item.full ?? item.thumb} alt="" draggable={false} />
-    {(item.dash || item.youtube) && <Movie item={item} sound={sound} />}
-  </div>
-);
+export function Viewer({ item, sound }: { item: Media; sound: boolean }) {
+  const [src, setSrc] = useState(item.full ?? item.thumb);
+  // YouTube answers with a tiny grey picture where a video has no large one.
+  return (
+    <div className="viewer">
+      <img src={src} alt="" draggable={false} onError={() => setSrc(item.thumb)} onLoad={({ currentTarget }) => currentTarget.naturalWidth <= 120 && setSrc(item.thumb)} />
+      {(item.dash || item.youtube) && <Movie item={item} sound={sound} />}
+    </div>
+  );
+}

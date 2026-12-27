@@ -7,23 +7,48 @@
   const query = new URLSearchParams(location.search);
   const ids = query.get("v").split(",");
   const silent = query.get("mute") === "1";
+  const LOUD = 50;
   const tell = (state) => parent.postMessage({ aster: state }, "*");
-  let at = 0, failed = 0, started = false, player;
+  let at = 0, failed = 0, started = false, shown = false, held = false, player, fade;
+  const fadeTo = (goal, ms, then) => {
+    clearInterval(fade);
+    const from = player.getVolume(), start = performance.now();
+    fade = setInterval(() => {
+      const p = Math.min(1, (performance.now() - start) / ms);
+      player.setVolume(from + (goal - from) * p);
+      if (p === 1) { clearInterval(fade); then?.(); }
+    }, 50);
+  };
   const next = () => { at = (at + 1) % ids.length; player.loadVideoById(ids[at]); };
+  // Out before the end, so that the last picture never just disappears.
+  setInterval(() => {
+    if (!shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+    const left = player.getDuration() - player.getCurrentTime();
+    if (left > 0 && left < 2) { shown = false; tell("ending"); fadeTo(0, 1500); }
+  }, 250);
   function onYouTubeIframeAPIReady() {
     player = new YT.Player("player", {
       videoId: ids[0],
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, mute: silent ? 1 : 0, origin: location.origin },
+      playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, mute: silent ? 1 : 0, origin: location.origin },
       events: {
-        onReady: () => {
-          player.setVolume(50);
+        onReady: () => setTimeout(() => {
+          player.setVolume(0);
+          if (held) return;
           player.playVideo();
           // Sound may be refused before the first key press: the picture alone then.
-          setTimeout(() => { if (!started) { player.mute(); player.playVideo(); } }, 3000);
-        },
+          setTimeout(() => { if (!started && !held) { player.mute(); player.playVideo(); } }, 3000);
+        }, Number(query.get("after")) || 0),
         onStateChange: ({ data }) => {
-          if (data === YT.PlayerState.PLAYING) { started = true; failed = 0; tell("playing"); }
-          if (data === YT.PlayerState.ENDED) next();
+          if (data === YT.PlayerState.PLAYING && !shown) {
+            started = true; failed = 0;
+            player.unloadModule("captions");
+            // YouTube draws its own button over the first seconds: they pass unseen.
+            setTimeout(() => {
+              if (shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+              shown = true; tell("playing"); fadeTo(LOUD, 1800);
+            }, 3900);
+          }
+          if (data === YT.PlayerState.ENDED) { shown = false; setTimeout(next, 800); }
         },
         // Some videos may not be shown outside YouTube.
         onError: () => (++failed < ids.length ? next() : tell("failed")),
@@ -31,8 +56,10 @@
     });
   }
   addEventListener("message", ({ source, data }) => {
-    if (source !== parent || !player?.playVideo) return;
-    if (data === "mute") player.mute();
+    if (source !== parent) return;
+    if (data === "pause" || data === "play") held = data === "pause";
+    if (!player?.playVideo) return;
+    if (data === "mute") fadeTo(0, 400, () => player.mute());
     if (data === "pause") player.pauseVideo();
     if (data === "play") player.playVideo();
   });

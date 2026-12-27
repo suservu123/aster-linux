@@ -128,8 +128,6 @@ export function upscale(video: HTMLVideoElement, signal: AbortSignal): void {
       if (gl.getError() || passes.some((pass) => !gl.getProgramParameter(pass, gl.LINK_STATUS))) return stop();
       canvas.className = "sharp";
       video.after(canvas);
-      void canvas.offsetWidth;
-      canvas.classList.add("is-shown");
     }
     // Smooth before sharp: past the start, missing a third of the pictures means the chip cannot keep up.
     if (drawn === 60) from = presentedFrames;

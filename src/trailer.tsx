@@ -11,6 +11,24 @@ const DWELL_MS = 400;
 const VOLUME = 0.5;
 /** How far to load ahead: a trailer left early should not have been downloaded whole. */
 const AHEAD_SECONDS = 20;
+/** How long a game's own art stands before its trailer comes up through it, and between two trailers. */
+const STILL_MS = 2200;
+const BETWEEN_MS = 1200;
+const FADE_SECONDS = 1.8;
+
+const ramps = new WeakMap<HTMLVideoElement, ReturnType<typeof setInterval>>();
+function fadeVolume(video: HTMLVideoElement, goal: number, ms: number, then?: () => void) {
+  clearInterval(ramps.get(video));
+  const from = video.volume, start = performance.now();
+  const timer = setInterval(() => {
+    const p = Math.min(1, (performance.now() - start) / ms);
+    video.volume = from + (goal - from) * p;
+    if (p < 1) return;
+    clearInterval(timer);
+    then?.();
+  }, 50);
+  ramps.set(video, timer);
+}
 
 const once = (target: EventTarget, event: string, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
   const aborted = () => reject(signal.reason);
@@ -57,33 +75,44 @@ async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, so
   media.endOfStream();
 }
 
-interface Playlist { find: () => Promise<Media[] | undefined>; sound: boolean; wait: number }
+interface Playlist { find: () => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number }
 
 /** Plays trailers one after the other, over and over, in `host` until the returned function is called. */
-function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void {
+function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () => void {
   const doc = host.ownerDocument;
   const win = doc.defaultView!;
   let stop = () => {};
 
-  const playSteam = (urls: string[], signal: AbortSignal) => {
+  const playSteam = (urls: string[], signal: AbortSignal, from: number) => {
     let failed = 0;
-    const play = async (at: number) => {
+    const play = async (at: number, notBefore: number) => {
+      // The video and its sharper copy fade as one.
+      const film = doc.createElement("div");
+      film.className = "film";
       const video = doc.createElement("video");
+      film.append(video);
       const over = new AbortController();
+      let waiting: ReturnType<typeof setTimeout> | undefined;
+      const show = (shown: boolean) => {
+        film.classList.toggle("is-shown", shown);
+        fadeVolume(video, shown ? VOLUME : 0, FADE_SECONDS * 1000);
+      };
       const gone = () => {
         over.abort();
-        video.onended = video.onplaying = video.oncanplay = null;
+        clearTimeout(waiting);
+        clearInterval(ramps.get(video));
+        video.onended = video.onplaying = video.oncanplay = video.ontimeupdate = null;
         video.pause();
         video.removeAttribute("src");
         video.load();
-        video.remove();
+        film.remove();
       };
       signal.addEventListener("abort", gone, { once: true });
       const next = () => {
-        void play((at + 1) % urls.length);
+        void play((at + 1) % urls.length, performance.now() + BETWEEN_MS);
       };
       video.muted = !sound;
-      video.volume = VOLUME;
+      video.volume = 0;
       video.playsInline = true;
       video.disablePictureInPicture = true;
       let sharpened = false;
@@ -91,30 +120,36 @@ function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void 
         failed = 0;
         if (!sharpened && currentSettings().sharpen) upscale(video, over.signal);
         sharpened = true;
-        video.classList.add("is-shown");
+        show(true);
+      };
+      // Out before the end, so that the last picture never just disappears.
+      video.ontimeupdate = () => {
+        const left = video.duration - video.currentTime;
+        if (video.currentTime > 2 && left > 0 && left < FADE_SECONDS && film.classList.contains("is-shown")) show(false);
       };
       video.onended = () => {
         // A long trailer's beginning may have been dropped from the buffer: load it again then.
         if (urls.length === 1 && video.buffered.length && video.buffered.start(0) < 0.5) {
           video.currentTime = 0;
-          video.play().catch(() => {});
+          waiting = setTimeout(() => { if (!held) video.play().catch(() => {}); }, BETWEEN_MS);
           return;
         }
-        // Its last picture stays until the next trailer has faded in over it.
-        setTimeout(gone, 6000);
+        gone();
         next();
       };
       video.oncanplay = () => {
         video.oncanplay = null;
-        if (held) return;
-        // A browser may refuse sound before the first key press: the picture alone then.
-        video.play().catch(() => {
-          if (over.signal.aborted) return;
-          video.muted = true;
-          video.play().catch(() => {});
-        });
+        waiting = setTimeout(() => {
+          if (held) return;
+          // A browser may refuse sound before the first key press: the picture alone then.
+          video.play().catch(() => {
+            if (over.signal.aborted) return;
+            video.muted = true;
+            video.play().catch(() => {});
+          });
+        }, Math.max(0, notBefore - performance.now()));
       };
-      host.append(video);
+      host.append(film);
       try {
         await stream(win, video, urls[at], sound, over.signal);
       } catch (error) {
@@ -124,10 +159,10 @@ function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void 
         if (++failed < urls.length) next();
       }
     };
-    void play(0);
+    void play(0, from);
   };
 
-  const playYouTube = (ids: string[], signal: AbortSignal) => {
+  const playYouTube = (ids: string[], signal: AbortSignal, from: number) => {
     const frame = doc.createElement("iframe");
     frame.className = "youtube";
     frame.allow = "autoplay; encrypted-media";
@@ -137,13 +172,14 @@ function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void 
     const across = Math.max(1920, cover);
     // The extra height pushes YouTube's own title and buttons off the screen.
     Object.assign(frame.style, { width: `${across}px`, height: `${across * 9 / 16 + 240}px`, transform: `translate(-50%, -50%) scale(${cover / across})` });
-    frame.src = `${new URL("player.html", import.meta.url).href}?v=${ids.join()}&mute=${sound ? 0 : 1}`;
+    frame.src = `${new URL("player.html", import.meta.url).href}?v=${ids.join()}&mute=${sound ? 0 : 1}&after=${Math.max(0, Math.round(from - performance.now() - 5100))}`;
     const listen = ({ source, data }: MessageEvent) => {
       if (source !== frame.contentWindow) return;
       if (data?.aster === "playing") {
         if (held) return frame.contentWindow?.postMessage("pause", "*");
         frame.classList.add("is-shown");
       }
+      if (data?.aster === "ending") frame.classList.remove("is-shown");
       if (data?.aster === "failed") frame.remove();
     };
     win.addEventListener("message", listen);
@@ -157,14 +193,15 @@ function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void 
   const start = () => {
     stop();
     const abort = new AbortController();
+    const from = performance.now() + still;
     const timer = setTimeout(async () => {
       try {
         const trailers = await find() ?? [];
         if (abort.signal.aborted) return;
         const urls = trailers.flatMap((item) => item.dash ?? []);
         const ids = trailers.flatMap((item) => item.youtube ?? []);
-        if (urls.length) playSteam(urls, abort.signal);
-        else if (ids.length) playYouTube(ids, abort.signal);
+        if (urls.length) playSteam(urls, abort.signal, from);
+        else if (ids.length) playYouTube(ids, abort.signal, from);
       } catch (error) {
         console.warn("[Aster] no trailer", error);
       }
@@ -192,7 +229,7 @@ export const holdTrailers = (hold: boolean) => void (held = hold);
 /** Tells every trailer under `root` to go quiet, wait, or go on. */
 export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") {
   root.querySelectorAll("video").forEach((video) => {
-    if (what === "mute") video.muted = true;
+    if (what === "mute") fadeVolume(video, 0, 400, () => { video.muted = true; });
     else if (what === "pause") video.pause();
     else if (!video.ended) video.play().catch(() => {});
   });
@@ -203,7 +240,7 @@ export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") 
 export function Trailer({ game, sound, youtube, leaving }: { game: Game; sound: boolean; youtube: boolean; leaving: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => playIn(host.current!, {
-    find: async () => (await loadInfo(host.current!.ownerDocument.defaultView!, game, youtube))?.trailers, sound, wait: DWELL_MS,
+    find: async () => (await loadInfo(host.current!.ownerDocument.defaultView!, game, youtube))?.trailers, sound, wait: DWELL_MS, still: STILL_MS,
   }), [game.id, sound, youtube]);
   // It keeps moving while the next game's art covers it, but only one trailer is heard.
   useEffect(() => {
@@ -215,6 +252,6 @@ export function Trailer({ game, sound, youtube, leaving }: { game: Game; sound: 
 /** One trailer from the game's page, in the viewer. */
 export function Movie({ item, sound }: { item: Media; sound: boolean }) {
   const host = useRef<HTMLDivElement>(null);
-  useEffect(() => playIn(host.current!, { find: async () => [item], sound, wait: 0 }), [item, sound]);
+  useEffect(() => playIn(host.current!, { find: async () => [item], sound, wait: 0, still: 0 }), [item, sound]);
   return <div ref={host} className="viewer-movie" />;
 }

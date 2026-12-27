@@ -1,3 +1,6 @@
+import { countPlaytime } from "./playtime";
+import { runningShortcuts } from "./steam";
+import { styleSteamMenus } from "./theme";
 import { definePlugin, routerHook } from "@decky/api";
 import { PanelSection, PanelSectionRow, ToggleField, staticClasses } from "@decky/ui";
 import { Home } from "./Home";
@@ -33,6 +36,10 @@ function Settings() {
         <ToggleField label={t("launch")} disabled={!settings.enabled}
           checked={settings.launch} onChange={(launch) => change({ launch })} />
       </PanelSectionRow>
+      <PanelSectionRow>
+        <ToggleField label={t("menus")} disabled={!settings.enabled}
+          checked={settings.menus} onChange={(menus) => change({ menus })} />
+      </PanelSectionRow>
     </PanelSection>
   );
 }
@@ -46,6 +53,7 @@ const Icon = () => (
 export default definePlugin(() => {
   const patch = routerHook.addPatch(ROUTE, (route) => ({ ...route, children: <Home original={route.children as React.ReactNode} /> }));
   routerHook.addGlobalComponent(LAUNCH, Launch);
+  const stop = [styleSteamMenus(), countPlaytime(runningShortcuts)];
   return {
     name: "Aster",
     titleView: <div className={staticClasses.Title}>Aster</div>,
@@ -54,6 +62,7 @@ export default definePlugin(() => {
     onDismount: () => {
       routerHook.removePatch(ROUTE, patch);
       routerHook.removeGlobalComponent(LAUNCH);
+      stop.forEach((end) => end());
     },
   };
 });

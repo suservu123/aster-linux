@@ -47,6 +47,24 @@ export function pickStoreId(body: any, name: string): number | null {
   return list(body?.items).find((item) => item?.type === "app" && words(cleanName(item.name ?? "")).join(" ") === wanted)?.id ?? null;
 }
 
+const same = (a: string[], b: string[]) => new Set(a).size === new Set(b).size && a.every((word) => b.includes(word));
+
+/** The article about this very game, from a Wikipedia search. */
+export function pickArticle(body: any, name: string): { about: string; kind: string } | null {
+  const wanted = words(cleanName(name));
+  const pages = Object.values<any>(body?.query?.pages ?? {}).sort((a, b) => a.index - b.index);
+  const page = pages.find(({ title, description, extract }) => {
+    const said = words((title ?? "").replace(/\([^)]*\)/g, ""));
+    // "Bloodborne" must not be answered with "Bloodborne PSX", nor a game with its whole series.
+    return extract && /\bvideo game\b/i.test(description ?? "") && !/series|character/i.test(description) && same(said, wanted);
+  });
+  return page ? { about: page.extract.trim(), kind: page.description } : null;
+}
+
+/** YouTube keeps three pictures out of every video. */
+export const stillsOf = (trailers: Media[]): Media[] => trailers.flatMap(({ youtube }) =>
+  (youtube ? [1, 2, 3].map((n) => ({ title: "", thumb: `https://i.ytimg.com/vi/${youtube}/mq${n}.jpg`, full: `https://i.ytimg.com/vi/${youtube}/maxres${n}.jpg` })) : []));
+
 /** Up to three short videos called a trailer, and of this game, from a YouTube results page. */
 export function parseYouTube(html: string, name: string): Media[] {
   const wanted = words(cleanName(name));
