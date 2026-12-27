@@ -7,14 +7,27 @@ import { planClip } from "./trailers";
 import { upscale } from "./upscale";
 
 /** Long enough to run along the shelf without asking for every game's trailer. */
-const DWELL_MS = 400;
+const DWELL_MS = 150;
 const VOLUME = 0.5;
 /** How far to load ahead: a trailer left early should not have been downloaded whole. */
 const AHEAD_SECONDS = 20;
 /** How long a game's own art stands before its trailer comes up through it, and between two trailers. */
-const STILL_MS = 2200;
+const STILL_MS = 1000;
 const BETWEEN_MS = 1200;
-const FADE_SECONDS = 1.8;
+const FADE_SECONDS = 1.1;
+
+/** YouTube picks the quality by the player's width: 1080p, 720p, 480p. */
+const WIDTHS = [1920, 1280, 854];
+let step = 0;
+/** Why YouTube trailers are held below 1080p on this device, for the settings. */
+export let youtubeLimit: "network" | "decoding" | null = null;
+let decoding: Promise<void> | undefined;
+/** Its video cannot be inspected from here, so the browser is asked: without a video chip 1080p stutters. */
+const checkDecoding = (win: Window) => (decoding ??= (async () => {
+  const video = { contentType: 'video/webm; codecs="vp09.00.40.08"', width: 1920, height: 1080, bitrate: 4e6, framerate: 60 };
+  const able = await win.navigator.mediaCapabilities?.decodingInfo({ type: "media-source", video });
+  if (able && !able.powerEfficient) [step, youtubeLimit] = [1, "decoding"];
+})().catch(() => {}));
 
 const ramps = new WeakMap<HTMLVideoElement, ReturnType<typeof setInterval>>();
 function fadeVolume(video: HTMLVideoElement, goal: number, ms: number, then?: () => void) {
@@ -162,22 +175,31 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
     void play(0, from);
   };
 
-  const playYouTube = (ids: string[], signal: AbortSignal, from: number) => {
+  const playYouTube = async (ids: string[], signal: AbortSignal) => {
+    await checkDecoding(win);
+    if (signal.aborted) return;
     const frame = doc.createElement("iframe");
     frame.className = "youtube";
     frame.allow = "autoplay; encrypted-media";
     frame.tabIndex = -1;
-    // YouTube picks the quality by the player's size: never ask for less than 1080p, however small the screen.
     const cover = Math.max(host.clientWidth, host.clientHeight * 16 / 9);
-    const across = Math.max(1920, cover);
-    // The extra height pushes YouTube's own title and buttons off the screen.
-    Object.assign(frame.style, { width: `${across}px`, height: `${across * 9 / 16 + 240}px`, transform: `translate(-50%, -50%) scale(${cover / across})` });
-    frame.src = `${new URL("player.html", import.meta.url).href}?v=${ids.join()}&mute=${sound ? 0 : 1}&after=${Math.max(0, Math.round(from - performance.now() - 5100))}`;
+    const fit = () => {
+      const across = step ? WIDTHS[step] : Math.max(WIDTHS[0], cover);
+      // The extra height pushes YouTube's own title and buttons off the screen.
+      Object.assign(frame.style, { width: `${across}px`, height: `${across * 9 / 16 + 240}px`, transform: `translate(-50%, -50%) scale(${cover / across})` });
+    };
+    fit();
+    frame.src = `${new URL("player.html", import.meta.url).href}?v=${ids.join()}&mute=${sound ? 0 : 1}`;
     const listen = ({ source, data }: MessageEvent) => {
       if (source !== frame.contentWindow) return;
       if (data?.aster === "playing") {
         if (held) return frame.contentWindow?.postMessage("pause", "*");
         frame.classList.add("is-shown");
+      }
+      if (data?.aster === "stalled" && step < WIDTHS.length - 1) {
+        step++;
+        youtubeLimit = "network";
+        fit();
       }
       if (data?.aster === "ending") frame.classList.remove("is-shown");
       if (data?.aster === "failed") frame.remove();
@@ -201,7 +223,7 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
         const urls = trailers.flatMap((item) => item.dash ?? []);
         const ids = trailers.flatMap((item) => item.youtube ?? []);
         if (urls.length) playSteam(urls, abort.signal, from);
-        else if (ids.length) playYouTube(ids, abort.signal, from);
+        else if (ids.length) void playYouTube(ids, abort.signal);
       } catch (error) {
         console.warn("[Aster] no trailer", error);
       }

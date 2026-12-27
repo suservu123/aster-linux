@@ -2,7 +2,7 @@
 import { ConfirmModal, Navigation, showModal } from "@decky/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "./i18n";
-import { PAGE, STOP, TROPHY, icon } from "./icons";
+import { STOP, TROPHY, icon } from "./icons";
 import { launch } from "./Launch";
 import { install, isRunning, quit, uninstall, type Game } from "./steam";
 import type { Media, StoreInfo } from "./storeInfo";
@@ -24,7 +24,6 @@ export function actionsFor(game: Game, achievements: boolean, openOptions: () =>
     ...(achievements ? [{ label: t("achievements"), run: go(`/library/app/${game.id}/achievements/my/individual`), icon: TROPHY }] : []),
     ...(isRunning(game) ? [{ label: t("exit"), icon: STOP,
       run: () => void showModal(<ConfirmModal strTitle={`${t("exit")}: ${game.name}`} strDescription={t("exitSure")} strOKButtonText={t("exit")} onOK={() => quit(game)} />) }] : []),
-    { label: t("steamPage"), run: go(`/library/app/${game.id}`), icon: PAGE },
     { label: t("options"), run: openOptions, icon: icon(<path d="M5 7h14M5 12h14M5 17h14" />) },
   ];
 }

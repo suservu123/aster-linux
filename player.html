@@ -24,20 +24,20 @@
   setInterval(() => {
     if (!shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
     const left = player.getDuration() - player.getCurrentTime();
-    if (left > 0 && left < 2) { shown = false; tell("ending"); fadeTo(0, 1500); }
+    if (left > 0 && left < 1.4) { shown = false; tell("ending"); fadeTo(0, 1100); }
   }, 250);
   function onYouTubeIframeAPIReady() {
     player = new YT.Player("player", {
       videoId: ids[0],
       playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, mute: silent ? 1 : 0, origin: location.origin },
       events: {
-        onReady: () => setTimeout(() => {
+        onReady: () => {
           player.setVolume(0);
           if (held) return;
           player.playVideo();
           // Sound may be refused before the first key press: the picture alone then.
           setTimeout(() => { if (!started && !held) { player.mute(); player.playVideo(); } }, 3000);
-        }, Number(query.get("after")) || 0),
+        },
         onStateChange: ({ data }) => {
           if (data === YT.PlayerState.PLAYING && !shown) {
             started = true; failed = 0;
@@ -45,9 +45,11 @@
             // YouTube draws its own button over the first seconds: they pass unseen.
             setTimeout(() => {
               if (shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
-              shown = true; tell("playing"); fadeTo(LOUD, 1800);
-            }, 3900);
+              shown = true; tell("playing"); fadeTo(LOUD, 1100);
+            }, 2800);
           }
+          // Waiting for data in the middle of a video: the network is too slow for this quality.
+          if (data === YT.PlayerState.BUFFERING && shown) tell("stalled");
           if (data === YT.PlayerState.ENDED) { shown = false; setTimeout(next, 800); }
         },
         // Some videos may not be shown outside YouTube.

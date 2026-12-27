@@ -2,6 +2,7 @@
 import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { diskSize, lastPlayed, playedTime } from "./format";
+import { Eye, lookAt } from "./Eye";
 import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
 import { locale, t } from "./i18n";
 import { CALENDAR, CLOCK, DISK, STAR, THUMB, TROPHY } from "./icons";
@@ -12,7 +13,7 @@ import { readShelf, type Game } from "./steam";
 import { openGameMenu } from "./steamMenu";
 import { loadInfo } from "./store";
 import type { StoreInfo } from "./storeInfo";
-import { css } from "./style";
+import { barsCss, css } from "./style";
 import { Trailer } from "./trailer";
 
 /** Card geometry in rem, from Aster; mirrors .shelf-slot in the CSS. */
@@ -121,16 +122,16 @@ const LibraryMark = () => (
 
 type Zone = "shelf" | "actions" | "options" | "media" | "viewer";
 
-/** The store's words about the selected game, once it has been selected for a moment. */
-function useInfo(game: Game | undefined, youtube: boolean, root: RefObject<HTMLDivElement | null>): StoreInfo | null | undefined {
+/** The store's words about the selected game, asked for at once; its neighbours' follow, since one of them is likely next. */
+function useInfo(game: Game | undefined, near: (Game | undefined)[], youtube: boolean, root: RefObject<HTMLDivElement | null>): StoreInfo | null | undefined {
   const [found, setFound] = useState<{ id: number; info: StoreInfo | null }>();
   const id = game?.id;
   useEffect(() => {
     if (!game) return;
     let current = true;
-    const timer = setTimeout(() => {
-      loadInfo(root.current!.ownerDocument.defaultView!, game, youtube).then((info) => current && setFound({ id: game.id, info }), () => {});
-    }, 400);
+    const win = root.current!.ownerDocument.defaultView!;
+    loadInfo(win, game, youtube).then((info) => current && setFound({ id: game.id, info }), () => {});
+    const timer = setTimeout(() => near.forEach((other) => other && loadInfo(win, other, youtube).catch(() => {})), 300);
     return () => {
       current = false;
       clearTimeout(timer);
@@ -178,7 +179,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const game: Game | undefined = games[index];
   const scenes = useScenes(game);
   const top = scenes[scenes.length - 1];
-  const info = useInfo(game, trailers && youtube, root);
+  const info = useInfo(game, [games[index + 1], games[index - 1]], trailers && youtube, root);
   const media = info?.media ?? [];
   const page = zone !== "shelf";
   const remember = usePageMove(root, page);
@@ -194,6 +195,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const select = (next: number) => {
     lastSelected = games[next]?.id ?? LIBRARY;
     setDirection(next > index ? "r" : "l");
+    lookAt(next > index ? 1 : -1, 0.5);
     setSelected(lastSelected);
   };
   const open = (at: number) => {
@@ -261,7 +263,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const xOf = (i: number) => (i - index) * (CARD_W + GAP) + (i > index ? CARD_W * (FOCUS_SCALE - 1) : 0);
   return (
     <div ref={root} className={`aster-home${page ? " is-page" : ""}`}>
-      <style>{css}</style>
+      <style>{css + barsCss}</style>
       <div className="bg">
         {scenes.map((scene) => (
           <div key={scene.serial} className="bg-layer">
@@ -273,6 +275,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
         <div className="bg-page-shade" />
         <div className="bg-grain" />
       </div>
+      {zone !== "viewer" && <Eye />}
       {scenes.map((scene) => (
         <div key={scene.serial} className={`hero-layer${scene === top && scene.game.id === game?.id ? "" : " is-leaving"}`}>
           <Hero {...scene} info={scene.game.id === game?.id ? info : undefined} page={page} />

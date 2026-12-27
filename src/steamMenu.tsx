@@ -5,21 +5,29 @@ import type { ComponentType, ReactNode } from "react";
 type GameMenu = ComponentType<{ overview: any; client: string; launchSource: number; bInGamepadUI: boolean; omitPrimaryAction: boolean; additionalActions: ReactNode; ownerWindow: Window }>;
 let found: GameMenu | null | undefined;
 
-const isGameMenu = (value: any) => typeof value === "function" && /navigator:\s*\w+,\s*instance:/.test(Function.prototype.toString.call(value));
+const isMenuClass = (value: any) => !!(value?.prototype?.AddToFavorites && value.prototype.BuildManageSubmenu);
+const sourceOf = (value: any): string => (typeof value === "function" ? Function.prototype.toString.call(value) : "");
 
-/** Newer clients keep it private to its module, which only newer Decky versions can look into. */
+/** The small function around the menu's class. Steam's Play button is wrapped the same way, so what it draws is checked. */
 function gameMenu(): GameMenu | null {
   if (found !== undefined) return found;
+  const { findVar, findModuleByExport, fakeRenderComponent } = DFL as any;
   try {
-    const { findVar, findModuleByExport } = DFL as any;
-    found = findVar?.(isGameMenu)
-      ?? Object.values(findModuleByExport?.((e: any) => e?.toString?.().includes("().LibraryContextMenu")) ?? {}).find((e: any) => e?.toString?.().includes("navigator:"))
-      ?? null;
+    // Newer clients keep both private to their module, which only newer Decky versions can look into.
+    const name = findVar?.(isMenuClass)?.name;
+    found = name && findVar((value: any) => sourceOf(value).includes(`(${name},{navigator:`));
+    found ||= Object.values<any>(findModuleByExport?.((e: any) => e?.toString?.().includes("().LibraryContextMenu")) ?? {}).find((value) => {
+      if (!sourceOf(value).includes("navigator:")) return false;
+      try {
+        return isMenuClass(fakeRenderComponent(value)?.type);
+      } catch {
+        return false;
+      }
+    });
   } catch (error) {
     console.warn("[Aster] Steam's game menu not found", error);
-    found = null;
   }
-  return found as GameMenu | null;
+  return (found ||= null);
 }
 
 /** Opens it over `element`; false when this Steam or Decky does not offer it. */

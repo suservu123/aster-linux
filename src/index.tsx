@@ -7,6 +7,7 @@ import { Home } from "./Home";
 import { Launch } from "./Launch";
 import { change, useSettings } from "./settings";
 import { t } from "./i18n";
+import { youtubeLimit } from "./trailer";
 
 const ROUTE = "/library/home";
 const LAUNCH = "AsterLaunch";
@@ -23,7 +24,7 @@ function Settings() {
           checked={settings.trailers} onChange={(trailers) => change({ trailers })} />
       </PanelSectionRow>
       <PanelSectionRow>
-        <ToggleField label={t("youtube")} description={t("youtubeNote")} disabled={!settings.enabled || !settings.trailers}
+        <ToggleField label={t("youtube")} description={[t("youtubeNote"), youtubeLimit && t(youtubeLimit)].filter(Boolean).join(" ")} disabled={!settings.enabled || !settings.trailers}
           checked={settings.youtube} onChange={(youtube) => change({ youtube })} />
         <ToggleField label={t("sharpen")} description={t("sharpenNote")} disabled={!settings.enabled || !settings.trailers}
           checked={settings.sharpen} onChange={(sharpen) => change({ sharpen })} />
