@@ -17,11 +17,12 @@ export const css = `
 .aster-home :is(.bg, .bg-layer, .bg-shade, .bg-grain, .hero-layer) { position: absolute; inset: 0; pointer-events: none; }
 .aster-home .bg-layer { animation: aster-bg-in 1.1s var(--aster-settle) both; will-change: transform, opacity; }
 .aster-home .bg-image { position: absolute; inset: 0; background-size: cover; background-position: 66% 22%; }
-.aster-home .bg-trailer {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%;
-  opacity: 0; transition: opacity .8s ease;
-}
-.aster-home .bg-trailer.is-shown { opacity: 1; }
+.aster-home :is(.bg-trailer, .viewer-movie) { position: absolute; inset: 0; }
+.aster-home video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%; opacity: 0; transition: opacity .8s ease; }
+.aster-home video.is-shown { opacity: 1; }
+.aster-home .viewer-movie video { object-fit: contain; object-position: center; background: #000; }
+.aster-home .bg-page-shade { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; background: linear-gradient(0deg, #0b0b0c 0%, rgb(11 11 12 / .86) 36%, rgb(11 11 12 / 0) 74%); }
+.aster-home.is-page .bg-page-shade { opacity: 1; }
 .aster-home .bg-shade { background:
   linear-gradient(180deg, rgb(11 11 12 / .6) 0%, rgb(11 11 12 / 0) 18%),
   linear-gradient(90deg, rgb(11 11 12 / .92) 0%, rgb(11 11 12 / .74) 32%, rgb(11 11 12 / .3) 58%, rgb(11 11 12 / 0) 72%),
@@ -31,6 +32,7 @@ export const css = `
 .aster-home .hero {
   position: absolute; left: ${rem(4.5)}; top: ${rem(6)}; bottom: ${rem(29)}; width: ${rem(74)};
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  transition: top .45s var(--aster-rail), bottom .45s var(--aster-rail);
 }
 .aster-home .hero > * { animation: aster-item-in .55s var(--aster-rail) both; }
 .aster-home .hero > :nth-child(2) { animation-delay: 45ms; }
@@ -39,7 +41,7 @@ export const css = `
 .aster-home .hero-layer.is-leaving { opacity: 0; transform: translateX(-16px); }
 .aster-home .hero-eyebrow { margin-bottom: ${rem(2.4)}; font-size: ${rem(1)}; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; color: var(--aster-ink-3); }
 .aster-home .hero-title { margin-bottom: ${rem(2.8)}; }
-.aster-home .hero-logo { display: block; max-height: min(${rem(13.5)}, 27vh); max-width: min(${rem(46)}, 40vw); object-fit: contain; }
+.aster-home .hero-logo { display: block; max-height: min(${rem(13.5)}, 27vh); max-width: min(${rem(46)}, 40vw); object-fit: contain; transition: max-height .45s var(--aster-rail), max-width .45s var(--aster-rail); }
 .aster-home .hero-name { font-size: ${rem(5)}; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
 .aster-home .hero-stats { display: flex; }
 .aster-home .stat { padding-right: ${rem(2.8)}; }
@@ -47,7 +49,39 @@ export const css = `
 .aster-home .stat-value { font-size: ${rem(2.5)}; font-weight: 380; letter-spacing: -.03em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .aster-home .stat-label { margin-top: ${rem(0.6)}; font-size: ${rem(0.95)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; color: var(--aster-ink-3); }
 
-.aster-home .shelf { position: absolute; left: ${rem(4.5)}; right: 0; bottom: ${rem(5.8)}; height: ${rem(21)}; outline: none; }
+.aster-home.is-page .hero { top: ${rem(4)}; bottom: ${rem(35)}; }
+.aster-home.is-page .hero-logo { max-height: ${rem(9)}; max-width: ${rem(34)}; }
+.aster-home.is-page :is(.hero-eyebrow, .hero-title) { margin-bottom: ${rem(1.8)}; }
+.aster-home .pad { position: absolute; inset: 0; outline: none; }
+.aster-home.is-page .shelf { opacity: 0; transform: translateY(${rem(3)}); pointer-events: none; }
+
+.aster-home .page-actions { position: absolute; left: ${rem(4.5)}; bottom: ${rem(29)}; display: flex; gap: ${rem(0.8)}; animation: aster-rise .5s var(--aster-rail) .08s both; }
+.aster-home .btn {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: ${rem(0.75)}; height: ${rem(4.6)};
+  border-radius: ${rem(0.9)}; font-size: ${rem(1.3)}; font-weight: 650; white-space: nowrap; color: var(--aster-ink); background: rgb(28 28 31 / .78);
+  box-shadow: inset 0 0 0 1px rgb(244 244 241 / .18); transition: transform .3s var(--aster-rail), background .15s, color .15s;
+}
+.aster-home .btn svg { width: ${rem(1.8)}; height: ${rem(1.8)}; }
+.aster-home .btn-play { min-width: ${rem(16)}; padding: 0 ${rem(2.4)}; }
+.aster-home .btn-round { width: ${rem(4.6)}; }
+.aster-home .btn.is-focused { transform: scale(1.05); background: var(--aster-ink); color: #0b0b0c; box-shadow: 0 0 ${rem(1.1)} color-mix(in oklab, var(--aster-accent) 30%, transparent); }
+.aster-home .btn-tip { position: absolute; top: calc(100% + var(--aster-r) * .5); font-size: ${rem(1)}; font-weight: 600; color: var(--aster-ink); }
+.aster-home .page-info { position: absolute; left: ${rem(4.5)}; bottom: ${rem(15.5)}; width: ${rem(58)}; max-width: 62vw; animation: aster-rise .5s var(--aster-rail) both; }
+.aster-home .page-about { margin: 0 0 ${rem(0.9)}; font-size: ${rem(1.25)}; line-height: 1.4; color: var(--aster-ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.aster-home .page-facts { display: flex; gap: ${rem(1.8)}; margin-bottom: ${rem(0.8)}; font-size: ${rem(1.1)}; font-weight: 600; color: var(--aster-ink-2); white-space: nowrap; }
+.aster-home .page-features { display: flex; gap: ${rem(0.6)}; }
+.aster-home .page-features span { padding: ${rem(0.35)} ${rem(0.8)}; border-radius: ${rem(0.5)}; font-size: ${rem(1)}; white-space: nowrap; color: var(--aster-ink-2); background: rgb(244 244 241 / .09); }
+.aster-home .shots { position: absolute; left: 0; right: 0; bottom: ${rem(4)}; display: flex; gap: ${rem(1)}; padding: ${rem(0.8)} ${rem(4.5)}; overflow: hidden; animation: aster-rise .55s var(--aster-rail) .06s both; }
+.aster-home .shot { position: relative; flex: none; height: ${rem(9)}; aspect-ratio: 16 / 9; overflow: hidden; border-radius: ${rem(0.9)}; opacity: .62; transition: transform .3s var(--aster-rail), opacity .2s, box-shadow .2s; }
+.aster-home .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.aster-home .shot.is-focused { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 ${rem(0.25)} var(--aster-accent), 0 ${rem(1.25)} ${rem(3)} ${rem(-1)} rgb(0 0 0 / .7); }
+.aster-home .shot-play { position: absolute; inset: 0; margin: auto; width: ${rem(3.2)}; height: ${rem(3.2)}; border-radius: 50%; display: grid; place-items: center; background: rgb(11 11 12 / .66); box-shadow: inset 0 0 0 1px rgb(244 244 241 / .3); }
+.aster-home .shot-play svg { width: ${rem(1.5)}; height: ${rem(1.5)}; }
+.aster-home .shot-title { position: absolute; inset: auto ${rem(0.7)} ${rem(0.5)}; font-size: ${rem(0.95)}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
+.aster-home .viewer { position: absolute; inset: 0; background: rgb(0 0 0 / .94); animation: aster-fade-in .25s ease both; }
+.aster-home .viewer > img { width: 100%; height: 100%; object-fit: contain; }
+
+.aster-home .shelf { transition: opacity .3s ease, transform .4s var(--aster-rail); position: absolute; left: ${rem(4.5)}; right: 0; bottom: ${rem(5.8)}; height: ${rem(21)}; outline: none; }
 .aster-home .shelf-slot {
   position: absolute; left: 0; bottom: 0; width: ${rem(10.2)}; transform-origin: 0 100%;
   transition: transform .38s var(--aster-rail), opacity .3s ease; will-change: transform;
@@ -56,7 +90,7 @@ export const css = `
   position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: ${rem(1.25)}; background: #1b1b1e; transform-origin: 50% 100%;
   box-shadow: 0 ${rem(0.5)} ${rem(1.5)} ${rem(-1)} rgb(0 0 0 / .6), inset 0 0 0 1px var(--aster-line); transition: box-shadow .25s var(--aster-settle);
 }
-.aster-home .is-focused .cover-frame { box-shadow: 0 0 0 ${rem(0.2)} var(--aster-ink), 0 0 ${rem(1.1)} color-mix(in oklab, var(--aster-accent) 30%, transparent), 0 ${rem(1.25)} ${rem(3)} ${rem(-1)} rgb(0 0 0 / .7); }
+.aster-home .is-focused .cover-frame { box-shadow: 0 0 0 ${rem(0.2)} var(--aster-accent), 0 0 ${rem(1.1)} color-mix(in oklab, var(--aster-accent) 30%, transparent), 0 ${rem(1.25)} ${rem(3)} ${rem(-1)} rgb(0 0 0 / .7); }
 .aster-home [data-dir="r"] .is-focused .cover-frame { animation: aster-tilt-r .9s; }
 .aster-home [data-dir="l"] .is-focused .cover-frame { animation: aster-tilt-l .9s; }
 .aster-home .cover-img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -76,6 +110,7 @@ export const css = `
 .aster-launch .launch-logo { visibility: hidden; max-width: 40vw; max-height: 30vh; object-fit: contain; will-change: transform; filter: drop-shadow(0 .5vw 1.5vw rgb(0 0 0 / .6)); }
 .aster-launch .launch-name { font-size: ${rem(5)}; font-weight: 700; color: var(--aster-ink); text-shadow: 0 .3vw 1.2vw #000; }
 
+@keyframes aster-rise { from { opacity: 0; transform: translateY(24px); filter: blur(4px); } }
 @keyframes aster-fade-in { from { opacity: 0; } }
 @keyframes aster-art-in { from { opacity: 0; transform: scale(1.06); } }
 @keyframes aster-bg-in { from { opacity: 0; transform: scale(1.09); } }

@@ -1,7 +1,8 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { lastPlayed, playedTime } from "../src/format.ts";
-import { launchedGame, onLaunch, readDetails, readShelf } from "../src/steam.ts";
+import { onLaunch, readDetails, readShelf } from "../src/steam.ts";
+import { parseStore } from "../src/storeInfo.ts";
 
 const steam = globalThis as any;
 afterEach(() => { delete steam.collectionStore; delete steam.appDetailsStore; delete steam.appStore; delete steam.SteamClient; delete steam.SteamUIStore; });
@@ -58,17 +59,26 @@ test("only launches start the effect, and a question or error from Steam ends it
   const stop = onLaunch((id) => seen.push(id), () => seen.push("stop"));
   on.start(1, "620", "InstallApp");
   on.start(2, "620", "LaunchApp");
-  on.ask();
+  on.ask(2, "620", "LaunchApp", "CreatingProcess");
+  assert.deepEqual(seen, ["620"], "Steam asks this at every launch and answers it itself");
+  on.ask(2, "620", "LaunchApp", "ShowEula");
   on.error();
   assert.deepEqual(seen, ["620", "stop", "stop"]);
   stop();
   assert.equal(handles, 0);
 });
 
-test("the launch effect stays out of desktop Steam's window", () => {
-  const main = {} as Window;
-  steam.appStore = { GetAppOverviewByGameID: () => app(620) };
-  steam.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: main } } };
-  assert.equal(launchedGame("620", main)?.id, 620);
-  assert.equal(launchedGame("620", {} as Window), undefined);
+test("the store's answer becomes the game page, and only Steam's own trailers are played", () => {
+  const dash = "https://video.akamai.steamstatic.com/a/dash_h264.mpd?t=1";
+  const info = parseStore({ 7: { success: true, data: {
+    short_description: "A &amp; B", developers: ["Valve"], publishers: ["Valve"], release_date: { date: "1 Jan, 2020" },
+    genres: [{ description: "Action" }], categories: [{ description: "Co-op" }],
+    movies: [{ name: "Bad", thumbnail: "t0", dash_h264: "https://evil.example.com/a.mpd" }, { name: "Good", thumbnail: "t1", dash_h264: dash }],
+    screenshots: [{ path_thumbnail: "s", path_full: "f" }],
+  } } }, 7)!;
+  assert.deepEqual(info.facts, ["Valve", "1 Jan, 2020"]);
+  assert.deepEqual(info.media, [{ title: "Good", thumb: "t1", dash }, { title: "", thumb: "s", full: "f" }]);
+  assert.equal(info.trailer, dash);
+  assert.equal(parseStore({ 7: { success: false } }, 7), null);
+  assert.equal(parseStore({ 7: { success: true, data: [] } }, 7), null);
 });

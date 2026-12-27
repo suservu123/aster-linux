@@ -13,6 +13,8 @@ export interface Game {
   minutes: number;
   lastPlayed: number;
   score: number;
+  userScore: number;
+  bytes: number;
   covers: string[];
   /** Steam's own object for the app. */
   app: any;
@@ -31,6 +33,8 @@ export function toGame(app: any): Game {
     minutes: app.minutes_playtime_forever || 0,
     lastPlayed: app.rt_last_time_played || 0,
     score: app.metacritic_score || 0,
+    userScore: app.review_percentage || 0,
+    bytes: Number(app.size_on_disk) || 0,
     covers: [
       ...(store?.GetCustomVerticalCapsuleURLs?.(app) ?? []),
       ...(shortcut ? [] : [
@@ -88,26 +92,30 @@ export async function readDetails({ app, id, shortcut }: Game): Promise<Details>
   };
 }
 
+export const install = ({ id }: Game) => steam.SteamClient.Installs.OpenInstallWizard([id]);
+export const isRunning = ({ id }: Game): boolean => !!steam.SteamUIStore?.RunningApps?.some((app: any) => app?.appid === id);
+
 export function play({ app }: Game) {
   // 100: launched from the library's main button.
   steam.SteamClient.Apps.RunGame(app.GetGameID?.() ?? app.gameid, "", -1, 100);
 }
 
-/** The game Steam names in a launch event, when `win` is Game Mode's window: desktop Steam gets no effect. */
-export function launchedGame(gameId: string, win?: Window | null): Game | undefined {
-  const main = steam.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow;
-  if (main && main !== win) return undefined;
+/** The game Steam names in a launch event. */
+export function launchedGame(gameId: string): Game | undefined {
   const app = steam.appStore?.GetAppOverviewByGameID?.(gameId) ?? steam.appStore?.GetAppOverviewByAppID?.(Number(gameId));
   return app ? toGame(app) : undefined;
 }
+
+/** Steam asks these of its own interface at every launch and answers them itself, with nothing on screen. */
+const SILENT = new Set(["CreatingProcess", "ProcessingShaderCache"]);
 
 /** `interrupted`: Steam has a question or an error to show, which nothing may cover. */
 export function onLaunch(started: (gameId: string) => void, interrupted: () => void): () => void {
   const apps = steam.SteamClient?.Apps;
   const handles = [
     apps?.RegisterForGameActionStart?.((_id: number, gameId: string, action: string) => action === "LaunchApp" && started(String(gameId))),
-    apps?.RegisterForGameActionUserRequest?.(interrupted),
-    apps?.RegisterForGameActionShowError?.(interrupted),
+    apps?.RegisterForGameActionUserRequest?.((_id: number, _gameId: string, _action: string, request: string) => !SILENT.has(request) && interrupted()),
+    apps?.RegisterForGameActionShowError?.(() => interrupted()),
   ];
   return () => handles.forEach((handle) => handle?.unregister?.());
 }

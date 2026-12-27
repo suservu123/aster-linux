@@ -6,6 +6,10 @@ export function playedTime(minutes: number, locale: string): string {
   }).format(value as number);
 }
 
+/** "78.7 GB" */
+export const diskSize = (bytes: number, locale: string) =>
+  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1024 ** 3)} GB`;
+
 /** "today", "yesterday", "3 days ago", "2 months ago"; counts calendar days. */
 export function lastPlayed(seconds: number, now: Date, locale: string): string {
   const then = new Date(seconds * 1000);

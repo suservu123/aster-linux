@@ -99,7 +99,7 @@ export function Launch() {
     const unregister = onLaunch(async (gameId) => {
       const doc = root.current?.ownerDocument;
       const { enabled, launch: wanted } = currentSettings();
-      const game = launchedGame(gameId, doc?.defaultView);
+      const game = launchedGame(gameId);
       if (!doc || !game || !enabled || !wanted) return;
       clear();
       const mine = launch;
