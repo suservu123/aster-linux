@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
-import { get, loadStore, type SteamWindow } from "./store";
+import type { Game } from "./steam";
+import { get, loadInfo, type SteamWindow } from "./store";
+import type { Media } from "./storeInfo";
 import { planClip } from "./trailers";
 
 /** Long enough to run along the shelf without asking for every game's trailer. */
@@ -53,54 +55,113 @@ async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, so
   media.endOfStream();
 }
 
-interface Clip { url: () => Promise<string | null | undefined>; sound: boolean; wait: number }
+interface Playlist { find: () => Promise<Media[] | undefined>; sound: boolean; wait: number }
 
-/** Plays a trailer over and over in `host` until the returned function is called. */
-function playIn(host: HTMLElement, { url, sound, wait }: Clip): () => void {
+/** Plays trailers one after the other, over and over, in `host` until the returned function is called. */
+function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void {
   const doc = host.ownerDocument;
   const win = doc.defaultView!;
   let stop = () => {};
+
+  const playSteam = (urls: string[], signal: AbortSignal) => {
+    let failed = 0;
+    const play = async (at: number) => {
+      const video = doc.createElement("video");
+      const over = new AbortController();
+      const gone = () => {
+        over.abort();
+        video.onended = video.onplaying = video.oncanplay = null;
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        video.remove();
+      };
+      signal.addEventListener("abort", gone, { once: true });
+      const next = () => {
+        void play((at + 1) % urls.length);
+      };
+      video.muted = !sound;
+      video.volume = VOLUME;
+      video.playsInline = true;
+      video.disablePictureInPicture = true;
+      video.onplaying = () => {
+        failed = 0;
+        video.classList.add("is-shown");
+      };
+      video.onended = () => {
+        // A long trailer's beginning may have been dropped from the buffer: load it again then.
+        if (urls.length === 1 && video.buffered.length && video.buffered.start(0) < 0.5) {
+          video.currentTime = 0;
+          video.play().catch(() => {});
+          return;
+        }
+        // Its last picture stays until the next trailer has faded in over it.
+        setTimeout(gone, 6000);
+        next();
+      };
+      video.oncanplay = () => {
+        video.oncanplay = null;
+        if (held) return;
+        // A browser may refuse sound before the first key press: the picture alone then.
+        video.play().catch(() => {
+          if (over.signal.aborted) return;
+          video.muted = true;
+          video.play().catch(() => {});
+        });
+      };
+      host.append(video);
+      try {
+        await stream(win, video, urls[at], sound, over.signal);
+      } catch (error) {
+        if (over.signal.aborted) return;
+        console.warn("[Aster] trailer stopped", error);
+        gone();
+        if (++failed < urls.length) next();
+      }
+    };
+    void play(0);
+  };
+
+  const playYouTube = (ids: string[], signal: AbortSignal) => {
+    const frame = doc.createElement("iframe");
+    frame.className = "youtube";
+    frame.allow = "autoplay; encrypted-media";
+    frame.tabIndex = -1;
+    frame.src = `${new URL("player.html", import.meta.url).href}?v=${ids.join()}&mute=${sound ? 0 : 1}`;
+    const listen = ({ source, data }: MessageEvent) => {
+      if (source !== frame.contentWindow) return;
+      if (data?.aster === "playing") {
+        if (held) return frame.contentWindow?.postMessage("pause", "*");
+        frame.classList.add("is-shown");
+      }
+      if (data?.aster === "failed") frame.remove();
+    };
+    win.addEventListener("message", listen);
+    signal.addEventListener("abort", () => {
+      win.removeEventListener("message", listen);
+      frame.remove();
+    }, { once: true });
+    host.append(frame);
+  };
+
   const start = () => {
     stop();
     const abort = new AbortController();
-    const video = doc.createElement("video");
-    video.muted = !sound;
-    video.volume = VOLUME;
-    video.onended = () => {
-      // A long trailer's beginning may have been dropped from the buffer: load it again then.
-      if (!video.buffered.length || video.buffered.start(0) > 0.5) return start();
-      video.currentTime = 0;
-      video.play().catch(() => {});
-    };
-    video.playsInline = true;
-    video.disablePictureInPicture = true;
-    video.onplaying = () => video.classList.add("is-shown");
-    video.oncanplay = () => {
-      video.oncanplay = null;
-      // A browser may refuse sound before the first key press: the picture alone then.
-      video.play().catch(() => {
-        if (abort.signal.aborted) return;
-        video.muted = true;
-        video.play().catch(() => {});
-      });
-    };
     const timer = setTimeout(async () => {
       try {
-        const address = await url();
-        if (!address || abort.signal.aborted) return;
-        host.append(video);
-        await stream(win, video, address, sound, abort.signal);
+        const trailers = await find() ?? [];
+        if (abort.signal.aborted) return;
+        const urls = trailers.flatMap((item) => item.dash ?? []);
+        const ids = trailers.flatMap((item) => item.youtube ?? []);
+        if (urls.length) playSteam(urls, abort.signal);
+        else if (ids.length) playYouTube(ids, abort.signal);
       } catch (error) {
-        if (!abort.signal.aborted) console.warn("[Aster] trailer stopped", error);
+        console.warn("[Aster] no trailer", error);
       }
     }, wait);
     stop = () => {
       clearTimeout(timer);
       abort.abort();
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      video.remove();
       stop = () => {};
     };
   };
@@ -114,23 +175,36 @@ function playIn(host: HTMLElement, { url, sound, wait }: Clip): () => void {
   };
 }
 
-/** The game's own trailer, behind the Home. */
-export function Trailer({ appId, sound, leaving }: { appId: number; sound: boolean; leaving: boolean }) {
+/** While a game starts, a trailer that is only now ready must wait too. */
+let held = false;
+export const holdTrailers = (hold: boolean) => void (held = hold);
+
+/** Tells every trailer under `root` to go quiet, wait, or go on. */
+export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") {
+  root.querySelectorAll("video").forEach((video) => {
+    if (what === "mute") video.muted = true;
+    else if (what === "pause") video.pause();
+    else if (!video.ended) video.play().catch(() => {});
+  });
+  root.querySelectorAll<HTMLIFrameElement>("iframe.youtube").forEach((frame) => frame.contentWindow?.postMessage(what, "*"));
+}
+
+/** The game's own trailers, behind the Home. */
+export function Trailer({ game, sound, youtube, leaving }: { game: Game; sound: boolean; youtube: boolean; leaving: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => playIn(host.current!, {
-    url: async () => (await loadStore(host.current!.ownerDocument.defaultView!, appId))?.trailer, sound, wait: DWELL_MS,
-  }), [appId, sound]);
+    find: async () => (await loadInfo(host.current!.ownerDocument.defaultView!, game, youtube))?.trailers, sound, wait: DWELL_MS,
+  }), [game.id, sound, youtube]);
   // It keeps moving while the next game's art covers it, but only one trailer is heard.
   useEffect(() => {
-    const video = host.current?.querySelector("video");
-    if (leaving && video) video.muted = true;
+    if (leaving) tellTrailers(host.current!, "mute");
   }, [leaving]);
   return <div ref={host} className="bg-trailer" aria-hidden="true" />;
 }
 
 /** One trailer from the game's page, in the viewer. */
-export function Movie({ dash, sound }: { dash: string; sound: boolean }) {
+export function Movie({ item, sound }: { item: Media; sound: boolean }) {
   const host = useRef<HTMLDivElement>(null);
-  useEffect(() => playIn(host.current!, { url: async () => dash, sound, wait: 0 }), [dash, sound]);
+  useEffect(() => playIn(host.current!, { find: async () => [item], sound, wait: 0 }), [item, sound]);
   return <div ref={host} className="viewer-movie" />;
 }

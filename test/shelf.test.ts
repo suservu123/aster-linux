@@ -1,8 +1,8 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { lastPlayed, playedTime } from "../src/format.ts";
-import { onLaunch, readDetails, readShelf } from "../src/steam.ts";
-import { parseStore } from "../src/storeInfo.ts";
+import { onLaunch, play, readDetails, readShelf } from "../src/steam.ts";
+import { cleanName, parseStore, parseYouTube, pickStoreId } from "../src/storeInfo.ts";
 
 const steam = globalThis as any;
 afterEach(() => { delete steam.collectionStore; delete steam.appDetailsStore; delete steam.appStore; delete steam.SteamClient; delete steam.SteamUIStore; });
@@ -54,16 +54,17 @@ test("only launches start the effect, and a question or error from Steam ends it
   const on: Record<string, (...args: any[]) => void> = {};
   let handles = 0;
   const register = (name: string) => (callback: () => void) => { on[name] = callback; handles++; return { unregister: () => handles-- }; };
-  steam.SteamClient = { Apps: { RegisterForGameActionStart: register("start"), RegisterForGameActionUserRequest: register("ask"), RegisterForGameActionShowError: register("error") } };
+  steam.SteamClient = { Apps: { RegisterForGameActionStart: register("start"), RegisterForGameActionUserRequest: register("ask"), RegisterForGameActionShowError: register("error"), RegisterForGameActionEnd: register("end") } };
   const seen: string[] = [];
-  const stop = onLaunch((id) => seen.push(id), () => seen.push("stop"));
+  const stop = onLaunch((id) => seen.push(id), () => seen.push("stop"), () => seen.push("end"));
   on.start(1, "620", "InstallApp");
   on.start(2, "620", "LaunchApp");
   on.ask(2, "620", "LaunchApp", "CreatingProcess");
   assert.deepEqual(seen, ["620"], "Steam asks this at every launch and answers it itself");
   on.ask(2, "620", "LaunchApp", "ShowEula");
   on.error();
-  assert.deepEqual(seen, ["620", "stop", "stop"]);
+  on.end();
+  assert.deepEqual(seen, ["620", "stop", "stop", "end"]);
   stop();
   assert.equal(handles, 0);
 });
@@ -78,7 +79,41 @@ test("the store's answer becomes the game page, and only Steam's own trailers ar
   } } }, 7)!;
   assert.deepEqual(info.facts, ["Valve", "1 Jan, 2020"]);
   assert.deepEqual(info.media, [{ title: "Good", thumb: "t1", dash }, { title: "", thumb: "s", full: "f" }]);
-  assert.equal(info.trailer, dash);
+  assert.deepEqual(info.trailers, [{ title: "Good", thumb: "t1", dash }]);
   assert.equal(parseStore({ 7: { success: false } }, 7), null);
   assert.equal(parseStore({ 7: { success: true, data: [] } }, 7), null);
+});
+
+test("a game started from the Home keeps Steam from turning to its own page, once", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const opened: unknown[] = [];
+  const navigator = { App: (id: unknown) => opened.push(id) };
+  const { App } = navigator;
+  steam.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { Navigator: navigator } } };
+  steam.SteamClient = { Apps: { RunGame: () => { navigator.App(7); navigator.App(8); } } };
+  const game = { id: 7, app: { gameid: "7" } } as any;
+  play(game, true);
+  assert.deepEqual(opened, [8]);
+  t.mock.timers.tick(2000);
+  assert.equal(navigator.App, App);
+  play(game);
+  assert.deepEqual(opened, [8, 7, 8]);
+  delete steam.SteamUIStore;
+});
+
+test("a game added by hand is matched by its exact name in the store", () => {
+  assert.equal(cleanName("Zelda_TOTK [v1.2] (USA).nsp"), "Zelda TOTK");
+  const items = [{ type: "app", id: 1, name: "ELDEN RING NIGHTREIGN" }, { type: "app", id: 2, name: "ELDEN RING\u2122" }];
+  assert.equal(pickStoreId({ items }, "Elden Ring"), 2);
+  assert.equal(pickStoreId({ items }, "Elden"), null);
+  assert.equal(pickStoreId({}, "x"), null);
+});
+
+test("only short YouTube videos that are a trailer of this game are taken", () => {
+  const video = (id: string, title: string, length?: string) =>
+    `"videoRenderer":{"videoId":"${id}","title":{"runs":[{"text":${JSON.stringify(title)}}]}${length ? `,"lengthText":{"accessibility":{},"simpleText":"${length}"}` : ""}}`;
+  const page = video("aaaaaaaaaaa", 'Bloodborne "Hunt" Trailer', "3:00") + video("bbbbbbbbbbb", "Bloodborne full walkthrough", "3:00")
+    + video("ccccccccccc", "Bloodborne trailer reaction", "1:02:03") + video("ddddddddddd", "Elden Ring Trailer", "2:00") + video("eeeeeeeeeee", "Bloodborne trailer live");
+  assert.deepEqual(parseYouTube(page, "Bloodborne").map((item) => [item.youtube, item.title]), [["aaaaaaaaaaa", 'Bloodborne "Hunt" Trailer']]);
+  assert.deepEqual(parseYouTube("<html>", "Bloodborne"), []);
 });

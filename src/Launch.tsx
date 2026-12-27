@@ -4,13 +4,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LaunchWave } from "./LaunchWave";
 import { loadScene, type Scene } from "./scene";
 import { currentSettings } from "./settings";
-import { launchedGame, onLaunch } from "./steam";
+import { cancelLaunch, isRunning, isSteamMenuOpen, launchedGame, onGameInFront, onLaunch, type Game } from "./steam";
 import { css } from "./style";
+import { t } from "./i18n";
+import { holdTrailers, tellTrailers } from "./trailer";
 
 const FLIGHT_MS = 1020 / 1.3;
 const LANDING_MS = 1010;
-/** Always goes away by itself: Steam's loading screen, or a question from Steam, is underneath. */
+/** Covers Steam's loading screens until the game's window comes up; whatever happens it goes away after this. */
+const LONGEST_MS = 45000;
+/** Where Steam cannot tell that the game is in front. */
 const SHOWN_MS = 5000;
+/** From a launch's end to the game counting as running. */
+const SETTLE_MS = 2000;
 const FADE_MS = 600;
 /** Art that takes longer would show up over the game itself. */
 const ART_MS = 1000;
@@ -79,10 +85,16 @@ function Curtain({ scene, from }: { scene: Scene; from?: DOMRect }) {
           ? <img ref={logo} className="launch-logo" src={scene.logo} alt="" />
           : <div className="launch-name">{scene.game.name}</div>}
       </div>
+      <div className="launch-wait">{t("starting")}<i /><i /><i /></div>
       {landed && <LaunchWave logo={landed} durationMs={LANDING_MS} />}
     </>
   );
 }
+
+let current: number | null = null;
+/** The Home beneath the curtain keeps the focus: it must not act on what it hides. */
+export const isLaunching = () => current !== null;
+export const cancelCurrent = () => void (current !== null && cancelLaunch(current));
 
 /** Mounted for as long as the plugin is on, over every page, so it covers games started anywhere in Steam. */
 export function Launch() {
@@ -90,37 +102,57 @@ export function Launch() {
   const [shown, setShown] = useState<{ scene: Scene; from?: DOMRect; leaving?: boolean } | null>(null);
   useEffect(() => {
     let launch = 0;
+    let game: Game | undefined;
+    let endedAt = 0;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const clear = () => {
       launch++;
+      current = null;
       timers.forEach(clearTimeout);
       timers = [];
     };
-    const unregister = onLaunch(async (gameId) => {
+    const finish = (at = false) => {
+      if (current === null) return;
+      clear();
+      holdTrailers(false);
+      if (game && !isRunning(game) && root.current) tellTrailers(root.current.ownerDocument, "play");
+      if (at) return setShown(null);
+      setShown((now) => now && { ...now, leaving: true });
+      timers = [setTimeout(() => setShown(null), FADE_MS)];
+    };
+    const stopFront = onGameInFront(() => finish());
+    const unregister = onLaunch(async (gameId, action) => {
       const doc = root.current?.ownerDocument;
       const { enabled, launch: wanted } = currentSettings();
-      const game = launchedGame(gameId);
-      if (!doc || !game || !enabled || !wanted) return;
+      const next = launchedGame(gameId);
+      if (!doc || !next || !enabled || !wanted) return;
       clear();
       const mine = launch;
-      // Measured before anything is awaited: Steam leaves the Home right after this.
+      game = next;
+      current = action;
+      endedAt = 0;
       const mark = doc.querySelector<HTMLImageElement>(`.aster-home .hero-layer:not(.is-leaving) .hero-logo[data-app="${game.id}"]`);
       const box = mark?.getBoundingClientRect();
-      doc.querySelectorAll<HTMLVideoElement>(".aster-home video").forEach((video) => video.pause());
-      const scene = await Promise.race([loadScene(game), new Promise<null>((resolve) => setTimeout(resolve, ART_MS, null))]);
-      if (mine !== launch || !scene || (!scene.hero && !scene.logo)) return;
-      setShown({ scene, from: box?.width ? box : undefined });
-      timers = [
-        setTimeout(() => setShown((now) => now && { ...now, leaving: true }), SHOWN_MS),
-        setTimeout(() => setShown(null), SHOWN_MS + FADE_MS),
-      ];
-    }, () => {
-      clear();
-      setShown(null);
-    });
+      holdTrailers(true);
+      tellTrailers(doc, "pause");
+      const started = performance.now();
+      let ran = false;
+      const watch = setInterval(() => {
+        const running = isRunning(next);
+        const over = performance.now() - started > (stopFront ? LONGEST_MS : SHOWN_MS);
+        // Quit or crashed, or the launch was called off, or the player opened Steam's menu.
+        if (over || isSteamMenuOpen() || (ran && !running) || (endedAt && !running && performance.now() - endedAt > SETTLE_MS)) finish();
+        ran ||= running;
+      }, 250);
+      timers = [watch];
+      const scene = await Promise.race([loadScene(next), new Promise<null>((resolve) => setTimeout(resolve, ART_MS, null))]);
+      if (mine === launch) setShown({ scene: scene ?? { game: next, details: { heroes: [], logos: [] } }, from: box?.width ? box : undefined });
+    }, () => finish(true), () => { endedAt = performance.now(); });
     return () => {
       clear();
+      holdTrailers(false);
       unregister();
+      stopFront?.();
     };
   }, []);
   return (

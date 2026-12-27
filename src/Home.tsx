@@ -2,12 +2,14 @@
 import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { Component, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { diskSize, lastPlayed, playedTime } from "./format";
-import { actionsFor, GamePage, Viewer } from "./GamePage";
+import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
 import { locale, t } from "./i18n";
+import { CALENDAR, CLOCK, DISK, STAR, THUMB, TROPHY } from "./icons";
+import { cancelCurrent, isLaunching } from "./Launch";
 import { loadScene, type Scene } from "./scene";
-import { useSettings } from "./settings";
+import { currentSettings, useSettings } from "./settings";
 import { play, readShelf, type Game } from "./steam";
-import { loadStore } from "./store";
+import { loadInfo } from "./store";
 import type { StoreInfo } from "./storeInfo";
 import { css } from "./style";
 import { Trailer } from "./trailer";
@@ -22,6 +24,8 @@ const FADE_MS = 1100;
 
 /** The selection survives leaving Home for a game's page and coming back. */
 let lastSelected: number | null = null;
+/** The game whose page is open, so that quitting it, or leaving a Steam page, comes back there. */
+let openPage: number | null = null;
 
 const signature = (games: Game[]) => games.map((g) => [g.id, g.installed, g.minutes, g.lastPlayed, g.covers[0]].join()).join("|");
 
@@ -67,8 +71,8 @@ function useScenes(game: Game | undefined): Shown[] {
   return scenes;
 }
 
-const Stat = ({ value, label }: { value: string; label: string }) => (
-  <div className="stat"><div className="stat-value">{value}</div><div className="stat-label">{label}</div></div>
+const Stat = ({ icon, value, label }: { icon: ReactNode; value: string; label: string }) => (
+  <div className="stat"><div className="stat-value">{icon}{value}</div><div className="stat-label">{label}</div></div>
 );
 
 function Hero({ game, details, logo, info, page }: Scene & { info?: StoreInfo | null; page: boolean }) {
@@ -81,12 +85,12 @@ function Hero({ game, details, logo, info, page }: Scene & { info?: StoreInfo | 
         {logo ? <img className="hero-logo" data-app={game.id} src={logo} alt={game.name} /> : <div className="hero-name">{game.name}</div>}
       </div>
       <div className="hero-stats">
-        {game.minutes > 0 && <Stat value={playedTime(game.minutes, locale)} label={t("played")} />}
-        {game.lastPlayed > 0 && <Stat value={lastPlayed(game.lastPlayed, new Date(), locale)} label={t("lastPlayed")} />}
-        {achievements && <Stat value={`${achievements.done}/${achievements.total}`} label={t("achievements")} />}
-        {game.score > 0 && <Stat value={String(game.score)} label={t("score")} />}
-        {game.userScore > 0 && <Stat value={String(game.userScore)} label={t("userScore")} />}
-        {page && game.installed && game.bytes > 0 && <Stat value={diskSize(game.bytes, locale)} label={t("size")} />}
+        {game.minutes > 0 && <Stat icon={CLOCK} value={playedTime(game.minutes, locale)} label={t("played")} />}
+        {game.lastPlayed > 0 && <Stat icon={CALENDAR} value={lastPlayed(game.lastPlayed, new Date(), locale)} label={t("lastPlayed")} />}
+        {achievements && <Stat icon={TROPHY} value={`${achievements.done}/${achievements.total}`} label={t("achievements")} />}
+        {game.score > 0 && <Stat icon={STAR} value={String(game.score)} label={t("score")} />}
+        {game.userScore > 0 && <Stat icon={THUMB} value={String(game.userScore)} label={t("userScore")} />}
+        {page && game.installed && game.bytes > 0 && <Stat icon={DISK} value={diskSize(game.bytes, locale)} label={t("size")} />}
       </div>
     </section>
   );
@@ -110,36 +114,38 @@ const LibraryMark = () => (
   </div>
 );
 
-type Zone = "shelf" | "actions" | "media" | "viewer";
+type Zone = "shelf" | "actions" | "options" | "media" | "viewer";
 
 /** The store's words about the selected game, once it has been selected for a moment. */
-function useStoreInfo(game: Game | undefined, root: RefObject<HTMLDivElement | null>): StoreInfo | null | undefined {
+function useInfo(game: Game | undefined, youtube: boolean, root: RefObject<HTMLDivElement | null>): StoreInfo | null | undefined {
   const [found, setFound] = useState<{ id: number; info: StoreInfo | null }>();
-  const id = game && !game.shortcut ? game.id : undefined;
+  const id = game?.id;
   useEffect(() => {
-    if (id === undefined) return;
+    if (!game) return;
     let current = true;
     const timer = setTimeout(() => {
-      loadStore(root.current!.ownerDocument.defaultView!, id).then((info) => current && setFound({ id, info }), () => {});
+      loadInfo(root.current!.ownerDocument.defaultView!, game, youtube).then((info) => current && setFound({ id: game.id, info }), () => {});
     }, 400);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, youtube]);
   return found && found.id === id ? found.info : undefined;
 }
 
 const clamp = (n: number, length: number) => Math.max(0, Math.min(length - 1, n));
 
-function AsterHome({ games, trailers, sound }: { games: Game[]; trailers: boolean; sound: boolean }) {
+function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailers: boolean; sound: boolean; youtube: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(lastSelected);
   const [focused, setFocused] = useState(true);
   const [direction, setDirection] = useState<"l" | "r">("r");
-  const [zone, setZone] = useState<Zone>("shelf");
+  const [zone, setZone] = useState<Zone>(() => (openPage !== null && openPage === lastSelected && games.some((g) => g.id === openPage) ? "actions" : "shelf"));
   const [button, setButton] = useState(0);
   const [shot, setShot] = useState(0);
+  const [option, setOption] = useState(0);
+  const [armed, setArmed] = useState(false);
   const lastIndex = useRef(0);
 
   // Focus follows a game, not a slot: the shelf reorders when something gets played.
@@ -149,10 +155,11 @@ function AsterHome({ games, trailers, sound }: { games: Game[]; trailers: boolea
   const game: Game | undefined = games[index];
   const scenes = useScenes(game);
   const top = scenes[scenes.length - 1];
-  const info = useStoreInfo(game, root);
+  const info = useInfo(game, trailers && youtube, root);
   const media = info?.media ?? [];
   const page = zone !== "shelf";
-  const actions = game && page ? actionsFor(game, !!top?.details.achievements) : [];
+  const actions = game && page ? actionsFor(game, !!top?.details.achievements, () => { setOption(0); setArmed(false); setZone("options"); }) : [];
+  const options = game && zone === "options" ? optionsFor(game) : [];
   const playable = game?.installed ? game : undefined;
 
   const select = (next: number) => {
@@ -162,22 +169,51 @@ function AsterHome({ games, trailers, sound }: { games: Game[]; trailers: boolea
   };
   const open = (at: number) => {
     if (!games[at]) return Navigation.Navigate("/library");
-    lastSelected = games[at].id;
+    openPage = lastSelected = games[at].id;
     setSelected(lastSelected);
     setButton(0);
     setShot(0);
     setZone("actions");
   };
+  const pick = (at: number) => {
+    const item = options[at];
+    setOption(at);
+    if (!item) return;
+    if (item.confirm && !(armed && at === option)) return setArmed(true);
+    setZone("actions");
+    item.run();
+  };
+  const start = (which: Game) => play(which, currentSettings().launch);
   const press = () => {
+    if (isLaunching()) return;
     if (zone === "shelf") open(index);
     else if (zone === "actions") actions[clamp(button, actions.length)]?.run();
+    else if (zone === "options") pick(option);
     else if (zone === "media") setZone("viewer");
   };
-  const back = () => setZone(zone === "viewer" ? "media" : "shelf");
+  const back = () => {
+    if (isLaunching()) {
+      cancelCurrent();
+      return true;
+    }
+    if (!page) return false;
+    if (zone === "actions" || zone === "media") openPage = null;
+    setZone(zone === "viewer" ? "media" : zone === "options" ? "actions" : "shelf");
+    return true;
+  };
   // Steam takes `false` as "not handled here" and moves the focus itself, e.g. up to its own header.
   const onDirection = (event: GamepadEvent) => {
+    if (isLaunching()) return true;
     const key = event.detail.button;
     const step = key === GamepadButton.DIR_LEFT ? -1 : key === GamepadButton.DIR_RIGHT ? 1 : 0;
+    if (zone === "options") {
+      const move = key === GamepadButton.DIR_UP ? -1 : key === GamepadButton.DIR_DOWN ? 1 : 0;
+      if (move) {
+        setOption((now) => clamp(now + move, options.length));
+        setArmed(false);
+      }
+      return true;
+    }
     if (step) {
       if (zone === "actions") setButton((now) => clamp(now + step, actions.length));
       else if (page) setShot((now) => clamp(now + step, media.length));
@@ -198,7 +234,7 @@ function AsterHome({ games, trailers, sound }: { games: Game[]; trailers: boolea
         {scenes.map((scene) => (
           <div key={scene.serial} className="bg-layer">
             {scene.hero && <div className="bg-image" style={{ backgroundImage: `url("${scene.hero}")` }} />}
-            {trailers && !scene.game.shortcut && zone !== "viewer" && <Trailer appId={scene.game.id} sound={sound} leaving={scene !== top} />}
+            {trailers && zone !== "viewer" && <Trailer game={scene.game} sound={sound} youtube={youtube} leaving={scene !== top} />}
           </div>
         ))}
         <div className="bg-shade" />
@@ -222,9 +258,9 @@ function AsterHome({ games, trailers, sound }: { games: Game[]; trailers: boolea
         onGamepadDirection={onDirection}
         onOKButton={press}
         onOKActionDescription={page ? t("select") : t("open")}
-        onCancelButton={page ? back : undefined}
+        onCancelButton={back}
         onCancelActionDescription={page ? t("back") : undefined}
-        onSecondaryButton={playable && (() => play(playable))}
+        onSecondaryButton={playable && (() => { if (!isLaunching()) start(playable); })}
         onSecondaryActionDescription={playable && t("play")}
       >
         <div className="shelf" role="listbox" data-dir={direction}>
@@ -255,6 +291,7 @@ function AsterHome({ games, trailers, sound }: { games: Game[]; trailers: boolea
             onAction={(i) => { setZone("actions"); setButton(i); actions[i].run(); }}
             onShot={(i) => { setShot(i); setZone("viewer"); }} />
         )}
+        {zone === "options" && <Options items={options} at={option} armed={armed} onPick={pick} />}
         {zone === "viewer" && media[shot] && <Viewer key={media[shot].thumb} item={media[shot]} sound={sound} />}
       </Focusable>
     </div>
@@ -276,9 +313,9 @@ class Fallback extends Component<{ original: ReactNode; children: ReactNode }, {
 }
 
 function Switch({ original }: { original: ReactNode }) {
-  const { enabled, trailers, sound } = useSettings();
+  const { enabled, trailers, sound, youtube } = useSettings();
   const games = useShelf();
-  return enabled && games.length ? <AsterHome games={games} trailers={trailers} sound={sound} /> : original;
+  return enabled && games.length ? <AsterHome games={games} trailers={trailers} sound={sound} youtube={youtube} /> : original;
 }
 
 export const Home = ({ original }: { original: ReactNode }) => (

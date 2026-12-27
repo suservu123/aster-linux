@@ -95,9 +95,44 @@ export async function readDetails({ app, id, shortcut }: Game): Promise<Details>
 export const install = ({ id }: Game) => steam.SteamClient.Installs.OpenInstallWizard([id]);
 export const isRunning = ({ id }: Game): boolean => !!steam.SteamUIStore?.RunningApps?.some((app: any) => app?.appid === id);
 
-export function play({ app }: Game) {
+/** `stay`: Steam turns to its own page of a game whenever one is started; this once it is kept from doing so. */
+export function play({ app, id }: Game, stay = false) {
+  if (stay) stayOnPage(id);
   // 100: launched from the library's main button.
-  steam.SteamClient.Apps.RunGame(app.GetGameID?.() ?? app.gameid, "", -1, 100);
+  steam.SteamClient.Apps.RunGame(gameIdOf(app), "", -1, 100);
+}
+const gameIdOf = (app: any) => app.GetGameID?.() ?? app.gameid;
+const mainWindow = () => steam.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
+
+function stayOnPage(id: number) {
+  const navigator = mainWindow()?.Navigator;
+  const open = navigator?.App;
+  if (typeof open !== "function") return;
+  const own = Object.prototype.hasOwnProperty.call(navigator, "App");
+  const held = (app: unknown, ...rest: unknown[]) => (Number(app) === id ? undefined : open.call(navigator, app, ...rest));
+  navigator.App = held;
+  setTimeout(() => {
+    if (navigator.App !== held) return;
+    if (own) navigator.App = open;
+    else delete navigator.App;
+  }, 1500);
+}
+
+export const cancelLaunch = (action: number) => steam.SteamClient.Apps.CancelGameAction?.(action);
+export const quit = ({ app }: Game) => steam.SteamClient.Apps.TerminateApp(gameIdOf(app), false);
+/** `true`: Steam's own dialog has been answered; ours asks for a second press instead. */
+export const uninstall = ({ id }: Game) => steam.SteamClient.Installs.OpenUninstallWizard([id], "0", true);
+/** Steam's menu or the quick access menu is open. */
+export const isSteamMenuOpen = (): boolean => !!mainWindow()?.MenuStore?.GetOpenSideMenu?.();
+
+const STEAM_ITSELF = 769;
+/** Calls back when a game's own window comes to the front; null where Steam cannot tell. */
+export function onGameInFront(front: () => void): (() => void) | null {
+  const events = steam.SteamClient?.System?.UI?.RegisterForFocusChangeEvents?.((event: any) => {
+    const app = event?.focusedApp?.appid;
+    if (app && app !== STEAM_ITSELF) front();
+  });
+  return events ? () => events.unregister?.() : null;
 }
 
 /** The game Steam names in a launch event. */
@@ -110,12 +145,13 @@ export function launchedGame(gameId: string): Game | undefined {
 const SILENT = new Set(["CreatingProcess", "ProcessingShaderCache"]);
 
 /** `interrupted`: Steam has a question or an error to show, which nothing may cover. */
-export function onLaunch(started: (gameId: string) => void, interrupted: () => void): () => void {
+export function onLaunch(started: (gameId: string, action: number) => void, interrupted: () => void, ended: () => void): () => void {
   const apps = steam.SteamClient?.Apps;
   const handles = [
-    apps?.RegisterForGameActionStart?.((_id: number, gameId: string, action: string) => action === "LaunchApp" && started(String(gameId))),
+    apps?.RegisterForGameActionStart?.((id: number, gameId: string, action: string) => action === "LaunchApp" && started(String(gameId), id)),
     apps?.RegisterForGameActionUserRequest?.((_id: number, _gameId: string, _action: string, request: string) => !SILENT.has(request) && interrupted()),
     apps?.RegisterForGameActionShowError?.(() => interrupted()),
+    apps?.RegisterForGameActionEnd?.(() => ended()),
   ];
   return () => handles.forEach((handle) => handle?.unregister?.());
 }

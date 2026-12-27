@@ -1,6 +1,7 @@
 import { fetchNoCors } from "@decky/api";
 import { locale } from "./i18n";
-import { parseStore, type StoreInfo } from "./storeInfo";
+import type { Game } from "./steam";
+import { cleanName, parseStore, parseYouTube, pickStoreId, type StoreInfo } from "./storeInfo";
 
 export type SteamWindow = Window & typeof globalThis;
 
@@ -14,18 +15,41 @@ export async function get(win: SteamWindow, url: string, signal?: AbortSignal): 
   return response;
 }
 
-const KEPT = 30;
-const known = new Map<number, Promise<StoreInfo | null>>();
+async function fromSteam(win: SteamWindow, game: Game): Promise<StoreInfo | null> {
+  const store = "https://store.steampowered.com/api";
+  const id = game.shortcut
+    ? pickStoreId(await (await get(win, `${store}/storesearch/?cc=us&l=english&term=${encodeURIComponent(cleanName(game.name))}`)).json(), game.name)
+    : game.id;
+  if (!id) return null;
+  const language = locale.startsWith("vi") ? "vietnamese" : "english";
+  return parseStore(await (await get(win, `${store}/appdetails?appids=${id}&l=${language}`)).json(), id);
+}
 
-/** What the store says about a game, asked once; null when it has no page there. */
-export function loadStore(win: SteamWindow, id: number): Promise<StoreInfo | null> {
-  let info = known.get(id);
+async function find(win: SteamWindow, game: Game, youtube: boolean): Promise<StoreInfo | null> {
+  // The store may be blocked where YouTube is not.
+  const info = await fromSteam(win, game).catch((error) => {
+    if (!youtube) throw error;
+    return null;
+  });
+  if (info?.trailers.length || !youtube) return info;
+  const search = `https://www.youtube.com/results?hl=en&search_query=${encodeURIComponent(`${cleanName(game.name)} official game trailer`)}`;
+  // YouTube's pages may not be read by another site's, so this one goes through Decky at once.
+  const trailers = parseYouTube(await (await fetchNoCors(search)).text(), game.name);
+  if (!trailers.length) return info;
+  return { about: "", facts: [], features: [], genres: [], ...info, trailers, media: [...trailers, ...(info?.media ?? [])] };
+}
+
+const KEPT = 30;
+const known = new Map<string, Promise<StoreInfo | null>>();
+
+/** What is known about a game and its trailers, asked once; null when nothing is. */
+export function loadInfo(win: SteamWindow, game: Game, youtube: boolean): Promise<StoreInfo | null> {
+  const key = `${game.id} ${youtube}`;
+  let info = known.get(key);
   if (!info) {
-    const language = locale.startsWith("vi") ? "vietnamese" : "english";
-    info = get(win, `https://store.steampowered.com/api/appdetails?appids=${id}&l=${language}`)
-      .then(async (response) => parseStore(await response.json(), id));
-    info.catch(() => known.delete(id));
-    known.set(id, info);
+    info = find(win, game, youtube);
+    info.catch(() => known.delete(key));
+    known.set(key, info);
     if (known.size > KEPT) known.delete(known.keys().next().value!);
   }
   return info;

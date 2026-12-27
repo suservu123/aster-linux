@@ -47,6 +47,7 @@ export const css = `
 .aster-home .stat { padding-right: ${rem(2.8)}; }
 .aster-home .stat + .stat { padding-left: ${rem(2.8)}; box-shadow: inset 1px 0 0 rgb(244 244 241 / .18); }
 .aster-home .stat-value { font-size: ${rem(2.5)}; font-weight: 380; letter-spacing: -.03em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.aster-home .stat-value svg { width: .72em; height: .72em; margin-right: .32em; vertical-align: -.04em; color: var(--aster-ink-3); }
 .aster-home .stat-label { margin-top: ${rem(0.6)}; font-size: ${rem(0.95)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; color: var(--aster-ink-3); }
 
 .aster-home.is-page .hero { top: ${rem(4)}; bottom: ${rem(35)}; }
@@ -78,6 +79,16 @@ export const css = `
 .aster-home .shot-play { position: absolute; inset: 0; margin: auto; width: ${rem(3.2)}; height: ${rem(3.2)}; border-radius: 50%; display: grid; place-items: center; background: rgb(11 11 12 / .66); box-shadow: inset 0 0 0 1px rgb(244 244 241 / .3); }
 .aster-home .shot-play svg { width: ${rem(1.5)}; height: ${rem(1.5)}; }
 .aster-home .shot-title { position: absolute; inset: auto ${rem(0.7)} ${rem(0.5)}; font-size: ${rem(0.95)}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
+.aster-home .options { position: absolute; left: ${rem(4.5)}; bottom: ${rem(35)}; min-width: ${rem(26)}; padding: ${rem(0.8)}; border-radius: ${rem(1.4)}; background: #161619; box-shadow: inset 0 0 0 1px rgb(244 244 241 / .14), 0 ${rem(2)} ${rem(5)} rgb(0 0 0 / .6); animation: aster-rise .3s var(--aster-rail) both; }
+.aster-home .options-title { padding: ${rem(0.6)} ${rem(1.2)} ${rem(0.8)}; font-size: ${rem(1)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--aster-ink-3); }
+.aster-home .option { padding: ${rem(1.1)} ${rem(1.2)}; border-radius: ${rem(0.9)}; font-size: ${rem(1.35)}; font-weight: 550; color: var(--aster-ink); }
+.aster-home .option.is-focused { background: var(--aster-ink); color: #0b0b0c; }
+.aster-home iframe.youtube {
+  position: absolute; left: 50%; top: 50%; width: max(100vw, 177.8vh); height: calc(max(56.25vw, 100vh) + 240px); transform: translate(-50%, -50%);
+  border: 0; pointer-events: none; opacity: 0; transition: opacity .8s ease;
+}
+.aster-home iframe.youtube.is-shown { opacity: 1; }
+.aster-home .viewer-movie iframe.youtube { left: 0; top: 0; width: 100%; height: 100%; transform: none; }
 .aster-home .viewer { position: absolute; inset: 0; background: rgb(0 0 0 / .94); animation: aster-fade-in .25s ease both; }
 .aster-home .viewer > img { width: 100%; height: 100%; object-fit: contain; }
 
@@ -108,8 +119,13 @@ export const css = `
 .aster-launch .launch-art { position: absolute; inset: 0; background-size: cover; background-position: 66% 22%; animation: aster-art-in 1.1s var(--aster-settle) .15s both; }
 .aster-launch .launch-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .aster-launch .launch-logo { visibility: hidden; max-width: 40vw; max-height: 30vh; object-fit: contain; will-change: transform; filter: drop-shadow(0 .5vw 1.5vw rgb(0 0 0 / .6)); }
+.aster-launch .launch-wait { position: absolute; left: 0; right: 0; bottom: 9vh; text-align: center; font-size: ${rem(1.5)}; font-weight: 600; color: var(--aster-ink); text-shadow: 0 0 1vw #000; animation: aster-fade-in .6s ease 5s both; }
+.aster-launch .launch-wait i { display: inline-block; width: .3em; height: .3em; margin-left: .35em; border-radius: 50%; background: currentColor; animation: aster-dot 1.2s ease-in-out infinite; }
+.aster-launch .launch-wait i:nth-child(2) { animation-delay: .2s; }
+.aster-launch .launch-wait i:nth-child(3) { animation-delay: .4s; }
 .aster-launch .launch-name { font-size: ${rem(5)}; font-weight: 700; color: var(--aster-ink); text-shadow: 0 .3vw 1.2vw #000; }
 
+@keyframes aster-dot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @keyframes aster-rise { from { opacity: 0; transform: translateY(24px); filter: blur(4px); } }
 @keyframes aster-fade-in { from { opacity: 0; } }
 @keyframes aster-art-in { from { opacity: 0; transform: scale(1.06); } }

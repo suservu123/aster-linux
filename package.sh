@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 stage=$(mktemp -d)
 mkdir -p "$stage/aster-linux/dist"
 cp plugin.json package.json README.md LICENSE LICENSE-decky-trailer-hero "$stage/aster-linux/"
-cp dist/index.js "$stage/aster-linux/dist/"
+cp dist/index.js player.html "$stage/aster-linux/dist/"
 rm -f aster-linux.zip
 (cd "$stage" && zip -qrX plugin.zip aster-linux)
 mv "$stage/plugin.zip" aster-linux.zip
