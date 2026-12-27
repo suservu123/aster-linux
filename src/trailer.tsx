@@ -2,7 +2,9 @@ import { useEffect, useRef } from "react";
 import type { Game } from "./steam";
 import { get, loadInfo, type SteamWindow } from "./store";
 import type { Media } from "./storeInfo";
+import { currentSettings } from "./settings";
 import { planClip } from "./trailers";
+import { upscale } from "./upscale";
 
 /** Long enough to run along the shelf without asking for every game's trailer. */
 const DWELL_MS = 400;
@@ -84,8 +86,11 @@ function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void 
       video.volume = VOLUME;
       video.playsInline = true;
       video.disablePictureInPicture = true;
+      let sharpened = false;
       video.onplaying = () => {
         failed = 0;
+        if (!sharpened && currentSettings().sharpen) upscale(video, over.signal);
+        sharpened = true;
         video.classList.add("is-shown");
       };
       video.onended = () => {
@@ -127,6 +132,11 @@ function playIn(host: HTMLElement, { find, sound, wait }: Playlist): () => void 
     frame.className = "youtube";
     frame.allow = "autoplay; encrypted-media";
     frame.tabIndex = -1;
+    // YouTube picks the quality by the player's size: never ask for less than 1080p, however small the screen.
+    const cover = Math.max(host.clientWidth, host.clientHeight * 16 / 9);
+    const across = Math.max(1920, cover);
+    // The extra height pushes YouTube's own title and buttons off the screen.
+    Object.assign(frame.style, { width: `${across}px`, height: `${across * 9 / 16 + 240}px`, transform: `translate(-50%, -50%) scale(${cover / across})` });
     frame.src = `${new URL("player.html", import.meta.url).href}?v=${ids.join()}&mute=${sound ? 0 : 1}`;
     const listen = ({ source, data }: MessageEvent) => {
       if (source !== frame.contentWindow) return;

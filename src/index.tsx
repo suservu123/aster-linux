@@ -22,6 +22,8 @@ function Settings() {
       <PanelSectionRow>
         <ToggleField label={t("youtube")} description={t("youtubeNote")} disabled={!settings.enabled || !settings.trailers}
           checked={settings.youtube} onChange={(youtube) => change({ youtube })} />
+        <ToggleField label={t("sharpen")} description={t("sharpenNote")} disabled={!settings.enabled || !settings.trailers}
+          checked={settings.sharpen} onChange={(sharpen) => change({ sharpen })} />
       </PanelSectionRow>
       <PanelSectionRow>
         <ToggleField label={t("sound")} disabled={!settings.enabled || !settings.trailers}

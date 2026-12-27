@@ -1,24 +1,25 @@
 // Aster's src/components/LaunchWave.tsx. Changed in aster-linux: it runs on the clock and document of the window it is
-// shown in, since plugins live in another, hidden one, and the warm-up helper is gone.
+// shown in, since plugins live in another, hidden one, and works the wave out ahead in short steps.
 import { useLayoutEffect, useRef } from "react";
 
-// Read the mark once while it travels. Its transform and the backdrop never
-// enter this buffer. Only the alpha and the original aspect ratio are kept.
-function readMark(logo: HTMLImageElement, inset: string) {
+/** Lets the page draw and answer the gamepad between two steps. */
+const breathe = () => new Promise((resolve) => setTimeout(resolve));
+
+// Only the alpha and the original aspect ratio are kept. The browser shrinks the picture off the main thread.
+async function readMark(logo: HTMLImageElement) {
   try {
-    // Img can trim transparent padding via the percentage inset from logoViewBox.
-    const crop = inset.match(/[\d.]+%/g)?.map(parseFloat) ?? [];
-    const [top = 0, right = top, bottom = top, left = right] = crop;
-    const sw = logo.naturalWidth * (100 - left - right) / 100;
-    const sh = logo.naturalHeight * (100 - top - bottom) / 100;
-    if (sw <= 0 || sh <= 0) return undefined;
-    const mask = logo.ownerDocument.createElement("canvas");
+    const win = logo.ownerDocument.defaultView!;
+    const { naturalWidth: sw, naturalHeight: sh } = logo;
     const ratio = Math.min(256 / sw, 144 / sh);
-    const width = mask.width = Math.max(1, Math.round(sw * ratio));
-    const height = mask.height = Math.max(1, Math.round(sh * ratio));
+    const width = Math.max(1, Math.round(sw * ratio)), height = Math.max(1, Math.round(sh * ratio));
+    const small = await win.createImageBitmap(logo, { resizeWidth: width, resizeHeight: height });
+    const mask = logo.ownerDocument.createElement("canvas");
+    mask.width = width;
+    mask.height = height;
     const ctx = mask.getContext("2d", { willReadFrequently: true });
     if (!ctx) return undefined;
-    ctx.drawImage(logo, logo.naturalWidth * left / 100, logo.naturalHeight * top / 100, sw, sh, 0, 0, width, height);
+    ctx.drawImage(small, 0, 0);
+    small.close();
     const pixels = ctx.getImageData(0, 0, width, height).data;
     const alpha = new Uint8Array(width * height);
     for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[4 * i + 3];
@@ -29,19 +30,16 @@ function readMark(logo: HTMLImageElement, inset: string) {
   }
 }
 
-const prepared = new WeakMap<HTMLImageElement, { src: string; inset: string; mark: ReturnType<typeof readMark> }>();
+export type Wave = { index: Uint16Array; strength: number; width: number; height: number };
 
-// Use the final position, even if the image moved or was resized in flight.
-function silhouette(logo: HTMLImageElement, scene: DOMRect, width: number, height: number) {
-  const box = logo.getBoundingClientRect();
-  if (!box.width || !box.height) return;
-  const x = (box.left - scene.left) * width / scene.width;
-  const y = (box.top - scene.top) * height / scene.height;
-  const w = box.width * width / scene.width, h = box.height * height / scene.height;
-  const cached = prepared.get(logo);
-  prepared.delete(logo);
-  const inset = logo.style.getPropertyValue("object-view-box");
-  const mark = cached && cached.src === logo.currentSrc && cached.inset === inset ? cached.mark : readMark(logo, inset);
+/** Works the wave out while the logo is on its way to `box`, in short steps, so that landing costs nothing. */
+export async function prepareLaunchWave(logo: HTMLImageElement, box: DOMRect): Promise<Wave> {
+  const { innerWidth, innerHeight } = logo.ownerDocument.defaultView!;
+  const scale = Math.min(320 / innerWidth, 144 / innerHeight);
+  const width = Math.max(1, Math.round(innerWidth * scale)), height = Math.max(1, Math.round(innerHeight * scale));
+  const x = box.left * scale, y = box.top * scale, w = box.width * scale, h = box.height * scale;
+  const mark = await readMark(logo);
+  await breathe();
   const distance = new Float32Array(width * height);
   let readable = false;
   if (mark) {
@@ -91,6 +89,7 @@ function silhouette(logo: HTMLImageElement, scene: DOMRect, width: number, heigh
       }
     }
     for (let j = 0; j < height; j++) transform(j * width, 1, width);
+    await breathe();
     for (let i = 0; i < width; i++) transform(i, width, height);
     for (let i = 0; i < distance.length; i++) distance[i] = Math.sqrt(distance[i]);
   } else {
@@ -118,6 +117,7 @@ function silhouette(logo: HTMLImageElement, scene: DOMRect, width: number, heigh
     }
   }
   for (let pass = 0; pass < 3; pass++) {
+    await breathe();
     soften(distance, temp, width, height);
     soften(temp, distance, height, width);
   }
@@ -125,7 +125,7 @@ function silhouette(logo: HTMLImageElement, scene: DOMRect, width: number, heigh
   for (let i = 0; i < distance.length; i++) {
     index[i] = Math.min(1535, Math.max(0, distance[i] - .33 * radius) * 1024 / height);
   }
-  return { index, strength: readable ? 1 : .48 };
+  return { index, strength: readable ? 1 : .48, width, height };
 }
 
 function smooth(t: number) {
@@ -133,20 +133,16 @@ function smooth(t: number) {
   return f * f * (3 - 2 * f);
 }
 
-export function LaunchWave({ logo, durationMs = 1010 }: { logo: HTMLImageElement; durationMs?: number }) {
+export function LaunchWave({ wave, durationMs = 1010 }: { wave: Wave; durationMs?: number }) {
   const surface = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const canvas = surface.current;
-    const win = logo.ownerDocument.defaultView;
+    const win = canvas?.ownerDocument.defaultView;
     if (!canvas || !win || durationMs <= 0 || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const scene = canvas.getBoundingClientRect();
-    if (!scene.width || !scene.height) return;
     const start = win.performance.now();
-    const scale = Math.min(320 / scene.width, 144 / scene.height);
-    const width = Math.max(1, Math.round(scene.width * scale)), height = Math.max(1, Math.round(scene.height * scale));
-    const field = silhouette(logo, scene, width, height);
+    const { index, strength, width, height } = wave;
     const ctx = canvas.getContext("2d");
-    if (!field || !ctx) return;
+    if (!ctx) return;
     canvas.width = width;
     canvas.height = height;
     const frame = ctx.createImageData(width, height);
@@ -162,7 +158,7 @@ export function LaunchWave({ logo, durationMs = 1010 }: { logo: HTMLImageElement
       // One soft crest and its shaded trailing edge. Only the palette moves.
       const radius = .9 * (1 - (1 - t) ** 1.45);
       const span = .048 + .082 * t;
-      const opacity = smooth(t / .105) * (1 - smooth((t - .12) / .75)) * field.strength;
+      const opacity = smooth(t / .105) * (1 - smooth((t - .12) / .75)) * strength;
       for (let i = 0; i < palette.length; i++) {
         const d = i / 1024 - radius;
         const light = 35 * Math.exp(-((d / span) ** 2)) - 21 * Math.exp(-(((d + .084) / (span * 1.39)) ** 2));
@@ -171,7 +167,7 @@ export function LaunchWave({ logo, durationMs = 1010 }: { logo: HTMLImageElement
         colors[4 * i + 2] = light > 0 ? 243 : 0;
         colors[4 * i + 3] = Math.abs(light) * opacity;
       }
-      for (let i = 0; i < rgba.length; i++) rgba[i] = palette[field.index[i]];
+      for (let i = 0; i < rgba.length; i++) rgba[i] = palette[index[i]];
       ctx.putImageData(frame, 0, 0);
       raf = win.requestAnimationFrame(draw);
     };
@@ -180,7 +176,7 @@ export function LaunchWave({ logo, durationMs = 1010 }: { logo: HTMLImageElement
       win.cancelAnimationFrame(raf);
       canvas.width = canvas.height = 0;
     };
-  }, [logo, durationMs]);
+  }, [wave, durationMs]);
   return <canvas aria-hidden="true" ref={surface} className="launch-wave"
     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 1 }} />;
 }

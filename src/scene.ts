@@ -13,8 +13,12 @@ async function firstThatLoads(sources: string[]): Promise<string | undefined> {
   return undefined;
 }
 
+let latest: Scene | undefined;
+/** The scene last put on the Home, if it is this game's: a launch then has nothing to load. */
+export const readyScene = (game: Game) => (latest?.game.id === game.id ? latest : undefined);
+
 export async function loadScene(game: Game): Promise<Scene> {
   const details = await readDetails(game);
   const [hero, logo] = await Promise.all([firstThatLoads(details.heroes), firstThatLoads(details.logos)]);
-  return { game, details, hero, logo };
+  return (latest = { game, details, hero, logo });
 }

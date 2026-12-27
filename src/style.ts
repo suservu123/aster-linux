@@ -18,9 +18,9 @@ export const css = `
 .aster-home .bg-layer { animation: aster-bg-in 1.1s var(--aster-settle) both; will-change: transform, opacity; }
 .aster-home .bg-image { position: absolute; inset: 0; background-size: cover; background-position: 66% 22%; }
 .aster-home :is(.bg-trailer, .viewer-movie) { position: absolute; inset: 0; }
-.aster-home video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%; opacity: 0; transition: opacity .8s ease; }
-.aster-home video.is-shown { opacity: 1; }
-.aster-home .viewer-movie video { object-fit: contain; object-position: center; background: #000; }
+.aster-home :is(video, canvas.sharp) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%; opacity: 0; transition: opacity .8s ease; }
+.aster-home :is(video, canvas.sharp).is-shown { opacity: 1; }
+.aster-home .viewer-movie :is(video, canvas.sharp) { object-fit: contain; object-position: center; background: #000; }
 .aster-home .bg-page-shade { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; background: linear-gradient(0deg, #0b0b0c 0%, rgb(11 11 12 / .86) 36%, rgb(11 11 12 / 0) 74%); }
 .aster-home.is-page .bg-page-shade { opacity: 1; }
 .aster-home .bg-shade { background:
@@ -32,7 +32,6 @@ export const css = `
 .aster-home .hero {
   position: absolute; left: ${rem(4.5)}; top: ${rem(6)}; bottom: ${rem(29)}; width: ${rem(74)};
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
-  transition: top .45s var(--aster-rail), bottom .45s var(--aster-rail);
 }
 .aster-home .hero > * { animation: aster-item-in .55s var(--aster-rail) both; }
 .aster-home .hero > :nth-child(2) { animation-delay: 45ms; }
@@ -41,7 +40,7 @@ export const css = `
 .aster-home .hero-layer.is-leaving { opacity: 0; transform: translateX(-16px); }
 .aster-home .hero-eyebrow { margin-bottom: ${rem(2.4)}; font-size: ${rem(1)}; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; color: var(--aster-ink-3); }
 .aster-home .hero-title { margin-bottom: ${rem(2.8)}; }
-.aster-home .hero-logo { display: block; max-height: min(${rem(13.5)}, 27vh); max-width: min(${rem(46)}, 40vw); object-fit: contain; transition: max-height .45s var(--aster-rail), max-width .45s var(--aster-rail); }
+.aster-home .hero-logo { display: block; max-height: min(${rem(13.5)}, 27vh); max-width: min(${rem(46)}, 40vw); object-fit: contain; }
 .aster-home .hero-name { font-size: ${rem(5)}; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
 .aster-home .hero-stats { display: flex; }
 .aster-home .stat { padding-right: ${rem(2.8)}; }
@@ -84,11 +83,10 @@ export const css = `
 .aster-home .option { padding: ${rem(1.1)} ${rem(1.2)}; border-radius: ${rem(0.9)}; font-size: ${rem(1.35)}; font-weight: 550; color: var(--aster-ink); }
 .aster-home .option.is-focused { background: var(--aster-ink); color: #0b0b0c; }
 .aster-home iframe.youtube {
-  position: absolute; left: 50%; top: 50%; width: max(100vw, 177.8vh); height: calc(max(56.25vw, 100vh) + 240px); transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 50%;
   border: 0; pointer-events: none; opacity: 0; transition: opacity .8s ease;
 }
 .aster-home iframe.youtube.is-shown { opacity: 1; }
-.aster-home .viewer-movie iframe.youtube { left: 0; top: 0; width: 100%; height: 100%; transform: none; }
 .aster-home .viewer { position: absolute; inset: 0; background: rgb(0 0 0 / .94); animation: aster-fade-in .25s ease both; }
 .aster-home .viewer > img { width: 100%; height: 100%; object-fit: contain; }
 
@@ -113,12 +111,17 @@ export const css = `
 .aster-home .library-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${rem(1.1)}; color: var(--aster-ink-2); font-size: ${rem(0.9)}; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .aster-home .library-card svg { width: ${rem(2.6)}; height: ${rem(2.6)}; fill: currentColor; }
 
-.aster-launch { position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none; background: #000; animation: aster-fade-in .3s ease both; transition: opacity .6s ease; }
+.aster-launch { position: fixed; inset: 0; z-index: 10000; overflow: hidden; pointer-events: none; transition: opacity .45s ease; }
 .aster-launch.is-empty { display: none; }
 .aster-launch.is-leaving { opacity: 0; }
-.aster-launch .launch-art { position: absolute; inset: 0; background-size: cover; background-position: 66% 22%; animation: aster-art-in 1.1s var(--aster-settle) .15s both; }
+.aster-launch .launch-dark { position: absolute; inset: 0; background: #000; animation: aster-fade-in ease-in-out both; }
+.aster-launch .launch-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 22%; opacity: 0; will-change: transform, opacity; }
+.aster-launch .launch-veil { position: absolute; inset: 0; background: radial-gradient(50% 42% at 50% 50%, rgb(0 0 0 / .42), transparent), linear-gradient(0deg, rgb(0 0 0 / .6), transparent 23%); animation: aster-fade-in 1s ease-out both; }
+.aster-home :is(.hero-eyebrow, .hero-stats, .pad) { transition: opacity .35s ease-in-out, translate .35s ease-in-out; }
+.aster-home[data-launching] :is(.hero-eyebrow, .hero-stats, .pad) { opacity: 0; translate: 0 1vh; }
+.aster-home[data-launching="logo"] .hero-logo { visibility: hidden; }
 .aster-launch .launch-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.aster-launch .launch-logo { visibility: hidden; max-width: 40vw; max-height: 30vh; object-fit: contain; will-change: transform; filter: drop-shadow(0 .5vw 1.5vw rgb(0 0 0 / .6)); }
+.aster-launch .launch-logo { visibility: hidden; max-width: 40vw; max-height: 30vh; object-fit: contain; will-change: transform; }
 .aster-launch .launch-wait { position: absolute; left: 0; right: 0; bottom: 9vh; text-align: center; font-size: ${rem(1.5)}; font-weight: 600; color: var(--aster-ink); text-shadow: 0 0 1vw #000; animation: aster-fade-in .6s ease 5s both; }
 .aster-launch .launch-wait i { display: inline-block; width: .3em; height: .3em; margin-left: .35em; border-radius: 50%; background: currentColor; animation: aster-dot 1.2s ease-in-out infinite; }
 .aster-launch .launch-wait i:nth-child(2) { animation-delay: .2s; }
@@ -128,7 +131,6 @@ export const css = `
 @keyframes aster-dot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @keyframes aster-rise { from { opacity: 0; transform: translateY(24px); filter: blur(4px); } }
 @keyframes aster-fade-in { from { opacity: 0; } }
-@keyframes aster-art-in { from { opacity: 0; transform: scale(1.06); } }
 @keyframes aster-bg-in { from { opacity: 0; transform: scale(1.09); } }
 @keyframes aster-item-in { from { opacity: 0; transform: translateX(28px); } }
 @keyframes aster-tilt-r {

@@ -3,8 +3,8 @@ import { Navigation } from "@decky/ui";
 import { useEffect, useRef, type ReactNode } from "react";
 import { t } from "./i18n";
 import { TROPHY, icon } from "./icons";
-import { currentSettings } from "./settings";
-import { install, isRunning, play, quit, uninstall, type Game } from "./steam";
+import { launch } from "./Launch";
+import { install, isRunning, quit, uninstall, type Game } from "./steam";
 import type { Media, StoreInfo } from "./storeInfo";
 import { Movie } from "./trailer";
 
@@ -17,7 +17,7 @@ const go = (path: string) => () => Navigation.Navigate(path);
 export function actionsFor(game: Game, achievements: boolean, openOptions: () => void): Action[] {
   const main = !game.installed ? { label: t("install"), run: () => install(game) }
     : isRunning(game) ? { label: t("resume"), run: go("/apprunning") }
-    : { label: t("play"), run: () => play(game, currentSettings().launch) };
+    : { label: t("play"), run: () => launch(game) };
   return [
     { ...main, icon: game.installed ? PLAY : icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />) },
     // Steam draws nothing at /achievements itself.

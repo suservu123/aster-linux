@@ -1,14 +1,14 @@
 // Aster's Home (src/views/Home.tsx in LoZazaMastro/Aster), rebuilt on Steam's own data and focus.
 import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
-import { Component, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { diskSize, lastPlayed, playedTime } from "./format";
 import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
 import { locale, t } from "./i18n";
 import { CALENDAR, CLOCK, DISK, STAR, THUMB, TROPHY } from "./icons";
-import { cancelCurrent, isLaunching } from "./Launch";
+import { cancelCurrent, isLaunching, launch } from "./Launch";
 import { loadScene, type Scene } from "./scene";
-import { currentSettings, useSettings } from "./settings";
-import { play, readShelf, type Game } from "./steam";
+import { useSettings } from "./settings";
+import { readShelf, type Game } from "./steam";
 import { loadInfo } from "./store";
 import type { StoreInfo } from "./storeInfo";
 import { css } from "./style";
@@ -134,6 +134,24 @@ function useInfo(game: Game | undefined, youtube: boolean, root: RefObject<HTMLD
   return found && found.id === id ? found.info : undefined;
 }
 
+/** Moves the title and numbers between the Home and the game's page by transform alone, which stays smooth where layout does not. */
+function usePageMove(root: RefObject<HTMLDivElement | null>, page: boolean): () => void {
+  const parts = () => [...root.current!.querySelectorAll<HTMLElement>(".hero-layer:not(.is-leaving) :is(.hero-eyebrow, .hero-logo, .hero-name, .hero-stats)")];
+  const before = useRef(new Map<HTMLElement, DOMRect>());
+  useLayoutEffect(() => {
+    for (const part of parts()) {
+      const old = before.current.get(part), now = part.getBoundingClientRect();
+      if (!old || !now.width || !now.height) continue;
+      // Only the logo changes size; text keeps its own.
+      const scale = part.matches(".hero-logo") ? old.height / now.height : 1;
+      part.animate([{ transformOrigin: "0 0", transform: `translate(${old.left - now.left}px, ${old.top - now.top}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "none" }],
+        { duration: 480, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    }
+    before.current.clear();
+  }, [page]);
+  return () => parts().forEach((part) => before.current.set(part, part.getBoundingClientRect()));
+}
+
 const clamp = (n: number, length: number) => Math.max(0, Math.min(length - 1, n));
 
 function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailers: boolean; sound: boolean; youtube: boolean }) {
@@ -158,6 +176,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const info = useInfo(game, trailers && youtube, root);
   const media = info?.media ?? [];
   const page = zone !== "shelf";
+  const remember = usePageMove(root, page);
   const actions = game && page ? actionsFor(game, !!top?.details.achievements, () => { setOption(0); setArmed(false); setZone("options"); }) : [];
   const options = game && zone === "options" ? optionsFor(game) : [];
   const playable = game?.installed ? game : undefined;
@@ -169,6 +188,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   };
   const open = (at: number) => {
     if (!games[at]) return Navigation.Navigate("/library");
+    remember();
     openPage = lastSelected = games[at].id;
     setSelected(lastSelected);
     setButton(0);
@@ -183,7 +203,6 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     setZone("actions");
     item.run();
   };
-  const start = (which: Game) => play(which, currentSettings().launch);
   const press = () => {
     if (isLaunching()) return;
     if (zone === "shelf") open(index);
@@ -197,7 +216,10 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
       return true;
     }
     if (!page) return false;
-    if (zone === "actions" || zone === "media") openPage = null;
+    if (zone === "actions" || zone === "media") {
+      openPage = null;
+      remember();
+    }
     setZone(zone === "viewer" ? "media" : zone === "options" ? "actions" : "shelf");
     return true;
   };
@@ -260,7 +282,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
         onOKActionDescription={page ? t("select") : t("open")}
         onCancelButton={back}
         onCancelActionDescription={page ? t("back") : undefined}
-        onSecondaryButton={playable && (() => { if (!isLaunching()) start(playable); })}
+        onSecondaryButton={playable && (() => { if (!isLaunching()) launch(playable); })}
         onSecondaryActionDescription={playable && t("play")}
       >
         <div className="shelf" role="listbox" data-dir={direction}>
