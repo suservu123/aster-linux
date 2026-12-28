@@ -10,3 +10,24 @@ export const STAR = icon(<path d="M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5
 export const THUMB = icon(<path d="M7.5 11v8.5H4.5V11zM7.5 11l4-7a2 2 0 0 1 2 2.2L13 10h5.2a1.8 1.8 0 0 1 1.8 2.2l-1.4 5.9a1.8 1.8 0 0 1-1.8 1.4H7.5" />);
 export const STOP = icon(<><path d="M12 4v7.5" /><path d="M7.2 7a7.5 7.5 0 1 0 9.6 0" /></>);
 export const DISK = icon(<><rect x="3.5" y="13" width="17" height="6.5" rx="2" /><path d="M3.8 14l2.7-7.3A2 2 0 0 1 8.4 5.5h7.2a2 2 0 0 1 1.9 1.2L20.2 14M16.5 16.3h.5" /></>);
+export const STEAM = icon(<><circle cx="12" cy="12" r="9" /><circle cx="15" cy="9.5" r="2.8" /><circle cx="8.8" cy="15" r="2" /><path d="M3.3 12.6l3.8 1.5M10.5 13.9l2.4-2.3" /></>);
+export const PAD = icon(<><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.7l.8 4.3a2.5 2.5 0 0 1-4.4 2L15.5 15h-7l-1.8 2a2.5 2.5 0 0 1-4.4-2l.8-4.3A4.5 4.5 0 0 1 7.5 7z" /><path d="M8.5 9.5v3M7 11h3M15.5 10h.01M17 12h.01" /></>);
+export const CLOUD = icon(<path d="M7 17.5a4 4 0 0 1-.6-7.95 5.5 5.5 0 0 1 10.7-.9A4.5 4.5 0 0 1 17 17.5M12 11v8.5m0 0l-2.8-2.8M12 19.5l2.8-2.8" />);
+export const HEART = icon(<path d="M12 19.5l-7-6.8a4.3 4.3 0 0 1 6-6.2l1 1 1-1a4.3 4.3 0 0 1 6 6.2z" />);
+const TAG = icon(<><path d="M4 4.5h7.5l8 8-7 7-8-8z" /><path d="M8 8.5h.01" /></>);
+/** By Steam's numbers for them, since the names are translated. */
+const GENRES: Record<string, ReactNode> = {
+  1: icon(<path d="M19.5 4.5L9 15M19.5 4.5h-4L7 13M19.5 4.5v4L11 17M5.5 11.5l7 7M8 16l-3.5 3.5" />),
+  2: icon(<path d="M9 20h7M8 17h9l-1-4.5c1-1.5 1-4-.5-6L13 4l-.8 2.5L7 9.5 8 12l3.5-.5z" />),
+  3: icon(<><path d="M12 3.5l7 2.5v5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z" /><path d="M12 8v7M9 11h6" /></>),
+  4: icon(<><circle cx="12" cy="12" r="8.5" /><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></>),
+  9: icon(<path d="M5 21V4M5 5h14v9H5M9.7 5v9M14.3 5v9M5 9.5h14" />),
+  18: icon(<><circle cx="12" cy="12" r="8.5" /><path d="M12 8l3.8 2.8-1.5 4.4H9.7l-1.5-4.4zM12 3.5V8M20 10l-4.2.8M17 19l-2.7-3.8M7 19l2.7-3.8M4 10l4.2.8" /></>),
+  23: icon(<path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2h-5c0-.8-.4-1.5-1-2z" />),
+  25: icon(<><circle cx="12" cy="12" r="8.5" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>),
+  28: icon(<><circle cx="12" cy="12" r="3" /><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18" /></>),
+  29: icon(<><circle cx="9" cy="9" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 6.3a3 3 0 0 1 0 5.4M17 14.3a5.5 5.5 0 0 1 3.5 4.7" /></>),
+};
+export const genreIcon = (id: string) => GENRES[id] ?? TAG;
+export const HOUSE = icon(<path d="M4 11.2L12 4.5l8 6.7M6 9.8V19h4.2v-5h3.6v5H18V9.8" />);
+export const BOOKS = icon(<path d="M4.5 5h3.4v14H4.5zM10 5h3.4v14H10zM15.3 6.3l3-.9 3 12.7-3 .9z" />);

@@ -32,9 +32,9 @@ export function leadingColours(pixels: ArrayLike<number>): string[] {
   });
 }
 
-/** A closed round through the colours. Mixed by hue, so that two of them never meet in a muddy grey. */
+/** A closed round for the lid: always from white, or it would be one with the pupil, which has the first colour. Mixed by hue, so that two never meet in a muddy grey. */
 export function colourLoop(colours: string[]): string[] {
-  const stops = colours.length === 1 ? [colours[0], `color-mix(in oklch, ${colours[0]}, white 45%)`] : colours;
+  const stops = colours.length === 1 ? ["#fff", `color-mix(in oklch, ${colours[0]}, white 70%)`] : colours.length ? ["#fff", ...colours.slice(1)] : [];
   return stops.length ? [...stops.flatMap((from, i) => {
     const to = stops[(i + 1) % stops.length];
     return [from, ...[25, 50, 75].map((part) => `color-mix(in oklch, ${from}, ${to} ${part}%)`)];

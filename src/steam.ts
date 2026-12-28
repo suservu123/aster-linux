@@ -54,14 +54,22 @@ export function gameById(id: number): Game | null {
   return app ? toGame(app) : null;
 }
 
+const isShown = (app: any) => (app.app_type === 1 || app.app_type === SHORTCUT) && app.visible_in_game_list !== false && !steam.collectionStore?.BIsHidden?.(app.appid);
+
+export function readLibrary(): { games: Game[]; favorites: Set<number> } {
+  const collections = steam.collectionStore;
+  const apps: any[] = steam.appStore?.allApps ?? collections?.allGamesCollection?.allApps ?? [];
+  const favorites: any[] = collections?.GetCollection?.("favorite")?.allApps ?? [];
+  return { games: [...apps].filter(isShown).map(toGame), favorites: new Set(favorites.map((app) => app.appid)) };
+}
+
 /** Recent games first, without tools, soundtracks or anything the user hid. */
 export function readShelf(): Game[] {
   const collections = steam.collectionStore;
   const apps: any[] = collections?.allRecentAppsCollection?.allApps ?? collections?.allGamesCollection?.allApps ?? [];
   const shown: Game[] = [];
   for (const app of apps) {
-    if (app.app_type !== 1 && app.app_type !== SHORTCUT) continue;
-    if (app.visible_in_game_list === false || collections.BIsHidden?.(app.appid)) continue;
+    if (!isShown(app)) continue;
     if (!app.installed && !app.rt_last_time_played) continue;
     shown.push(toGame(app));
     if (shown.length === SHELF_SIZE) break;
@@ -99,8 +107,11 @@ export async function readDetails({ app, id, shortcut }: Game): Promise<Details>
   };
 }
 
-export const install = ({ id }: Game) => steam.SteamClient.Installs.OpenInstallWizard([id]);
+/** "0" is this very computer; without it Steam does nothing. */
+export const install = ({ id }: Game) => steam.SteamClient.Installs.OpenInstallWizard([id], "0");
 export const runningShortcuts = (): number[] => (steam.SteamUIStore?.RunningApps ?? []).filter((app: any) => app?.app_type === SHORTCUT).map((app: any) => app.appid);
+/** The games running now, the one last started last. */
+export const runningGames = (): number[] => (steam.SteamUIStore?.RunningApps ?? []).filter(Boolean).map((app: any) => app.appid);
 export const isRunning = ({ id }: Game): boolean => !!steam.SteamUIStore?.RunningApps?.some((app: any) => app?.appid === id);
 
 /** `stay`: Steam turns to its own page of a game whenever one is started; this once it is kept from doing so. */
@@ -110,6 +121,8 @@ export function play({ app, id }: Game, stay = false) {
   steam.SteamClient.Apps.RunGame(gameIdOf(app), "", -1, 100);
 }
 const gameIdOf = (app: any) => app.GetGameID?.() ?? app.gameid;
+/** Steam's main window in Game Mode. */
+export const mainDocument = (): Document | undefined => mainWindow()?.BrowserWindow?.document;
 const mainWindow = () => steam.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
 
 function stayOnPage(id: number) {
@@ -163,3 +176,6 @@ export function onLaunch(started: (gameId: string, action: number) => void, inte
   ];
   return () => handles.forEach((handle) => handle?.unregister?.());
 }
+
+/** The Internet page of Steam's settings. */
+export const openNetworkSettings = () => mainWindow()?.Navigator?.Settings?.("Internet");

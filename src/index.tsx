@@ -1,11 +1,15 @@
-import { countPlaytime } from "./playtime";
-import { runningShortcuts } from "./steam";
+import { countPlaytime, watchSessions } from "./playtime";
+import { mainDocument, runningGames, runningShortcuts } from "./steam";
+import { closeHall } from "./cinema";
+import { closeSounds, sound as play } from "./sounds";
 import { styleSteamMenus } from "./theme";
 import { definePlugin, routerHook } from "@decky/api";
-import { PanelSection, PanelSectionRow, ToggleField, staticClasses } from "@decky/ui";
+import { ButtonItem, PanelSection, PanelSectionRow, SliderField, ToggleField, staticClasses } from "@decky/ui";
 import { Home } from "./Home";
+import { Now } from "./Now";
+import { replaceSteamsVideo, replayIntro } from "./intro";
 import { Launch } from "./Launch";
-import { change, useSettings } from "./settings";
+import { change, currentSettings, useSettings } from "./settings";
 import { t } from "./i18n";
 import { youtubeLimit } from "./trailer";
 
@@ -20,6 +24,12 @@ function Settings() {
         <ToggleField label={t("useHome")} checked={settings.enabled} onChange={(enabled) => change({ enabled })} />
       </PanelSectionRow>
       <PanelSectionRow>
+        <ToggleField label={t("intro")} description={t("introNote")} disabled={!settings.enabled} checked={settings.intro} onChange={(intro) => change({ intro })} />
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" disabled={!settings.enabled || !settings.intro} onClick={replayIntro}>{t("introShow")}</ButtonItem>
+      </PanelSectionRow>
+      <PanelSectionRow>
         <ToggleField label={t("trailers")} description={t("trailersNote")} disabled={!settings.enabled}
           checked={settings.trailers} onChange={(trailers) => change({ trailers })} />
       </PanelSectionRow>
@@ -32,6 +42,16 @@ function Settings() {
       <PanelSectionRow>
         <ToggleField label={t("sound")} disabled={!settings.enabled || !settings.trailers}
           checked={settings.sound} onChange={(sound) => change({ sound })} />
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <SliderField label={t("volume")} min={0} max={100} step={5} showValue disabled={!settings.enabled || !settings.trailers || !settings.sound}
+          value={settings.volume} onChange={(volume) => change({ volume })} />
+        <ToggleField label={t("cinema")} description={t("cinemaNote")} disabled={!settings.enabled || !settings.trailers || !settings.sound}
+          checked={settings.cinema} onChange={(cinema) => change({ cinema })} />
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <SliderField label={t("clicks")} description={t("clicksNote")} min={0} max={100} step={5} showValue disabled={!settings.enabled}
+          value={settings.clicks} onChange={(clicks) => { change({ clicks }); play("move"); }} />
       </PanelSectionRow>
       <PanelSectionRow>
         <ToggleField label={t("launch")} disabled={!settings.enabled}
@@ -54,11 +74,11 @@ const Icon = () => (
 export default definePlugin(() => {
   const patch = routerHook.addPatch(ROUTE, (route) => ({ ...route, children: <Home original={route.children as React.ReactNode} /> }));
   routerHook.addGlobalComponent(LAUNCH, Launch);
-  const stop = [styleSteamMenus(), countPlaytime(runningShortcuts)];
+  const stop = [styleSteamMenus(), countPlaytime(runningShortcuts), watchSessions(runningGames), replaceSteamsVideo(currentSettings().enabled && currentSettings().intro, mainDocument), closeSounds, closeHall];
   return {
     name: "Aster",
     titleView: <div className={staticClasses.Title}>Aster</div>,
-    content: <Settings />,
+    content: <><Now /><Settings /></>,
     icon: <Icon />,
     onDismount: () => {
       routerHook.removePatch(ROUTE, patch);

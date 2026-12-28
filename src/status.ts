@@ -21,3 +21,17 @@ export function batteryOf(store: any): Battery | null {
   // 1 is running on the battery; 2 and 3 are a charger, the last a slow one.
   return bHasBattery && Number.isFinite(level) ? { percent: Math.round(level * 100), charging: eACState >= 2 } : null;
 }
+
+export interface Wifi { name: string; level: number; locked: boolean; state: "connected" | "busy" | null; device: number; id: number }
+
+/** The networks in reach: the connected one first, then the strongest; one entry per name, however many routers carry it. */
+export function wifiOf(store: any): Wifi[] {
+  const found = new Map<string, Wifi>();
+  const all = ((store?.presentAccessPoints ?? []) as any[]).filter((point) => point.type === WIRELESS && point.wirelessAPInfo?.ssid).map((point): Wifi => ({
+    name: point.wirelessAPInfo.ssid, level: Math.max(1, Math.min(4, point.wirelessAPInfo.estrength ?? 1)), locked: !!point.showAsLocked,
+    state: point.isConnected ? "connected" : point.isConnectable ? null : "busy", device: point.deviceId, id: point.deviceWapId,
+  }));
+  const rank = ({ state, level }: Wifi) => (state === "connected" ? 10 : state ? 5 : 0) + level;
+  for (const one of all.sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name))) if (!found.has(one.name)) found.set(one.name, one);
+  return [...found.values()];
+}

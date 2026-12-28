@@ -1,29 +1,48 @@
 // Aster's Home (src/views/Home.tsx in LoZazaMastro/Aster), rebuilt on Steam's own data and focus.
-import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Focusable, GamepadButton, Navigation, type GamepadEvent, TextField } from "@decky/ui";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { gameColours } from "./colours";
-import { Corner } from "./Corner";
+import { padsOf } from "./pads";
+import { Corner, cornerButtons, togglePercent, type CornerButton } from "./Corner";
 import { diskSize, lastPlayed, playedTime } from "./format";
 import { watchDownloads, type Download } from "./downloads";
-import { cheer, Eye, lookAt, sulk } from "./Eye";
+import { actsOf, verdict, type MoodName } from "./moods";
+import { fontCss } from "./font";
+import { cheer, Eye, feel, lookAt, refuse, rest, stand, sulk } from "./Eye";
 import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
 import { locale, t } from "./i18n";
-import { CALENDAR, CLOCK, DISK, STAR, THUMB, TROPHY } from "./icons";
+import { CALENDAR, CLOCK, CLOUD, DISK, genreIcon, PAD, STAR, STEAM, THUMB, TROPHY } from "./icons";
+import { Library } from "./Library";
+import { libraryTabs, stepGrid, SORTS, findGames, sortGames, type Places } from "./tabs";
 import { cancelCurrent, isLaunching, launch } from "./Launch";
 import { loadScene, type Scene } from "./scene";
-import { useSettings } from "./settings";
-import { gameById, readShelf, type Game } from "./steam";
+import { change, currentSettings, useSettings } from "./settings";
+import { dip, dive, nudge, Presence } from "./motion";
+import { canManageWifi, useWifi, WifiPanel } from "./Wifi";
+import { Tonight } from "./TonightReel";
+import { pickTonight, reelOf, STOP_AT } from "./tonight";
+import { loadTrophies, type Trophies } from "./trophies";
+import { TrophyRoom, type Place } from "./TrophyRoom";
+import { gameById, isRunning, runningGames, openNetworkSettings, readLibrary, readShelf, type Game } from "./steam";
 import { openGameMenu } from "./steamMenu";
 import { get, loadInfo } from "./store";
 import type { StoreInfo } from "./storeInfo";
+import { pickFinale } from "./finales";
+import { onReplay, takeIntro } from "./intro";
+import { skipWaking, Waking } from "./Waking";
+import { sessionMinutes } from "./playtime";
+import { sound as play, warmSounds } from "./sounds";
 import { barsCss, css } from "./style";
-import { Trailer } from "./trailer";
+import { Trailer, useEarlyTrailer, useFoundTrailers, warmYouTube } from "./trailer";
 
 /** Card geometry in rem, from Aster; mirrors .shelf-slot in the CSS. */
 const CARD_W = 10.2;
 const GAP = 1.25;
 const FOCUS_SCALE = 1.32;
 const LIBRARY = -1;
+const TONIGHT = -2;
+/** The PlayStation's pads, whose left button is a square. */
+const SQUARES = [34, 45, 47, 48];
 const SETTLE_MS = 90;
 const FADE_MS = 1100;
 
@@ -33,6 +52,8 @@ let lastSelected: number | null = null;
 let lastLoad = 0;
 /** The game whose page is open, so that quitting it, or leaving a Steam page, comes back there. */
 let openPage: number | null = null;
+/** Where the Library was left; `within`: the open page belongs to it, not to the shelf. */
+const lastLibrary = { tab: 0, places: {} as Places, within: false, search: null as string | null };
 
 const signature = (games: Game[]) => games.map((g) => [g.id, g.installed, g.minutes, g.lastPlayed, g.covers[0]].join()).join("|");
 
@@ -46,6 +67,30 @@ function useShelf(): Game[] {
     return () => clearInterval(timer);
   }, []);
   return games;
+}
+
+/** Another way to begin each time; which ones were seen is kept. */
+function nextFinale(): string {
+  const { name, seen } = pickFinale(currentSettings().wakings);
+  change({ wakings: seen });
+  return name;
+}
+
+/** The running game and how long it has been on. */
+function useLive(): { id: number; minutes: number } | null {
+  const read = () => {
+    const id = runningGames().slice(-1)[0];
+    return id === undefined ? null : { id, minutes: sessionMinutes(id) };
+  };
+  const [live, setLive] = useState(read);
+  useEffect(() => {
+    const timer = setInterval(() => setLive((now) => {
+      const next = read();
+      return now?.id === next?.id && now?.minutes === next?.minutes ? now : next;
+    }), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return live;
 }
 
 type Shown = Scene & { serial: number };
@@ -82,16 +127,20 @@ const Stat = ({ icon, value, label }: { icon: ReactNode; value: string; label: s
   <div className="stat"><div className="stat-value">{icon}{value}</div><div className="stat-label">{label}</div></div>
 );
 
-function Hero({ game, details, logo, info, page }: Scene & { info?: StoreInfo | null; page: boolean }) {
+function Hero({ game, details, logo, info, page, live }: Scene & { info?: StoreInfo | null; page: boolean; /** Minutes of the session, while it runs. */ live?: number }) {
   const { achievements } = details;
-  const notes = [game.shortcut ? t("nonSteam") : "Steam", !game.installed && t("notInstalled"), ...(info?.genres ?? [])].filter(Boolean);
+  const notes: [ReactNode, string][] = [
+    game.shortcut ? [PAD, t("nonSteam")] : [STEAM, "Steam"],
+    ...(game.installed ? [] : [[CLOUD, t("notInstalled")] as [ReactNode, string]]),
+    ...(info?.genres ?? []).map(({ id, name }): [ReactNode, string] => [genreIcon(id), name]),
+  ];
   // Usually a game added by hand. "Last played" alone does not fill the row.
   const sparse = !game.minutes && !achievements && !game.score && !game.userScore;
   // Until the store has answered there is no telling, and the logo must not jump.
   const bare = page && info !== undefined && !info?.about;
   return (
     <section className={`hero${sparse ? " is-sparse" : ""}${bare ? " is-bare" : ""}`}>
-      <div className="hero-eyebrow">{notes.join(" · ")}</div>
+      <div className="hero-eyebrow">{live !== undefined && <span className="hero-live"><i />{t("playingNow")}{live > 0 && ` · ${playedTime(live, locale)}`}</span>}{notes.map(([sign, note]) => <span key={note}>{sign}{note}</span>)}</div>
       <div className="hero-title">
         {logo ? <img className="hero-logo" data-app={game.id} src={logo} alt={game.name} /> : <div className="hero-name">{game.name}</div>}
       </div>
@@ -102,6 +151,7 @@ function Hero({ game, details, logo, info, page }: Scene & { info?: StoreInfo | 
         {game.score > 0 && <Stat icon={STAR} value={String(game.score)} label={t("score")} />}
         {game.userScore > 0 && <Stat icon={THUMB} value={String(game.userScore)} label={t("userScore")} />}
         {page && game.installed && game.bytes > 0 && <Stat icon={DISK} value={diskSize(game.bytes, locale)} label={t("size")} />}
+        {live !== undefined && !page && <div className="hero-resume"><b>{padsOf((globalThis as any).ControllerStore).slice(-1).some(({ type }) => SQUARES.includes(type)) ? "□" : "X"}</b>{t("resume")}</div>}
       </div>
     </section>
   );
@@ -111,9 +161,11 @@ function Cover({ game }: { game: Game }) {
   const [attempt, setAttempt] = useState(0);
   const src = game.covers[attempt];
   return src
-    ? <img className="cover-img" src={src} alt="" draggable={false} onError={() => setAttempt(attempt + 1)} />
+    ? <img className="cover-img" src={src} alt="" decoding="async" draggable={false} onError={() => setAttempt(attempt + 1)} />
     : <div className="cover-placeholder">{game.name}</div>;
 }
+
+const coverOf = (game: Game) => <Cover key={game.covers[0]} game={game} />;
 
 const LibraryMark = () => (
   <div className="library-card">
@@ -122,6 +174,13 @@ const LibraryMark = () => (
       <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
     </svg>
     <span>{t("library")}</span>
+  </div>
+);
+
+const TonightMark = () => (
+  <div className="library-card">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3zM8 6.3a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4zM12 10.3a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4zM16 14.3a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4z" /></svg>
+    <span>{t("tonight")}</span>
   </div>
 );
 
@@ -134,10 +193,11 @@ function useColours(game: Game | null | undefined, root: RefObject<HTMLDivElemen
     if (game) void gameColours(root.current!.ownerDocument.defaultView!, game, get).then((colours) => current && setFound({ id: game.id, colours }));
     return () => { current = false; };
   }, [id]);
-  return found && found.id === id ? found.colours : [];
+  // Until then the last game's stay, so that one fades into the other.
+  return found?.colours ?? [];
 }
 
-type Zone = "shelf" | "actions" | "options" | "media" | "viewer";
+type Zone = "shelf" | "library" | "tabs" | "actions" | "options" | "media" | "viewer" | "trophies" | "tonight";
 
 /** The store's words about the selected game, asked for at once; its neighbours' follow, since one of them is likely next. */
 function useInfo(game: Game | undefined, near: (Game | undefined)[], youtube: boolean, root: RefObject<HTMLDivElement | null>): StoreInfo | null | undefined {
@@ -177,12 +237,28 @@ function usePageMove(root: RefObject<HTMLDivElement | null>, page: boolean): () 
 
 const clamp = (n: number, length: number) => Math.max(0, Math.min(length - 1, n));
 
+/** In the Library, among many games, the eye is the Steam Deck's own blue. */
+const NO_COLOURS: string[] = [];
+
 function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailers: boolean; sound: boolean; youtube: boolean }) {
   const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const timer = setTimeout(warmSounds, 600);
+    return () => clearTimeout(timer);
+  }, []);
   const [selected, setSelected] = useState(lastSelected);
   const [focused, setFocused] = useState(true);
   const [direction, setDirection] = useState<"l" | "r">("r");
-  const [zone, setZone] = useState<Zone>(() => (openPage !== null && openPage === lastSelected && games.some((g) => g.id === openPage) ? "actions" : "shelf"));
+  const [zone, setZone] = useState<Zone>(() => {
+    const kept = openPage !== null && (lastLibrary.within || (openPage === lastSelected && games.some((g) => g.id === openPage)));
+    return kept ? "actions" : lastLibrary.within ? "library" : "shelf";
+  });
+  // The corner has buttons too: the eye opens Steam's main menu, or in the Library the search; the network its panel, the battery shows or hides its number.
+  const [corner, setCorner] = useState<CornerButton | null>(null);
+  const [wifi, setWifi] = useState<number | null>(null);
+  const wifiRows = useWifi(wifi !== null);
+  const wifiAt = clamp(wifi ?? 0, wifiRows.length);
+  const here = focused && !corner;
   const [button, setButton] = useState(0);
   const [shot, setShot] = useState(0);
   const [option, setOption] = useState(0);
@@ -190,46 +266,258 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const lastIndex = useRef(0);
 
   // Focus follows a game, not a slot: the shelf reorders when something gets played.
-  const found = selected === LIBRARY ? games.length : games.findIndex((g) => g.id === selected);
-  const index = found >= 0 ? found : Math.min(lastIndex.current, games.length - 1);
+  const slot = selected === LIBRARY ? games.length : selected === TONIGHT ? games.length + 1 : games.findIndex((g) => g.id === selected);
+  const index = slot >= 0 ? slot : Math.min(lastIndex.current, games.length - 1);
   lastIndex.current = index;
-  const game: Game | undefined = games[index];
-  const scenes = useScenes(game);
+  // A game opened from the Library need not be on the shelf.
+  const [guest, setGuest] = useState(() => (lastLibrary.within && openPage !== null ? gameById(openPage) : null));
+  const guestId = guest?.id;
+  useEffect(() => {
+    if (!guestId) return;
+    const timer = setInterval(() => {
+      const next = gameById(guestId);
+      if (next) setGuest((now) => (now && signature([now]) !== signature([next]) ? next : now));
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [guestId]);
+  const game: Game | undefined = guest ?? games[index];
+  const browsing = zone === "library" || zone === "tabs";
+  const [tab, setTab] = useState(lastLibrary.tab);
+  // Every tab keeps its own place.
+  const [places, setPlaces] = useState(lastLibrary.places);
   const [downloads, setDownloads] = useState<Download[]>([]);
   useEffect(() => watchDownloads(setDownloads), []);
+  const { sort } = useSettings();
+  // What is searched for in the Library, and whether the player is typing it or among what it found.
+  const [search, setSearch] = useState(lastLibrary.search);
+  const [typing, setTyping] = useState(false);
+  const { tabs, found } = useMemo(() => {
+    if (!browsing) return { tabs: [], found: null };
+    const { games: all, favorites } = readLibrary(), sorted = sortGames(all, sort);
+    return { tabs: libraryTabs(sorted, favorites), found: search?.trim() ? findGames(sorted, search) : null };
+  }, [browsing, downloads.length, sort, search]);
+  const tabAt = clamp(tab, tabs.length);
+  const tabId = found ? "search" : tabs[tabAt]?.id, cards = found ?? tabs[tabAt]?.games ?? [];
+  const cardAt = clamp(places[tabId] ?? 0, cards.length);
+  const gridOf = found ? ".lib-found" : ".lib-grid:not([aria-hidden=true])";
+  // Nothing by that name shows at once; joy waits until the player stops to look.
+  const [hit, setHit] = useState(false);
+  useEffect(() => {
+    setHit(false);
+    if (!found?.length) return;
+    const timer = setTimeout(() => setHit(true), 260);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const verdictOfSearch = !browsing || !found ? "" : !found.length ? ` is-miss miss-${search!.length % 2}` : hit ? " is-hit" : "";
+  const setCard = (at: number) => setPlaces((now) => ({ ...now, [tabId]: at }));
+  Object.assign(lastLibrary, { tab, places, search });
+  const seen = browsing ? cards[cardAt] : game;
+  const scenes = useScenes(seen);
+  const stage = useRef<HTMLDivElement>(null);
+  const willNeedYouTube = trailers && youtube && games.some((one) => one.shortcut);
+  useEffect(() => {
+    if (!willNeedYouTube) return;
+    // At once when the first game needs it.
+    const timer = setTimeout(() => warmYouTube(stage.current!), game?.shortcut ? 0 : 1500);
+    return () => clearTimeout(timer);
+  }, [willNeedYouTube]);
   // A download paused long ago should not hold the eye for good: only one seen running here counts.
   const running = downloads.find((one) => one.status === "running");
   if (running) lastLoad = running.id;
   const load = running ?? downloads.find((one) => one.status === "paused" && one.id === lastLoad);
   const loadGame = load && gameById(load.id);
-  const colours = useColours(loadGame ?? game, root);
+  const colours = useColours(loadGame ?? seen, root);
   const top = scenes[scenes.length - 1];
-  const info = useInfo(game, [games[index + 1], games[index - 1]], trailers && youtube, root);
+  const info = useInfo(browsing ? undefined : game, guest ? [] : [games[index + 1], games[index - 1]], trailers && youtube, root);
   const media = info?.media ?? [];
-  const page = zone !== "shelf";
+  const { intro } = useSettings();
+  const [waking, setWaking] = useState(() => (takeIntro(intro) ? nextFinale() : ""));
+  useEffect(() => onReplay(() => {
+    setZone("shelf");
+    setWaking(nextFinale());
+  }), []);
+  const page = zone !== "shelf" && zone !== "tonight" && !browsing;
+  // On a game's page the eye is only itself: Steam's menu belongs to the Home screen.
+  const buttons = cornerButtons().filter((one) => one !== "eye" || !page);
+  useEffect(() => stand(!browsing ? null : search === null ? "search" : "field"), [browsing, search === null]);
+  // The field is gone once the player moves on to what it found: the pad has the buttons again.
+  useEffect(() => {
+    if (!typing) return;
+    return () => root.current?.querySelector<HTMLElement>(".pad")?.focus();
+  }, [typing]);
   const remember = usePageMove(root, page);
+  // A game not here yet: the eye tells at once what its players think of it.
+  const opinion = seen && !seen.installed ? verdict(seen.userScore || seen.score) : undefined;
+  useEffect(() => {
+    if (!opinion || search !== null || !(zone === "shelf" || zone === "library")) return;
+    const timer = setTimeout(() => feel(opinion), 380);
+    return () => clearTimeout(timer);
+  }, [seen?.id, opinion, zone]);
+  // Staying on a game, the player sees what it is about; then the eye loves it with them, or looks closer.
+  const acts = actsOf(info?.genres ?? [], info?.facts.join()).join();
+  const turnsTaken = useRef(new Map<number, number>());
+  useEffect(() => {
+    if (!game || guest || zone !== "shelf") return;
+    const all = acts.split(",") as MoodName[], turn = turnsTaken.current.get(game.id) ?? 0;
+    const timers = [setTimeout(() => {
+      if (!acts) return;
+      feel(all[turn % all.length]);
+      turnsTaken.current.set(game.id, turn + 1);
+    }, opinion ? 3300 : 1800), setTimeout(() => feel(game.minutes >= 3000 || readLibrary().favorites.has(game.id) ? "smile" : "curious"), 8000)];
+    return () => timers.forEach(clearTimeout);
+  }, [game?.id, zone, acts]);
+  const ahead = direction === "r" ? 1 : -1;
+  useEarlyTrailer(stage, game, trailers && youtube && !browsing && !guest ? [games[index + ahead], games[index - ahead]] : []);
+  useFoundTrailers(root, games, trailers && youtube);
+  // A trailer rests under the Library and the viewer; each return starts it afresh.
+  const quiet = !!waking || browsing || zone === "viewer" || zone === "tonight";
+  const rests = useRef({ quiet, count: 0 });
+  if (rests.current.quiet && !quiet) rests.current.count++;
+  rests.current.quiet = quiet;
+  // Back from a game's page to the Library: the picture returns to the card it came from.
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (!browsing || !returning.current) return;
+    returning.current = false;
+    root.current!.querySelector(".lib-strip")?.getAnimations().forEach((rise) => rise.finish());
+    dive(root.current!, root.current!.querySelector<HTMLElement>(`${gridOf} .lib-card[aria-selected=true]`), true);
+  }, [browsing]);
   const actions = game && page ? actionsFor(game, !!top?.details.achievements, () => {
     if (openGameMenu(game.app, root.current!)) return;
+    play("show");
     setOption(0);
     setArmed(false);
     setZone("options");
-  }, downloads.find((one) => one.id === game.id)) : [];
+  }, () => void openTrophies(), downloads.find((one) => one.id === game.id)) : [];
+  // Asked for as soon as the page opens, so that they are there when the player wants them.
+  const [trophies, setTrophies] = useState<{ id: number; all: Trophies | null }>();
+  const [place, setPlace] = useState<Place>({ side: "locked", locked: 0, done: 0 });
+  const wanted = page && top?.game.id === game?.id && top?.details.achievements ? game?.id : undefined;
+  useEffect(() => {
+    if (wanted === undefined) return;
+    let current = true;
+    void loadTrophies(wanted).then((all) => current && setTrophies({ id: wanted, all }));
+    return () => { current = false; };
+  }, [wanted]);
+  const room = trophies?.id === game?.id ? trophies?.all : undefined;
+  const steamTrophies = () => Navigation.Navigate(`/library/app/${game!.id}/achievements/my/individual`);
+  const openTrophies = () => {
+    // Steam's own page of them, where Steam does not hand them out.
+    if (room === null) return steamTrophies();
+    play("show");
+    setPlace({ side: room && !room.locked.length ? "done" : "locked", locked: 0, done: 0 });
+    setZone("trophies");
+  };
+  useEffect(() => {
+    if (zone !== "trophies" || room !== null) return;
+    setZone("actions");
+    steamTrophies();
+  }, [zone, room]);
+  const live = useLive();
+  // The game that is running comes to the player, when it starts and whenever they return.
+  useEffect(() => {
+    if (!live) return;
+    const doc = root.current!.ownerDocument;
+    const show = () => {
+      if (doc.visibilityState === "visible" && zoneNow.current === "shelf" && gamesNow.current.some(({ id }) => id === live.id)) setSelected(lastSelected = live.id);
+    };
+    show();
+    doc.addEventListener("visibilitychange", show);
+    return () => doc.removeEventListener("visibilitychange", show);
+  }, [live?.id]);
+  const zoneNow = useRef(zone), gamesNow = useRef(games);
+  zoneNow.current = zone;
+  gamesNow.current = games;
+  const start = (one: Game) => (isRunning(one) ? Navigation.Navigate("/apprunning") : launch(one));
+  const [reel, setReel] = useState<Game[]>([]), [landed, setLanded] = useState(false), [answer, setAnswer] = useState(0);
+  const shownTonight = useRef(new Set<number>());
+  const openTonight = () => {
+    const { games: all } = readLibrary(), chosen = pickTonight(all, Date.now() / 1000, shownTonight.current, new Set(games.map(({ id }) => id)));
+    if (isLaunching() || !chosen) return refuse();
+    shownTonight.current.add(chosen.id);
+    play("show");
+    setCorner(null);
+    setLanded(false);
+    setAnswer(0);
+    setReel(reelOf(all, chosen));
+    setZone("tonight");
+  };
+  const answerTonight = (at: number) => {
+    if (!landed) return;
+    if (at) return openTonight();
+    const chosen = reel[STOP_AT], onShelf = games.findIndex(({ id }) => id === chosen.id);
+    if (onShelf >= 0) return open(onShelf);
+    play("into");
+    visit(chosen);
+  };
+  // It has a word on each button too; the hop that opened the page ends first.
+  const mood = corner ? undefined : zone === "trophies" ? (room && !room.locked.length ? "smile" : "trophy") : zone === "options" ? "settings" : zone === "media" && media[shot] ? (media[shot].dash || media[shot].youtube ? "video" : "picture")
+    : zone === "actions" ? actions[clamp(button, actions.length)]?.mood : undefined;
+  const cameFrom = useRef(zone);
+  useEffect(() => {
+    const opened = zone === "actions" && !["actions", "options", "media", "viewer", "trophies"].includes(cameFrom.current);
+    cameFrom.current = zone;
+    if (!mood) return void rest();
+    const timer = setTimeout(() => feel(mood), opened ? 1300 : 300);
+    return () => clearTimeout(timer);
+  }, [mood, button, shot, zone]);
   const options = game && zone === "options" ? optionsFor(game) : [];
-  const playable = game?.installed ? game : undefined;
+  const playable = seen?.installed ? seen : undefined;
 
   const select = (next: number) => {
-    lastSelected = games[next]?.id ?? LIBRARY;
+    lastSelected = games[next]?.id ?? (next > games.length ? TONIGHT : LIBRARY);
     setDirection(next > index ? "r" : "l");
     setSelected(lastSelected);
   };
   const open = (at: number) => {
-    if (!games[at]) return Navigation.Navigate("/library");
+    if (at > games.length) return openTonight();
+    if (!games[at]) {
+      lastLibrary.within = true;
+      play("into");
+      return setZone("library");
+    }
+    play("into");
     remember();
     openPage = lastSelected = games[at].id;
     setSelected(lastSelected);
     setButton(0);
     setShot(0);
     setZone("actions");
+  };
+  const openCard = (at: number) => {
+    if (!cards[at]) return;
+    play("into");
+    dive(root.current!, root.current!.querySelector<HTMLElement>(`${gridOf} .lib-card[data-at="${at}"]`));
+    setCard(at);
+    visit(cards[at]);
+  };
+  const visit = (one: Game) => {
+    setGuest(one);
+    openPage = one.id;
+    setButton(0);
+    setShot(0);
+    setZone("actions");
+  };
+  const look = (word: string | null) => {
+    if (isLaunching()) return;
+    setCorner(null);
+    setZone("library");
+    setSearch(word);
+    setTyping(word !== null);
+    setPlaces((now) => ({ ...now, search: 0 }));
+  };
+  const turnTo = (next: number) => {
+    if (clamp(next, tabs.length) === tabAt) return bump(next - tabAt, 0);
+    play("tab");
+    setTab(clamp(next, tabs.length));
+  };
+  /** The next order, seen from its beginning. */
+  const resort = () => {
+    if (isLaunching()) return;
+    play("tab");
+    setPlaces({});
+    change({ sort: SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length] });
+    root.current!.querySelector(".lib-strip")?.animate([{ opacity: 0, translate: "0 1.5%" }, { opacity: 1, translate: "0 0" }], { duration: 320, easing: "cubic-bezier(.2, .8, .2, 1)" });
   };
   const pick = (at: number) => {
     const item = options[at];
@@ -239,13 +527,56 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     setZone("actions");
     item.run();
   };
+  const openMenu = () => {
+    if (isLaunching()) return;
+    setCorner(null);
+    Navigation.OpenMainMenu();
+  };
+  const pressEye = browsing ? () => { play(search === null ? "show" : "hide"); look(search === null ? "" : null); } : page ? undefined : openMenu;
+  /** Nothing further that way. */
+  const bumped = useRef(false);
+  const bump = (x: number, y: number) => {
+    bumped.current = true;
+    nudge(root.current!, x, y);
+    play("edge", x, y);
+    refuse();
+  };
+  const openWifi = () => {
+    setCorner("wifi");
+    if (wifi !== null) setWifi(null);
+    else if (canManageWifi()) {
+      play("show");
+      setWifi(0);
+    }
+    else openNetworkSettings();
+  };
+  const pickWifi = (at: number) => {
+    const row = wifiRows[at];
+    setWifi(row.key === "settings" ? null : at);
+    if (row.run) row.run();
+    else bump(1, 0);
+  };
+  const toFound = () => {
+    if (cards.length && search?.trim()) setTyping(false);
+  };
   const press = () => {
     if (isLaunching()) return;
+    if (typing) return toFound();
     cheer();
+    dip(root.current!);
+    play("ok");
+    if (zone === "tonight") return answerTonight(answer);
+    if (wifi !== null) return pickWifi(wifiAt);
+    if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : togglePercent();
     if (zone === "shelf") open(index);
+    else if (zone === "library") openCard(cardAt);
+    else if (zone === "tabs") setZone("library");
     else if (zone === "actions") actions[clamp(button, actions.length)]?.run();
     else if (zone === "options") pick(option);
-    else if (zone === "media") setZone("viewer");
+    else if (zone === "media") {
+      play("show");
+      setZone("viewer");
+    }
   };
   const back = () => {
     if (isLaunching()) {
@@ -253,66 +584,156 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
       cancelCurrent();
       return true;
     }
-    if (!page) return false;
+    if (zone !== "shelf" || corner) play(!corner && (zone === "actions" || zone === "media" || browsing) ? "out" : "hide");
+    if (wifi !== null) {
+      setWifi(null);
+      return true;
+    }
+    if (corner) {
+      setCorner(null);
+      return true;
+    }
+    if (zone === "shelf") return false;
+    if (browsing && search !== null) {
+      look(null);
+      return true;
+    }
     sulk();
+    if (browsing) {
+      lastLibrary.within = false;
+      setZone("shelf");
+      return true;
+    }
     if (zone === "actions" || zone === "media") {
       openPage = null;
       remember();
     }
-    setZone(zone === "viewer" ? "media" : zone === "options" ? "actions" : "shelf");
+    if (zone === "actions" || zone === "media") {
+      returning.current = !!guest && lastLibrary.within;
+      setGuest(null);
+    }
+    setZone(zone === "viewer" ? "media" : zone === "options" || zone === "trophies" ? "actions" : guest && lastLibrary.within ? "library" : "shelf");
     return true;
   };
-  // Steam takes `false` as "not handled here" and moves the focus itself, e.g. up to its own header.
   const onDirection = (event: GamepadEvent) => {
     if (isLaunching()) return true;
+    bumped.current = false;
+    const handled = steer(event);
+    const { DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN } = GamepadButton, { button } = event.detail;
+    if (!bumped.current) play("move", +(button === DIR_RIGHT) - +(button === DIR_LEFT), +(button === DIR_DOWN) - +(button === DIR_UP));
+    return handled;
+  };
+  const steer = (event: GamepadEvent) => {
     const key = event.detail.button;
     const down = key === GamepadButton.DIR_UP ? -1 : key === GamepadButton.DIR_DOWN ? 1 : 0;
     const step = key === GamepadButton.DIR_LEFT ? -1 : key === GamepadButton.DIR_RIGHT ? 1 : 0;
     lookAt(step, down);
+    const stuck = () => bump(step, down);
+    if (wifi !== null) {
+      if (clamp(wifiAt + down, wifiRows.length) === wifiAt) stuck();
+      else setWifi(wifiAt + down);
+      return true;
+    }
+    if (corner) {
+      const next = buttons[buttons.indexOf(corner) + step];
+      if (down > 0) setCorner(null);
+      else if (step && next) setCorner(next);
+      else stuck();
+      return true;
+    }
+    if (typing) {
+      if (down > 0) toFound();
+      return true;
+    }
+    if (zone === "tabs") {
+      if (step) turnTo(tabAt + step);
+      else if (down < 0) setCorner("eye");
+      else if (down > 0) setZone("library");
+      return true;
+    }
+    if (zone === "library") {
+      const next = stepGrid(cardAt, cards.length, step, down);
+      if (next === null) search === null ? setZone("tabs") : setTyping(true);
+      else if (next === cardAt) stuck();
+      else setCard(next);
+      return true;
+    }
     if (zone === "options") {
-      if (down) {
+      if (clamp(option + down, options.length) === option) stuck();
+      else {
         setOption((now) => clamp(now + down, options.length));
         setArmed(false);
       }
       return true;
     }
+    if (zone === "tonight") {
+      if (landed && step && clamp(answer + step, 2) !== answer) setAnswer(answer + step);
+      else stuck();
+      return true;
+    }
+    if (zone === "trophies") {
+      const side = step < 0 ? "locked" : step > 0 ? "done" : place.side, length = room?.[side].length ?? 0;
+      const next = clamp(place[side] + down, length);
+      if (!length || (side === place.side && next === place[side])) stuck();
+      else setPlace({ ...place, side, [side]: next });
+      return true;
+    }
     if (step) {
-      if (zone === "actions") setButton((now) => clamp(now + step, actions.length));
-      else if (page) setShot((now) => clamp(now + step, media.length));
-      else if (index + step >= 0 && index + step <= games.length) select(index + step);
+      const [at, length, go] = zone === "actions" ? [clamp(button, actions.length), actions.length, setButton] as const
+        : page ? [shot, media.length, setShot] as const : [index, games.length + 2, select] as const;
+      if (clamp(at + step, length) === at) stuck();
+      else go(at + step);
       return true;
     }
     if (key === GamepadButton.DIR_DOWN && zone === "actions" && media.length) setZone("media");
     else if (key === GamepadButton.DIR_UP && zone === "media") setZone("actions");
-    else return zone === "viewer";
+    else if (key === GamepadButton.DIR_UP) setCorner(buttons[0]);
+    // Nothing of Steam's is left on the screen to move to.
+    else stuck();
+    return true;
+  };
+  const onButton = (event: GamepadEvent) => {
+    const step = event.detail.button === GamepadButton.BUMPER_LEFT ? -1 : event.detail.button === GamepadButton.BUMPER_RIGHT ? 1 : 0;
+    if (!browsing || !step || search !== null) return false;
+    lookAt(step, 0);
+    turnTo(tabAt + step);
     return true;
   };
 
   const xOf = (i: number) => (i - index) * (CARD_W + GAP) + (i > index ? CARD_W * (FOCUS_SCALE - 1) : 0);
   return (
-    <div ref={root} className={`aster-home${page ? " is-page" : ""}`}>
+    <div ref={root} className={`aster-home${page ? " is-page" : ""}${browsing ? " is-library" : ""}${zone === "trophies" || zone === "tonight" ? " is-covered" : ""}${verdictOfSearch}`}>
+      <style>{fontCss}</style>
       <style>{css + barsCss}</style>
       <div className="bg">
         {scenes.map((scene) => (
           <div key={scene.serial} className="bg-layer">
             {scene.hero && <div className="bg-image" style={{ backgroundImage: `url("${scene.hero}")` }} />}
-            {trailers && zone !== "viewer" && <Trailer game={scene.game} sound={sound} youtube={youtube} leaving={scene !== top} />}
+            {trailers && <Presence shown={!quiet}><Trailer key={rests.current.count} game={scene.game} sound={sound} youtube={youtube} leaving={quiet || scene !== top} stage={stage} /></Presence>}
           </div>
         ))}
+        <div ref={stage} className="bg-layer" />
         <div className="bg-shade" />
         <div className="bg-page-shade" />
         <div className="bg-grain" />
       </div>
-      {zone !== "viewer" && <Corner><Eye load={load} images={loadGame?.covers ?? []} colours={colours} tinted={page} /></Corner>}
+      {zone !== "viewer" && <Corner at={focused && wifi === null ? corner : null} onNetwork={openWifi} />}
+      {zone !== "viewer" && (
+        <div role="button" aria-label={t(browsing ? "search" : "steamMenu")} aria-hidden={page} className={`eye-button corner-button${focused && corner === "eye" ? " is-focused" : ""}`} onClick={pressEye}>
+          <Eye load={load} images={loadGame?.covers ?? []} colours={(browsing || !seen) && !loadGame ? NO_COLOURS : colours} />
+          {focused && corner === "eye" && <span className="btn-tip">{t(browsing ? "search" : "steamMenu")}</span>}
+        </div>
+      )}
       {scenes.map((scene) => (
-        <div key={scene.serial} className={`hero-layer${scene === top && scene.game.id === game?.id ? "" : " is-leaving"}`}>
-          <Hero {...scene} info={scene.game.id === game?.id ? info : undefined} page={page} />
+        <div key={scene.serial} className={`hero-layer${scene === top && scene.game.id === seen?.id ? "" : " is-leaving"}`}>
+          <Hero {...scene} info={scene.game.id === game?.id ? info : undefined} page={page} live={live?.id === scene.game.id ? live.minutes : undefined} />
         </div>
       ))}
+      <Presence>{wifi !== null && <WifiPanel rows={wifiRows} at={focused ? wifiAt : -1} onPick={pickWifi} />}</Presence>
       {/* One Steam focus target for the whole screen: what is selected inside it is Aster's own. */}
       <Focusable
         className="pad"
-        aria-label={game?.name ?? t("library")}
+        aria-label={seen?.name ?? t("library")}
         noFocusRing
         preferredFocus
         {...{ autoFocus: true, focusable: true }}
@@ -320,20 +741,24 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
         onGamepadBlur={() => setFocused(false)}
         onGamepadDirection={onDirection}
         onOKButton={press}
+        onButtonDown={onButton}
         onOKActionDescription={page ? t("select") : t("open")}
         onCancelButton={back}
-        onCancelActionDescription={page ? t("back") : undefined}
-        onSecondaryButton={playable && (() => { if (!isLaunching()) { cheer(); launch(playable); } })}
-        onSecondaryActionDescription={playable && t("play")}
+        onCancelActionDescription={zone === "shelf" ? undefined : t("back")}
+        onOptionsButton={browsing ? resort : zone === "shelf" ? openTonight : undefined}
+        onOptionsActionDescription={browsing ? t("sort") : zone === "shelf" ? t("tonight") : undefined}
+        onSecondaryButton={playable && !typing && zone !== "tonight" ? (() => { if (!isLaunching()) { cheer(); start(playable); } }) : undefined}
+        onSecondaryActionDescription={playable && t(live?.id === playable.id ? "resume" : "play")}
+        {...(waking && { onGamepadDirection: skipWaking, onOKButton: skipWaking, onButtonDown: skipWaking, onCancelButton: skipWaking, onOptionsButton: skipWaking, onSecondaryButton: skipWaking })}
       >
         <div className="shelf" role="listbox" data-dir={direction}>
-          {[...games, null].map((entry, i) => (
+          {[...games, null, null].map((entry, i) => (
             <div
-              key={entry?.id ?? LIBRARY}
+              key={entry?.id ?? (i > games.length ? TONIGHT : LIBRARY)}
               role="option"
               aria-selected={i === index}
-              aria-label={entry?.name ?? t("library")}
-              className={`shelf-slot${i === index && focused && !page ? " is-focused" : ""}${entry && !entry.installed ? " is-uninstalled" : ""}`}
+              aria-label={entry?.name ?? t(i > games.length ? "tonight" : "library")}
+              className={`${entry && entry.id === live?.id ? "is-live " : ""}shelf-slot${i === index && here && !page ? " is-focused" : ""}${entry && !entry.installed ? " is-uninstalled" : ""}`}
               style={{
                 transform: `translateX(calc(var(--aster-r) * ${xOf(i)})) scale(${i === index ? FOCUS_SCALE : 1})`,
                 opacity: i < index - 1 ? 0 : i === index - 1 ? 0.4 : 1,
@@ -341,22 +766,36 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
               onClick={() => (i === index ? open(i) : select(i))}
             >
               <div className="cover-frame">
-                {entry ? <Cover key={entry.covers[0]} game={entry} /> : <LibraryMark />}
+                {entry ? <Cover key={entry.covers[0]} game={entry} /> : i > games.length ? <TonightMark /> : <LibraryMark />}
                 <div className="cover-gloss" />
               </div>
             </div>
           ))}
         </div>
-        {page && game && (
+        <Presence>{browsing && (
+          <Library tabs={tabs} tab={tabAt} places={places} found={found} searching={search !== null} focus={!here || typing ? null : zone === "tabs" ? "tabs" : "grid"}
+            cover={coverOf} onTab={(i) => { turnTo(i); setZone("library"); }} onPick={openCard} sort={sort} onSort={resort} />
+        )}</Presence>
+        {browsing && search !== null && (
+          <div className="search-bar" onClick={() => setTyping(true)}>
+            {!search && <span className="search-hint">{t("search")}</span>}
+            {typing ? <TextField focusOnMount value={search} onChange={(event) => look(event.target.value)} onKeyDown={(event: any) => { if (event.key === "Enter") toFound(); }} {...{ onEnterKeyPress: toFound, spellCheck: false }} /> : <span>{search}</span>}
+            {found && <b>{found.length}</b>}
+          </div>
+        )}
+        <Presence>{page && game && (
           <GamePage actions={actions} info={info}
-            action={focused && zone === "actions" ? clamp(button, actions.length) : -1}
-            shot={focused && zone === "media" ? shot : -1}
+            action={here && zone === "actions" ? clamp(button, actions.length) : -1}
+            shot={here && zone === "media" ? shot : -1}
             onAction={(i) => { setZone("actions"); setButton(i); actions[i].run(); }}
             onShot={(i) => { setShot(i); setZone("viewer"); }} />
-        )}
-        {zone === "options" && <Options items={options} at={option} armed={armed} onPick={pick} />}
-        {zone === "viewer" && media[shot] && <Viewer key={media[shot].thumb} item={media[shot]} sound={sound} />}
+        )}</Presence>
+        <Presence>{zone === "trophies" && game && <TrophyRoom name={game.name} all={room ?? undefined} place={place} focused={here} onPick={(side, at) => setPlace({ ...place, side, [side]: at })} />}</Presence>
+        <Presence>{zone === "tonight" && <Tonight reel={reel} landed={landed} at={here ? answer : -1} cover={coverOf} onLanded={() => setLanded(true)} onPick={answerTonight} />}</Presence>
+        <Presence>{zone === "options" && <Options items={options} at={option} armed={armed} onPick={pick} />}</Presence>
+        <Presence>{zone === "viewer" && media[shot] && <Viewer key={media[shot].thumb} item={media[shot]} sound={sound} />}</Presence>
       </Focusable>
+      {waking && <Waking key={waking} finale={waking} onDone={() => setWaking("")} />}
     </div>
   );
 }

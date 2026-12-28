@@ -6,15 +6,15 @@ void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3
 
 export interface Step { inputs: string[]; output: string | null; fragment: string }
 
-/** mpv's shader hooks as WebGL programs. The last one draws to the screen, whose rows run the other way. */
-export function stepsOf(source: string): Step[] {
+/** mpv's shader hooks as WebGL programs. The last one draws to the screen, whose rows run the other way, or into `SHARP`. */
+export function stepsOf(source: string, toScreen = true): Step[] {
   return source.split(/(?=\/\/!HOOK)/).filter((block) => block.trim()).map((block, i, all) => {
     const last = i === all.length - 1;
     const inputs = [...new Set([...block.matchAll(/^\/\/!BIND (\w+)/gm)].map((found) => found[1]))];
-    const at = last ? "vec2(gl_FragCoord.x, goal.y - gl_FragCoord.y) / goal" : "gl_FragCoord.xy / goal";
+    const at = last && toScreen ? "vec2(gl_FragCoord.x, goal.y - gl_FragCoord.y) / goal" : "gl_FragCoord.xy / goal";
     return {
       inputs,
-      output: last ? null : /^\/\/!SAVE (\w+)/m.exec(block)![1],
+      output: last ? (toScreen ? null : "SHARP") : /^\/\/!SAVE (\w+)/m.exec(block)![1],
       fragment: `#version 300 es
 precision highp float;
 uniform vec2 goal; out vec4 color;
@@ -30,18 +30,78 @@ void main() { color = vec4(hook().rgb${last ? ", 1" : ", 0"}); }`.replace("vec4(
   });
 }
 
-/** Twice the video's size, or null when that is not worth it: the video already fills the box, or would pass 4K. */
-export function sharpSize(width: number, height: number, boxWidth: number, boxHeight: number): [number, number] | null {
-  return Math.max(boxWidth / width, boxHeight / height) > 1.2 && width > 0 && width <= 1920 ? [width * 2, height * 2] : null;
+/** From the network's size to exactly the screen's (Catmull-Rom). */
+const FIT = `//!HOOK MAIN
+//!BIND MAIN
+float near(float x) { x = abs(x); return x < 1. ? (1.5 * x - 2.5) * x * x + 1. : x < 2. ? ((-.5 * x + 2.5) * x - 4.) * x + 2. : 0.; }
+vec4 hook() {
+    vec2 p = MAIN_pos * MAIN_size - .5, f = fract(p);
+    vec4 sum = vec4(0.);
+    for (int y = -1; y < 3; y++) for (int x = -1; x < 3; x++)
+        sum += near(float(x) - f.x) * near(float(y) - f.y) * MAIN_tex((floor(p) + vec2(x, y) + .5) * MAIN_pt);
+    return clamp(sum, 0., 1.);
+}`;
+const WORTH = 1.2, WIDEST = 3840;
+
+export interface Plan { size: [number, number]; passes: number }
+
+/** The picture as large as the screen shows it, up to 4K, and how often the network doubles it on the way. Null when the video already fills the box. */
+export function sharpPlan(width: number, height: number, boxWidth: number, boxHeight: number): Plan | null {
+  const scale = Math.max(boxWidth / width, boxHeight / height);
+  if (!(width > 0) || width > 1920 || scale <= WORTH) return null;
+  const fit = Math.min(scale, WIDEST / width);
+  return { size: [Math.round(width * fit), Math.round(height * fit)], passes: fit / 2 > WORTH && width * 2 <= 1920 ? 2 : 1 };
 }
 
-/** Lays a sharper copy over a playing `video`. Without WebGL, or on a chip too slow for it, the plain video stays. */
-export function upscale(video: HTMLVideoElement, signal: AbortSignal, small = video.videoHeight > 900): void {
+/** Whether the chip fell behind: a third of the pictures missing that both the video had and the screen could show. */
+export const isBehind = (drawn: number, shown: number, seconds: number, hz: number) => Math.min(shown, hz * seconds) > drawn * 1.5;
+
+/** Pictures a second the screen shows just now; with a variable rate the fastest it went. */
+const refreshRate = (win: Window) => new Promise<number>((done) => {
+  let last = 0, left = 12, least = Infinity;
+  const tick = (now: number) => {
+    if (last && now > last) least = Math.min(least, now - last);
+    last = now;
+    if (left--) win.requestAnimationFrame(tick);
+    else done(1000 / least);
+  };
+  win.requestAnimationFrame(tick);
+});
+
+/** Keeps a sharper copy over a playing `video`, made for the screen it is on, and made anew when that changes (a dock, a TV, another resolution). */
+export function upscale(video: HTMLVideoElement, signal: AbortSignal): void {
+  const win = video.ownerDocument.defaultView!;
+  let shown = "", running: AbortController | undefined, timer: ReturnType<typeof setTimeout>;
+  const fit = () => {
+    const ratio = win.devicePixelRatio;
+    const plan = sharpPlan(video.videoWidth, video.videoHeight, video.clientWidth * ratio, video.clientHeight * ratio);
+    if (signal.aborted || JSON.stringify(plan) === shown) return;
+    shown = JSON.stringify(plan);
+    running?.abort();
+    const { signal: mine } = (running = new AbortController());
+    if (plan) void refreshRate(win).then((hz) => sharpen(video, mine, plan, hz));
+  };
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(fit, 400);
+  };
+  const watch = new ResizeObserver(later);
+  watch.observe(video);
+  win.addEventListener("resize", later);
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    watch.disconnect();
+    win.removeEventListener("resize", later);
+    running?.abort();
+  }, { once: true });
+  fit();
+}
+
+/** Without WebGL, or on a chip too slow for it, the plain video stays. */
+function sharpen(video: HTMLVideoElement, signal: AbortSignal, { size: goal, passes }: Plan, hz: number, small = video.videoHeight > 900): void {
   const doc = video.ownerDocument;
-  const ratio = doc.defaultView!.devicePixelRatio;
   const { videoWidth: width, videoHeight: height } = video;
-  const goal = sharpSize(width, height, video.clientWidth * ratio, video.clientHeight * ratio);
-  if (!goal || signal.aborted) return;
+  if (signal.aborted) return;
   const canvas = doc.createElement("canvas");
   [canvas.width, canvas.height] = goal;
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
@@ -55,7 +115,16 @@ export function upscale(video: HTMLVideoElement, signal: AbortSignal, small = vi
   };
   const picture = texture();
   const textures = new Map([["MAIN", picture]]);
-  const steps = stepsOf(small ? SMALL : MEDIUM).map(({ inputs, output, fragment }) => {
+  const whole = goal[0] === width * 2 ** passes;
+  const stages = Array.from({ length: passes }, (_, i) => ({
+    at: [width * 2 ** i, height * 2 ** i] as const, out: [width * 2 ** (i + 1), height * 2 ** (i + 1)] as const,
+    steps: stepsOf(small || i ? SMALL : MEDIUM, whole && i === passes - 1),
+  }));
+  if (!whole) stages.push({ at: goal, out: goal, steps: stepsOf(FIT) });
+  const steps = stages.flatMap(({ at, out, steps }, stage) => steps.map(({ inputs, output, fragment }) => {
+    // Each round starts from what the one before made.
+    if (stage && textures.has("SHARP")) textures.set("MAIN", textures.get("SHARP")!), textures.delete("SHARP");
+    const size = output && output !== "SHARP" ? at : out;
     const program = gl.createProgram()!;
     for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const shader = gl.createShader(kind)!;
@@ -67,16 +136,16 @@ export function upscale(video: HTMLVideoElement, signal: AbortSignal, small = vi
     let buffer: WebGLFramebuffer | null = null;
     if (output) {
       const target = texture();
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, width, height);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, output === "SHARP" ? gl.RGBA8 : gl.RGBA16F, ...size);
       textures.set(output, target);
       buffer = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
     }
-    return { program, buffer, inputs: inputs.map((name) => ({ name, from: textures.get(name)! })), size: output ? [width, height] as const : goal };
-  });
+    return { program, buffer, inputs: inputs.map((name) => ({ name, from: textures.get(name)! })), size };
+  }));
 
-  let request = 0, drawn = 0, from = 0;
+  let request = 0, drawn = 0, from = 0, since = 0;
   const stop = () => {
     signal.removeEventListener("abort", stop);
     video.cancelVideoFrameCallback(request);
@@ -90,7 +159,7 @@ export function upscale(video: HTMLVideoElement, signal: AbortSignal, small = vi
     inputs.forEach(({ name }, i) => gl.uniform1i(gl.getUniformLocation(program, `${name}_s`), i));
     return true;
   });
-  const draw = (_now: number, { presentedFrames }: VideoFrameCallbackMetadata) => {
+  const draw = (now: number, { presentedFrames }: VideoFrameCallbackMetadata) => {
     if (gl.isContextLost() || (!drawn && !setUp())) return stop();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, picture);
@@ -110,11 +179,11 @@ export function upscale(video: HTMLVideoElement, signal: AbortSignal, small = vi
       canvas.className = "sharp";
       video.after(canvas);
     }
-    // Smooth before sharp: past the start, missing a third of the pictures means the chip cannot keep up.
-    if (drawn === 60) from = presentedFrames;
-    if (drawn === 180 && presentedFrames - from > 180) {
+    // Smooth before sharp: past the start, the chip has to keep up.
+    if (drawn === 60) [from, since] = [presentedFrames, now];
+    if (drawn === 180 && isBehind(120, presentedFrames - from, (now - since) / 1000, hz)) {
       stop();
-      return small ? undefined : upscale(video, signal, true);
+      return small && passes === 1 ? undefined : sharpen(video, signal, { size: goal, passes: 1 }, hz, true);
     }
     request = video.requestVideoFrameCallback(draw);
   };

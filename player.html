@@ -4,11 +4,12 @@
 <style>html, body, #player { margin: 0; width: 100%; height: 100%; border: 0; background: #000; overflow: hidden; }</style>
 <div id="player"></div>
 <script>
-  const query = new URLSearchParams(location.search);
-  const ids = query.get("v").split(",");
-  const silent = query.get("mute") === "1";
-  const LOUD = 50;
+  let loud = 50;
+  let ids = [], silent = false, ready = false, turn = 0;
   let at = 0, failed = 0, started = false, shown = false, held = false, player, fade;
+  // Made ready ahead of its game: it runs unseen past YouTube's own button, then crawls.
+  // Not paused, nor wound back when it is wanted: YouTube would show that button again.
+  let early = false, waiting = false;
   const tell = (state) => parent.postMessage({ aster: state, id: ids[at] }, "*");
   const fadeTo = (goal, ms, then) => {
     clearInterval(fade);
@@ -19,38 +20,52 @@
       if (p === 1) { clearInterval(fade); then?.(); }
     }, 50);
   };
-  const next = () => { at = (at + 1) % ids.length; player.loadVideoById(ids[at]); };
+  const next = () => { if (ids.length) { at = (at + 1) % ids.length; turn++; player.loadVideoById(ids[at]); } };
+  const start = () => {
+    if (!ready || !ids.length) return;
+    const mine = ++turn;
+    clearInterval(fade);
+    started = shown = waiting = false;
+    player.setVolume(0);
+    if (silent || early) player.mute(); else player.unMute();
+    player.setPlaybackRate(1);
+    player.loadVideoById(ids[at]);
+    // Sound may be refused before the first key press: the picture alone then.
+    setTimeout(() => { if (mine === turn && !started && !held && player.getPlayerState() !== YT.PlayerState.BUFFERING) { player.mute(); player.playVideo(); } }, 3000);
+  };
+  const unseen = () => {
+    const mine = turn;
+    setTimeout(() => {
+      if (mine !== turn || shown || waiting || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+      if (early) { waiting = true; player.setPlaybackRate(0.25); return tell("ready"); }
+      player.setPlaybackRate(1);
+      appear();
+    }, 2800);
+  };
+  const appear = () => { shown = true; tell("playing"); fadeTo(loud, 1100); };
   // Out before the end, so that the last picture never just disappears.
   setInterval(() => {
+    // Waiting for long, it starts over, so that its game still finds the beginning.
+    if (waiting && player.getCurrentTime() > 10) start();
     if (!shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
     const left = player.getDuration() - player.getCurrentTime();
     if (left > 0 && left < 1.4) { shown = false; tell("ending"); fadeTo(0, 1100); }
   }, 250);
   function onYouTubeIframeAPIReady() {
     player = new YT.Player("player", {
-      videoId: ids[0],
-      playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, mute: silent ? 1 : 0, origin: location.origin },
+      playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
       events: {
-        onReady: () => {
-          player.setVolume(0);
-          if (held) return;
-          player.playVideo();
-          // Sound may be refused before the first key press: the picture alone then.
-          setTimeout(() => { if (!started && !held) { player.mute(); player.playVideo(); } }, 3000);
-        },
+        onReady: () => { ready = true; start(); },
         onStateChange: ({ data }) => {
-          if (data === YT.PlayerState.PLAYING && !shown) {
+          if (data === YT.PlayerState.PLAYING && !shown && !waiting) {
             started = true; failed = 0;
             player.unloadModule("captions");
             // YouTube draws its own button over the first seconds: they pass unseen.
-            setTimeout(() => {
-              if (shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
-              shown = true; tell("playing"); fadeTo(LOUD, 1100);
-            }, 2800);
+            unseen();
           }
           // Waiting for data in the middle of a video: the network is too slow for this quality.
           if (data === YT.PlayerState.BUFFERING && shown) tell("stalled");
-          if (data === YT.PlayerState.ENDED) { shown = false; setTimeout(next, 800); }
+          if (data === YT.PlayerState.ENDED) { shown = false; const mine = turn; setTimeout(() => mine === turn && next(), 800); }
         },
         // Some videos may not be shown outside YouTube.
         onError: () => (++failed < ids.length ? next() : tell("failed")),
@@ -59,11 +74,22 @@
   }
   addEventListener("message", ({ source, data }) => {
     if (source !== parent) return;
+    if (data?.load) { ids = data.load; silent = data.silent; loud = data.volume; early = !!data.early; at = failed = 0; held = false; return start(); }
+    // Its game has come: on from where it waits, or as any other if it is not that far yet.
+    if (data?.begin) {
+      early = held = false; silent = data.silent; loud = data.volume;
+      if (!silent && ready) player.unMute();
+      if (waiting) { waiting = false; player.setPlaybackRate(1); appear(); }
+      return;
+    }
+    if (data?.volume !== undefined) { loud = data.volume; if (shown) fadeTo(loud, 100); return; }
+    if (data === "stop") { ids = []; shown = false; turn++; clearInterval(fade); if (ready) player.stopVideo(); }
+    if (!ids.length) return;
     if (data === "pause" || data === "play") held = data === "pause";
     if (!player?.playVideo) return;
     if (data === "mute") fadeTo(0, 400, () => player.mute());
     if (data === "pause") player.pauseVideo();
-    if (data === "play") player.playVideo();
+    if (data === "play") { if (early) start(); else player.playVideo(); }
   });
 </script>
 <script src="https://www.youtube.com/iframe_api" onerror="tell('failed')"></script>

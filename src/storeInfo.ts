@@ -7,7 +7,7 @@ export interface StoreInfo {
   about: string;
   facts: string[];
   features: string[];
-  genres: string[];
+  genres: { id: string; name: string }[];
   media: Media[];
   /** All of them, played in a random order behind the game. */
   trailers: Media[];
@@ -31,7 +31,7 @@ export function parseStore(body: any, id: number): StoreInfo | null {
     about: data.short_description ?? "",
     facts: [data.developers?.[0], data.publishers?.[0], data.release_date?.date].filter((fact, i, all) => fact && all.indexOf(fact) === i),
     features: names(data.categories).slice(0, 5),
-    genres: names(data.genres).slice(0, 3),
+    genres: list(data.genres).flatMap((genre) => (genre?.description ? [{ id: String(genre.id), name: genre.description }] : [])).slice(0, 3),
     media: [...trailers.slice(0, 2), ...shots.slice(0, 10), ...trailers.slice(2, 5)],
     trailers,
   };

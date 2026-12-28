@@ -1,5 +1,7 @@
 // Aster's launch effect (src/components/LaunchFlight.tsx, LaunchScene.tsx): the logo flies from the Home to the
 // middle of the game's art, lands with a bounce and sends out a wave.
+import { fontCss } from "./font";
+import { sound } from "./sounds";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LaunchWave, prepareLaunchWave, type Wave } from "./LaunchWave";
 import { loadScene, readyScene, type Scene } from "./scene";
@@ -144,6 +146,7 @@ export function cancelCurrent() {
 }
 /** Starts a game from the Home, with the effect when it is on. */
 export function launch(game: Game) {
+  sound("launch");
   if (begin && currentSettings().launch) begin(game);
   else play(game);
 }
@@ -224,6 +227,7 @@ export function Launch() {
   return (
     <div ref={root} className={`aster-launch${shown ? "" : " is-empty"}${shown?.leaving ? " is-leaving" : ""}`} aria-hidden="true">
       {/* Always there: adding it at a launch would restyle the page in the effect's first frame. */}
+      <style>{fontCss}</style>
       <style>{css}</style>
       {shown && <Curtain key={shown.started} shown={shown} />}
     </div>

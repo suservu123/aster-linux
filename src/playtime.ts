@@ -27,3 +27,18 @@ export function countPlaytime(running: () => number[]): () => void {
   }, TICK_MS);
   return () => clearInterval(timer);
 }
+
+/** Seconds each running game has been on since it was started, or since the plugin was. */
+let sessions: Record<number, number> = {};
+export const nextSessions = (before: Record<number, number>, ids: number[], spent: number): Record<number, number> => Object.fromEntries(ids.map((id) => [id, id in before ? before[id] + spent : 0]));
+export const sessionMinutes = (id: number) => Math.floor((sessions[id] ?? 0) / 60);
+
+export function watchSessions(running: () => number[]): () => void {
+  let last = Date.now();
+  const timer = setInterval(() => {
+    const now = Date.now();
+    sessions = nextSessions(sessions, running(), played(now - last));
+    last = now;
+  }, 5000);
+  return () => clearInterval(timer);
+}

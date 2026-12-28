@@ -54,3 +54,7 @@ export function watchDownloads(report: (downloads: Download[]) => void): () => v
 
 export const toggleDownload = ({ id, status }: Download) =>
   (status === "running" ? steam()?.PauseAppUpdate?.(id, HERE) : steam()?.ResumeAppUpdate?.(id, HERE));
+
+/** Steam has no cancel of its own: a new game goes with what it has so far, an update only leaves the list. */
+export const stopDownload = ({ id }: Download, installed: boolean) =>
+  (installed ? steam()?.RemoveFromDownloadList?.(id, HERE) : (globalThis as any).SteamClient.Installs.OpenUninstallWizard([id], HERE, true));

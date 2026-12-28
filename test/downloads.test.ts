@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { downloadsOf } from "../src/downloads.ts";
+import { stopDownload, downloadsOf } from "../src/downloads.ts";
 
 const steps = (done: number, total: number) => [{}, {}, { bytes_in_progress: done, bytes_total: total }];
 const item = (appid: number, more = {}) => ({ appid, paused: false, completed: false, queue_index: 1, overall_percent_complete: 10, update_type_info: [{ progress: steps(1, 10) }], ...more });
@@ -17,4 +17,14 @@ test("nothing is shown for shaders, and pausing everything pauses what waits", (
   assert.deepEqual(downloadsOf({ update_appid: 5, update_is_shader: true }, []), []);
   assert.deepEqual(downloadsOf(null, []), []);
   assert.equal(downloadsOf({ update_appid: 0, paused: true }, [item(3)])[0].status, "paused");
+});
+
+test("stopping an update never uninstalls the game", () => {
+  const calls: unknown[] = [];
+  (globalThis as any).SteamClient = { Downloads: { RemoveFromDownloadList: (...a: unknown[]) => calls.push(["list", ...a]) }, Installs: { OpenUninstallWizard: (...a: unknown[]) => calls.push(["uninstall", ...a]) } };
+  const load = downloadsOf({ update_appid: 7 }, [])[0];
+  stopDownload(load, true);
+  stopDownload(load, false);
+  delete (globalThis as any).SteamClient;
+  assert.deepEqual(calls, [["list", 7, "0"], ["uninstall", [7], "0", true]]);
 });

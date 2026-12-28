@@ -1,19 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { Game } from "./steam";
 import { get, loadInfo, type SteamWindow } from "./store";
 import type { Media } from "./storeInfo";
-import { currentSettings } from "./settings";
+import { currentSettings, useSettings } from "./settings";
+import { enterHall, leaveHall, tuneHall } from "./cinema";
 import { deal, planClip } from "./trailers";
 import { upscale } from "./upscale";
 
 /** Long enough to run along the shelf without asking for every game's trailer. */
 const DWELL_MS = 150;
-const VOLUME = 0.5;
+const loudness = () => currentSettings().volume / 100;
 /** How far to load ahead: a trailer left early should not have been downloaded whole. */
 const AHEAD_SECONDS = 20;
 /** How long a game's own art stands before its trailer comes up through it, and between two trailers. */
-const STILL_MS = 1000;
+const STILL_MS = 600;
 const BETWEEN_MS = 1200;
+/** The game now on loads first. */
+const EARLY_MS = 1000;
 const FADE_SECONDS = 1.1;
 
 /** YouTube picks the quality by the player's width: 1080p, 720p, 480p. */
@@ -92,10 +95,116 @@ async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, so
 const seen = new Set<string>();
 const mark = (trailer: string) => void (seen.delete(trailer), seen.add(trailer));
 
-interface Playlist { find: () => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number }
+/** `stage`: where one YouTube player is kept for every game, since opening one takes seconds. */
+interface Playlist { stage?: HTMLElement; id?: number; find: () => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number }
+
+let turns = 0;
+
+function openPlayer(host: HTMLElement): HTMLIFrameElement {
+  const frame = host.ownerDocument.createElement("iframe");
+  frame.className = "youtube";
+  frame.allow = "autoplay; encrypted-media";
+  frame.tabIndex = -1;
+  frame.src = new URL("player.html", import.meta.url).href;
+  frame.addEventListener("load", () => { frame.dataset.ready = "1"; }, { once: true });
+  host.append(frame);
+  return frame;
+}
+/** `data-turn`: with a game now. `data-early`: made ready for the game of that number. Neither: free. */
+const playersIn = (stage: HTMLElement) => [...stage.querySelectorAll<HTMLIFrameElement>("iframe.youtube")];
+const post = (frame: HTMLIFrameElement, message: unknown) => frame.contentWindow?.postMessage(message, "*");
+const whenReady = (frame: HTMLIFrameElement, run: () => void, signal?: AbortSignal) => {
+  if (frame.dataset.ready) run();
+  else frame.addEventListener("load", run, { once: true, signal });
+};
+/** Fills `host` at the quality of that width. The extra height pushes YouTube's own title and buttons off the screen. */
+function fitPlayer(frame: HTMLIFrameElement, host: HTMLElement, size: number) {
+  const cover = Math.max(host.clientWidth, host.clientHeight * 16 / 9);
+  const across = size ? WIDTHS[size] : Math.max(WIDTHS[0], cover);
+  Object.assign(frame.style, { width: `${across}px`, height: `${across * 9 / 16 + 240}px`, transform: `translate(-50%, -50%) scale(${cover / across})` });
+}
+/** Opens the player ahead of the first game that needs it. */
+export function warmYouTube(stage: HTMLElement) {
+  if (stage.ownerDocument.visibilityState === "visible" && !playersIn(stage).length) openPlayer(stage);
+}
+
+/** Stopped at once when a game starts, and begun again once it is over. */
+const early = new Set<{ drop: () => void; prepare: () => void }>();
+
+/** Gets the YouTube trailers of `next` going unseen while `current` is on, the likeliest first, so that they are there at once. */
+export function useEarlyTrailer(stage: RefObject<HTMLElement | null>, current: Game | undefined, next: (Game | undefined)[]) {
+  const ids = [current, ...next].map((game) => game?.id).join();
+  useEffect(() => {
+    const host = stage.current!, doc = host.ownerDocument;
+    let over = false, timer: ReturnType<typeof setTimeout>;
+    const wanted = ids.split(",");
+    const run = async () => {
+      for (const frame of playersIn(host)) {
+        if (!frame.dataset.early || wanted.includes(frame.dataset.early)) continue;
+        delete frame.dataset.early;
+        delete frame.dataset.loaded;
+        post(frame, "stop");
+      }
+      for (const game of next) {
+        if (!game) continue;
+        const trailers = (await loadInfo(doc.defaultView!, game, true).catch(() => null))?.trailers ?? [];
+        // A network that cannot keep up with one video is not given more; without a video chip one ahead is enough.
+        if (over || held || youtubeLimit === "network" || doc.visibilityState !== "visible") return;
+        const videos = trailers.flatMap((item) => item.youtube ?? []);
+        const frames = playersIn(host);
+        if (!videos.length || trailers.some((item) => item.dash) || frames.some((frame) => frame.dataset.early === String(game.id))) continue;
+        const frame = frames.find(({ dataset }) => !dataset.turn && !dataset.early) ?? (frames.length < (youtubeLimit ? 2 : 3) ? openPlayer(host) : undefined);
+        if (!frame) return;
+        frame.dataset.early = String(game.id);
+        fitPlayer(frame, host, WIDTHS.length - 1);
+        whenReady(frame, () => {
+          if (frame.dataset.early !== String(game.id)) return;
+          frame.dataset.loaded = "1";
+          post(frame, { load: deal(videos, seen), early: true, silent: true, volume: 0 });
+        });
+        // One at a time: the trailer now on needs the network most.
+        await new Promise((resolve) => setTimeout(resolve, EARLY_MS));
+        if (over) return;
+      }
+    };
+    const prepare = () => {
+      clearTimeout(timer);
+      timer = setTimeout(run, EARLY_MS);
+    };
+    // Hidden with a live video, Steam has hung.
+    const onVisibility = () => (doc.visibilityState === "visible" ? prepare() : playersIn(host).forEach((frame) => frame.remove()));
+    const mine = { prepare, drop: () => playersIn(host).forEach((frame) => !frame.dataset.turn && frame.remove()) };
+    early.add(mine);
+    prepare();
+    doc.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      early.delete(mine);
+      doc.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [ids]);
+}
+
+/** Finds the trailers of every game on the shelf, one by one while nothing else happens: only their addresses, kept in memory. */
+export function useFoundTrailers(root: RefObject<HTMLElement | null>, games: Game[], on: boolean) {
+  const ids = games.map(({ id }) => id).join();
+  useEffect(() => {
+    if (!on) return;
+    const doc = root.current!.ownerDocument;
+    const left = [...games];
+    const timer = setInterval(() => {
+      if (held || doc.visibilityState !== "visible") return;
+      const game = left.shift();
+      if (game) loadInfo(doc.defaultView!, game, true).catch(() => {});
+      else clearInterval(timer);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [ids, on]);
+}
 
 /** Plays trailers one after the other in a random order, over and over, in `host` until the returned function is called. */
-function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () => void {
+function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Playlist): () => void {
   const doc = host.ownerDocument;
   const win = doc.defaultView!;
   let stop = () => {};
@@ -114,7 +223,7 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
       let waiting: ReturnType<typeof setTimeout> | undefined;
       const show = (shown: boolean) => {
         film.classList.toggle("is-shown", shown);
-        fadeVolume(video, shown ? VOLUME : 0, FADE_SECONDS * 1000);
+        fadeVolume(video, shown ? loudness() : 0, FADE_SECONDS * 1000);
       };
       const gone = () => {
         over.abort();
@@ -122,6 +231,7 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
         clearInterval(ramps.get(video));
         video.onended = video.onplaying = video.oncanplay = video.ontimeupdate = null;
         video.pause();
+        leaveHall(video);
         video.removeAttribute("src");
         video.load();
         film.remove();
@@ -139,6 +249,7 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
         failed = 0;
         if (!sharpened && currentSettings().sharpen) upscale(video, over.signal);
         sharpened = true;
+        if (sound) enterHall(video);
         show(true);
       };
       // Out before the end, so that the last picture never just disappears.
@@ -184,39 +295,57 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
   const playYouTube = async (ids: string[], signal: AbortSignal) => {
     await checkDecoding(win);
     if (signal.aborted) return;
-    const frame = doc.createElement("iframe");
-    frame.className = "youtube";
-    frame.allow = "autoplay; encrypted-media";
-    frame.tabIndex = -1;
-    const cover = Math.max(host.clientWidth, host.clientHeight * 16 / 9);
-    const fit = () => {
-      const across = step ? WIDTHS[step] : Math.max(WIDTHS[0], cover);
-      // The extra height pushes YouTube's own title and buttons off the screen.
-      Object.assign(frame.style, { width: `${across}px`, height: `${across * 9 / 16 + 240}px`, transform: `translate(-50%, -50%) scale(${cover / across})` });
-    };
+    const players = stage ? playersIn(stage) : [];
+    const ahead = players.find(({ dataset }) => dataset.early === String(id));
+    const kept = ahead ?? players.find(({ dataset }) => !dataset.turn && !dataset.early) ?? players.find(({ dataset }) => dataset.turn) ?? players[0];
+    const frame = kept ?? openPlayer(stage ?? host);
+    // The game before may still be on, in this player or the other: it leaves first.
+    const busy = !!frame.dataset.turn;
+    for (const other of players) {
+      if (!other.dataset.turn) continue;
+      other.classList.remove("is-shown");
+      post(other, "mute");
+    }
+    const turn = frame.dataset.turn = String(++turns);
+    const loaded = !!ahead?.dataset.loaded;
+    delete frame.dataset.early;
+    delete frame.dataset.loaded;
+    if (busy) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      if (signal.aborted || frame.dataset.turn !== turn) return;
+    }
+    // It starts small, which loads sooner, and grows once it plays.
+    let size = WIDTHS.length - 1;
+    const fit = () => fitPlayer(frame, host, size);
     fit();
-    frame.src = `${new URL("player.html", import.meta.url).href}?v=${deal(ids, seen).join()}&mute=${sound ? 0 : 1}`;
     const listen = ({ source, data }: MessageEvent) => {
-      if (source !== frame.contentWindow) return;
-      if (data?.aster === "playing") {
+      if (source !== frame.contentWindow || !ids.includes(data?.id)) return;
+      if (data.aster === "playing") {
         if (held) return frame.contentWindow?.postMessage("pause", "*");
         frame.classList.add("is-shown");
         mark(data.id);
+        size = step;
+        fit();
       }
-      if (data?.aster === "stalled" && step < WIDTHS.length - 1) {
-        step++;
+      if (data.aster === "stalled" && step < WIDTHS.length - 1) {
+        size = ++step;
         youtubeLimit = "network";
         fit();
       }
-      if (data?.aster === "ending") frame.classList.remove("is-shown");
-      if (data?.aster === "failed") frame.remove();
+      if (data.aster === "ending" || data.aster === "failed") frame.classList.remove("is-shown");
     };
     win.addEventListener("message", listen);
+    const how = { silent: !sound, volume: currentSettings().volume };
+    whenReady(frame, () => post(frame, loaded ? { begin: true, ...how } : { load: deal(ids, seen), ...how }), signal);
     signal.addEventListener("abort", () => {
       win.removeEventListener("message", listen);
-      frame.remove();
+      // Hidden with a live video, Steam has hung: see below.
+      if (!stage || doc.visibilityState !== "visible") return frame.remove();
+      if (frame.dataset.turn !== turn) return;
+      delete frame.dataset.turn;
+      frame.classList.remove("is-shown");
+      post(frame, "stop");
     }, { once: true });
-    host.append(frame);
   };
 
   const start = () => {
@@ -253,7 +382,11 @@ function playIn(host: HTMLElement, { find, sound, wait, still }: Playlist): () =
 
 /** While a game starts, a trailer that is only now ready must wait too. */
 let held = false;
-export const holdTrailers = (hold: boolean) => void (held = hold);
+export function holdTrailers(hold: boolean) {
+  if (hold === held) return;
+  held = hold;
+  early.forEach(({ drop, prepare }) => (hold ? drop() : prepare()));
+}
 
 /** Tells every trailer under `root` to go quiet, wait, or go on. */
 export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") {
@@ -265,16 +398,29 @@ export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") 
   root.querySelectorAll<HTMLIFrameElement>("iframe.youtube").forEach((frame) => frame.contentWindow?.postMessage(what, "*"));
 }
 
+/** The volume was changed: heard at once in whatever plays under `root`. */
+function setLoudness(root: ParentNode) {
+  root.querySelectorAll<HTMLVideoElement>(".film.is-shown video").forEach((video) => fadeVolume(video, loudness(), 100));
+  root.querySelectorAll<HTMLIFrameElement>("iframe.youtube").forEach((frame) => frame.contentWindow?.postMessage({ volume: currentSettings().volume }, "*"));
+}
+
 /** The game's own trailers, behind the Home. */
-export function Trailer({ game, sound, youtube, leaving }: { game: Game; sound: boolean; youtube: boolean; leaving: boolean }) {
+export function Trailer({ game, sound, youtube, leaving, stage }: { game: Game; sound: boolean; youtube: boolean; leaving: boolean; stage: RefObject<HTMLDivElement | null> }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => playIn(host.current!, {
-    find: async () => (await loadInfo(host.current!.ownerDocument.defaultView!, game, youtube))?.trailers, sound, wait: DWELL_MS, still: STILL_MS,
+    stage: stage.current!, id: game.id, find: async () => (await loadInfo(host.current!.ownerDocument.defaultView!, game, youtube))?.trailers, sound, wait: DWELL_MS, still: STILL_MS,
   }), [game.id, sound, youtube]);
   // It keeps moving while the next game's art covers it, but only one trailer is heard.
   useEffect(() => {
     if (leaving) tellTrailers(host.current!, "mute");
   }, [leaving]);
+  const { volume, cinema } = useSettings();
+  useEffect(() => {
+    if (!leaving) setLoudness(host.current!.closest(".aster-home") ?? host.current!);
+  }, [volume]);
+  useEffect(() => {
+    if (sound && !leaving) tuneHall(host.current!.querySelectorAll<HTMLVideoElement>(".film.is-shown video"));
+  }, [cinema]);
   return <div ref={host} className="bg-trailer" aria-hidden="true" />;
 }
 
