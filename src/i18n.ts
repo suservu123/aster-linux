@@ -11,7 +11,7 @@ const en = {
   useHome: "Use Aster's Home", trailers: "Play trailers", trailersNote: "Until you pick another game or start one", sound: "Trailer sound", volume: "Trailer volume", clicks: "Navigation sounds", clicksNote: "0 turns them off.", launch: "Launch effect", menus: "Aster look for Steam's menus", exitSure: "Unsaved progress will be lost.",
   playingNow: "Playing now", stillLocked: "Locked", unlocked: "Unlocked", hiddenTrophy: "Hidden achievement", hiddenNote: "Keep playing to find out", toGo: "to go", allDone: "All of them!", ofPlayers: "of players",
   tonight: "What to play tonight?", neverPlayed: "Never played", showGame: "Open", spinAgain: "Spin again", quickView: "Now",
-  intro: "Eye at startup", introNote: "In place of Steam's startup video, a different way each time. Any button skips it.", introShow: "Show another startup",
+  intro: "Eye at startup", introNote: "In place of Steam's startup video, a different way each time. Any button skips it.", introShow: "Show another startup", log: "Show log", logEmpty: "Nothing yet.",
 };
 const vi: typeof en = {
   played: "Đã chơi", lastPlayed: "Chơi lần cuối", score: "Điểm đánh giá", achievements: "Thành tích",
@@ -26,7 +26,7 @@ const vi: typeof en = {
   useHome: "Dùng màn Home của Aster", trailers: "Phát trailer", trailersNote: "Phát tới khi bạn sang game khác hoặc mở game", sound: "Tiếng trailer", volume: "Âm lượng trailer", clicks: "Tiếng điều hướng", clicksNote: "0 là tắt.", launch: "Hiệu ứng mở game", menus: "Giao diện Aster cho menu của Steam", exitSure: "Phần chưa lưu sẽ mất.",
   playingNow: "Đang chơi", stillLocked: "Còn khóa", unlocked: "Đã mở", hiddenTrophy: "Thành tích ẩn", hiddenNote: "Chơi tiếp để biết", toGo: "còn lại", allDone: "Đủ hết rồi!", ofPlayers: "người chơi",
   tonight: "Tối nay chơi gì?", neverPlayed: "Chưa chơi lần nào", showGame: "Mở game", spinAgain: "Quay lại lần nữa", quickView: "Lúc này",
-  intro: "Con mắt khi khởi động", introNote: "Thay cho video khởi động của Steam, mỗi lần một kiểu. Bấm nút bất kỳ để bỏ qua.", introShow: "Xem thử kiểu khởi động khác",
+  intro: "Con mắt khi khởi động", introNote: "Thay cho video khởi động của Steam, mỗi lần một kiểu. Bấm nút bất kỳ để bỏ qua.", introShow: "Xem thử kiểu khởi động khác", log: "Xem log", logEmpty: "Chưa có gì.",
 };
 
 export const locale = navigator.language || "en";

@@ -1,3 +1,4 @@
+import { note } from "./log";
 // Aster's Home (src/views/Home.tsx in LoZazaMastro/Aster), rebuilt on Steam's own data and focus.
 import { Focusable, GamepadButton, Navigation, type GamepadEvent, TextField } from "@decky/ui";
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -413,6 +414,10 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const [trophies, setTrophies] = useState<{ id: number; all: Trophies | null }>();
   const [place, setPlace] = useState<Place>({ side: "locked", locked: 0, done: 0 });
   const wanted = page && top?.game.id === game?.id && top?.details.achievements ? game?.id : undefined;
+  const tally = top?.details.achievements;
+  useEffect(() => {
+    if (page && game && top?.game.id === game.id) note(`${game.name}: ${game.shortcut ? "not from Steam, no achievements" : tally ? `${tally.done}/${tally.total} achievements` : "Steam tells no achievements"}`);
+  }, [page, top?.game.id, tally?.total]);
   useEffect(() => {
     if (wanted === undefined) return;
     let current = true;
@@ -827,7 +832,7 @@ class Fallback extends Component<{ original: ReactNode; children: ReactNode }, {
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
-    console.error("[Aster] back to Steam's Home", error);
+    note("back to Steam's Home", error);
   }
   render() {
     return this.state.failed ? this.props.original : this.props.children;

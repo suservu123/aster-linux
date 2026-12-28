@@ -4,11 +4,12 @@ import { closeHall } from "./cinema";
 import { closeSounds, sound as play } from "./sounds";
 import { styleSteamMenus } from "./theme";
 import { definePlugin, routerHook } from "@decky/api";
-import { ButtonItem, PanelSection, PanelSectionRow, SliderField, ToggleField, staticClasses } from "@decky/ui";
+import { ButtonItem, ConfirmModal, PanelSection, PanelSectionRow, showModal, SliderField, ToggleField, staticClasses } from "@decky/ui";
 import { Home } from "./Home";
 import { Now } from "./Now";
 import { replaceSteamsVideo, replayIntro } from "./intro";
 import { Launch } from "./Launch";
+import { lines } from "./log";
 import { change, currentSettings, useSettings } from "./settings";
 import { t } from "./i18n";
 import { youtubeLimit } from "./trailer";
@@ -61,9 +62,17 @@ function Settings() {
         <ToggleField label={t("menus")} disabled={!settings.enabled}
           checked={settings.menus} onChange={(menus) => change({ menus })} />
       </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" onClick={showLog}>{t("log")}</ButtonItem>
+      </PanelSectionRow>
     </PanelSection>
   );
 }
+
+/** Short enough to fit one photo of the screen. */
+const showLog = () => void showModal(
+  <ConfirmModal bAlertDialog strTitle="Aster log" strOKButtonText="OK"
+    strDescription={<div style={{ whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: 13, lineHeight: 1.4 }}>{lines.slice(0, 24).join("\n") || t("logEmpty")}</div>} />);
 
 const Icon = () => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">

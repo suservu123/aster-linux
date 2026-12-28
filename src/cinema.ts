@@ -1,3 +1,4 @@
+import { note } from "./log";
 import { currentSettings } from "./settings";
 import { noise } from "./sounds";
 
@@ -64,9 +65,9 @@ export function enterHall(video: HTMLVideoElement) {
       const source = hall.context.createMediaElementSource(video);
       sources.set(video, source);
       source.connect(hall.input);
-    }).catch((error) => console.warn("[Aster] cinema sound", error));
+    }).catch((error) => note("cinema sound", error));
   } catch (error) {
-    console.warn("[Aster] cinema sound", error);
+    note("cinema sound", error);
   }
 }
 

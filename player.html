@@ -68,12 +68,13 @@
           if (data === YT.PlayerState.ENDED) { shown = false; const mine = turn; setTimeout(() => mine === turn && next(), 800); }
         },
         // Some videos may not be shown outside YouTube.
-        onError: () => (++failed < ids.length ? next() : tell("failed")),
+        onError: ({ data }) => (tell(`error ${data}`), ++failed < ids.length ? next() : tell("failed")),
       },
     });
   }
-  addEventListener("message", ({ source, data }) => {
-    if (source !== parent) return;
+  // Orders come from Steam's hidden window, where plugins run, not from the one this page is shown in: `source` is not `parent`.
+  addEventListener("message", ({ origin, data }) => {
+    if (origin === "https://www.youtube.com") return;
     if (data?.load) { ids = data.load; silent = data.silent; loud = data.volume; early = !!data.early; at = failed = 0; held = false; return start(); }
     // Its game has come: on from where it waits, or as any other if it is not that far yet.
     if (data?.begin) {
@@ -97,7 +98,7 @@
   const fetchApi = () => {
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
-    script.onerror = () => { script.remove(); setTimeout(fetchApi, 4000); };
+    script.onerror = () => { tell("offline"); script.remove(); setTimeout(fetchApi, 4000); };
     document.head.append(script);
   };
   fetchApi();

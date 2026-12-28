@@ -1,3 +1,4 @@
+import { note } from "./log";
 import { fetchNoCors } from "@decky/api";
 import { locale } from "./i18n";
 import type { Game } from "./steam";
@@ -39,7 +40,9 @@ async function fromYouTube(game: Game): Promise<Media[]> {
   const page = await response.text();
   // A page that asks for consent or says "too many requests" is no answer about the game.
   if (!response.ok || !page.includes('"videoRenderer"')) throw new Error(`YouTube gave no results (${response.status})`);
-  return parseYouTube(page, game.name);
+  const found = parseYouTube(page, game.name);
+  note(`${game.name}: ${found.length} trailers on YouTube`);
+  return found;
 }
 
 /** `missed` is called when YouTube never answered: what is returned is then not the last word. */
@@ -52,7 +55,7 @@ async function find(win: SteamWindow, game: Game, youtube: boolean, missed: () =
   if (info?.trailers.length || !youtube) return info;
   const [trailers, article] = await Promise.all([
     fromYouTube(game).catch((error): Media[] => {
-      console.warn("[Aster] no trailer search", error);
+      note("no trailer search", error);
       missed();
       return [];
     }),

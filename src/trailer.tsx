@@ -1,3 +1,4 @@
+import { note } from "./log";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Game } from "./steam";
 import { get, isKnown, loadInfo, loadTrailers, type SteamWindow } from "./store";
@@ -292,7 +293,7 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
         await stream(win, video, url, sound, over.signal);
       } catch (error) {
         if (over.signal.aborted) return;
-        console.warn("[Aster] trailer stopped", error);
+        note("trailer stopped", error);
         gone();
         if (++failed < urls.length) next();
       }
@@ -327,7 +328,9 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
     const fit = () => fitPlayer(frame, host, size);
     fit();
     const listen = ({ source, data }: MessageEvent) => {
-      if (source !== frame.contentWindow || !ids.includes(data?.id)) return;
+      if (source !== frame.contentWindow || !data?.aster) return;
+      note(`YouTube ${data.id ?? ""} ${data.aster}`);
+      if (!ids.includes(data.id)) return;
       if (data.aster === "playing") {
         if (held) return frame.contentWindow?.postMessage("pause", "*");
         frame.classList.add("is-shown");
@@ -367,9 +370,12 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
         const urls = trailers.flatMap((item) => item.dash ?? []);
         const ids = trailers.flatMap((item) => item.youtube ?? []);
         if (urls.length) playSteam(urls, abort.signal, from);
-        else if (ids.length) void playYouTube(ids, abort.signal);
+        else if (ids.length) {
+          note(`YouTube ${ids[0]} asked to play, ${ids.length} found`);
+          void playYouTube(ids, abort.signal);
+        }
       } catch (error) {
-        console.warn("[Aster] no trailer", error);
+        note("no trailer", error);
       }
     }, wait);
     stop = () => {

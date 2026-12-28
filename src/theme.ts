@@ -1,3 +1,4 @@
+import { note } from "./log";
 // Aster's look for Steam's own menus: the Steam menu, the "..." menu and every menu that pops up.
 // They may live in windows of their own. Their class names change with each client, so this holds on to roles and ids.
 import * as DFL from "@decky/ui";
@@ -75,7 +76,7 @@ export function styleSteamMenus(): () => void {
     try {
       look();
     } catch (error) {
-      console.warn("[Aster] menus keep Steam's look", error);
+      note("menus keep Steam's look", error);
       clearInterval(timer);
     }
   }, 2000);

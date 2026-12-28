@@ -1,3 +1,4 @@
+import { note } from "./log";
 // Steam's own menu for a game, with everything in it: favourites, collections, Manage, and what other plugins add.
 import * as DFL from "@decky/ui";
 import type { ComponentType, ReactNode } from "react";
@@ -25,7 +26,7 @@ function gameMenu(): GameMenu | null {
       }
     });
   } catch (error) {
-    console.warn("[Aster] Steam's game menu not found", error);
+    note("Steam's game menu not found", error);
   }
   return (found ||= null);
 }
@@ -42,7 +43,7 @@ export function openGameMenu(app: any, element: HTMLElement): boolean {
     );
     return true;
   } catch (error) {
-    console.warn("[Aster] Steam's game menu did not open", error);
+    note("Steam's game menu did not open", error);
     return false;
   }
 }

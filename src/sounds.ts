@@ -1,3 +1,4 @@
+import { note } from "./log";
 // The navigation sounds, made as they play: glassy bells in a large room, coming from the side one moves to.
 import { currentSettings } from "./settings";
 
@@ -124,7 +125,7 @@ export function sound(name: Name, x = 0, y = 0) {
       clearTimeout(asleep);
       asleep = setTimeout(() => void context.suspend(), 15000);
     } catch (error) {
-      console.warn("[Aster] no sound", error);
+      note("no sound", error);
     }
   });
 }
