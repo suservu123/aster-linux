@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { played } from "../src/playtime.ts";
-import { parseYouTube, pickArticle, stillsOf } from "../src/storeInfo.ts";
+import { parseYouTube, persist, pickArticle, stillsOf } from "../src/storeInfo.ts";
 
 const page = (index: number, title: string, description?: string) => ({ index, title, description, extract: `${title} is a game.` });
 const body = (...pages: object[]) => ({ query: { pages: Object.fromEntries(pages.map((p, i) => [i, p])) } });
@@ -29,4 +29,13 @@ test("another game of the series is left out when the whole name is found", () =
   const page = [video("aaaaaaaaaaa", "The Legend of Zelda: Tears of the Kingdom Trailer"), video("bbbbbbbbbbb", "The Legend of Zelda: Breath of the Wild Trailer"),
     video("ccccccccccc", "The Legend of Zelda - Breath of the Wild trailer")].join("");
   assert.deepEqual(parseYouTube(page, "The Legend of Zelda: Breath of the Wild").map((one) => one.youtube), ["bbbbbbbbbbb"]);
+});
+
+test("a search that fails while the network comes up is tried again, and a lasting failure is told", async () => {
+  let tries = 0;
+  assert.equal(await persist(async () => { if (++tries < 3) throw new Error("offline"); return "found"; }, [1, 1, 1]), "found");
+  assert.equal(tries, 3);
+  tries = 0;
+  await assert.rejects(persist(async () => { tries++; throw new Error("offline"); }, [1, 1]));
+  assert.equal(tries, 3);
 });

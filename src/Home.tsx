@@ -6,7 +6,7 @@ import { padsOf } from "./pads";
 import { Corner, cornerButtons, togglePercent, type CornerButton } from "./Corner";
 import { diskSize, lastPlayed, playedTime } from "./format";
 import { watchDownloads, type Download } from "./downloads";
-import { actsOf, verdict, type MoodName } from "./moods";
+import { actsOf, MOODS, stillAt, verdict, type MoodName } from "./moods";
 import { fontCss } from "./font";
 import { cheer, Eye, feel, lookAt, refuse, rest, stand, sulk } from "./Eye";
 import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
@@ -23,9 +23,9 @@ import { Tonight } from "./TonightReel";
 import { pickTonight, reelOf, STOP_AT } from "./tonight";
 import { loadTrophies, type Trophies } from "./trophies";
 import { TrophyRoom, type Place } from "./TrophyRoom";
-import { gameById, isRunning, runningGames, openNetworkSettings, readLibrary, readShelf, type Game } from "./steam";
+import { gameById, isRunning, runningGames, openNetworkSettings, readDetails, readLibrary, readShelf, type Game } from "./steam";
 import { openGameMenu } from "./steamMenu";
-import { get, loadInfo } from "./store";
+import { get, isKnown, loadInfo, RETRY_MS } from "./store";
 import type { StoreInfo } from "./storeInfo";
 import { pickFinale } from "./finales";
 import { onReplay, takeIntro } from "./intro";
@@ -95,6 +95,9 @@ function useLive(): { id: number; minutes: number } | null {
 
 type Shown = Scene & { serial: number };
 /** The selected game's scene once it is ready, last, after the one still fading out beneath it. */
+/** The eye goes through a game's genres this often, with a rest between; then it may doze off. */
+const ROUNDS = 3, PAUSE_MS = 2500;
+
 function useScenes(game: Game | undefined): Shown[] {
   const [scenes, setScenes] = useState<Shown[]>([]);
   const serial = useRef(0);
@@ -109,6 +112,14 @@ function useScenes(game: Game | undefined): Shown[] {
         const last = shown[shown.length - 1];
         return last?.game.id === scene.game.id ? [...shown.slice(0, -1), { ...scene, serial: last.serial }] : [...shown.slice(-1), { ...scene, serial: next }];
       });
+      // Steam may be slow to know the achievements, above all just after it started: without them the cup is missing.
+      for (const wait of scene.game.shortcut || scene.details.achievements ? [] : [3000, 10000]) {
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!current) return;
+        const { achievements } = await readDetails(scene.game);
+        if (!current) return;
+        if (achievements) return setScenes((shown) => shown.map((one) => (one.game.id === scene.game.id ? { ...one, details: { ...one.details, achievements } } : one)));
+      }
     }, SETTLE_MS);
     return () => {
       current = false;
@@ -207,11 +218,20 @@ function useInfo(game: Game | undefined, near: (Game | undefined)[], youtube: bo
     if (!game) return;
     let current = true;
     const win = root.current!.ownerDocument.defaultView!;
-    loadInfo(win, game, youtube).then((info) => current && setFound({ id: game.id, info }), () => {});
+    let again: ReturnType<typeof setTimeout>;
+    // What is there shows at once; what failed is asked for again while the game stays.
+    const ask = async (tries: number) => {
+      const info = await loadInfo(win, game, youtube).catch(() => null);
+      if (!current) return;
+      setFound({ id: game.id, info });
+      if (!isKnown(game, youtube) && tries < RETRY_MS.length) again = setTimeout(ask, RETRY_MS[tries], tries + 1);
+    };
+    void ask(0);
     const timer = setTimeout(() => near.forEach((other) => other && loadInfo(win, other, youtube).catch(() => {})), 300);
     return () => {
       current = false;
       clearTimeout(timer);
+      clearTimeout(again);
     };
   }, [id, youtube]);
   return found && found.id === id ? found.info : undefined;
@@ -346,25 +366,25 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     return () => root.current?.querySelector<HTMLElement>(".pad")?.focus();
   }, [typing]);
   const remember = usePageMove(root, page);
-  // A game not here yet: the eye tells at once what its players think of it.
+  // In the Library the eye tells at once what players think of a game not here yet. On the Home it waits for the game's page.
   const opinion = seen && !seen.installed ? verdict(seen.userScore || seen.score) : undefined;
   useEffect(() => {
-    if (!opinion || search !== null || !(zone === "shelf" || zone === "library")) return;
+    if (!opinion || search !== null || zone !== "library") return;
     const timer = setTimeout(() => feel(opinion), 380);
     return () => clearTimeout(timer);
   }, [seen?.id, opinion, zone]);
-  // Staying on a game, the player sees what it is about; then the eye loves it with them, or looks closer.
-  const acts = actsOf(info?.genres ?? [], info?.facts.join()).join();
-  const turnsTaken = useRef(new Map<number, number>());
+  // Staying on a game, the player sees all that it is, one shape turning into the next; then the eye loves it with them, or looks closer.
+  const acts = info === undefined ? undefined : actsOf(info?.genres ?? [], info?.facts.join()).join();
   useEffect(() => {
-    if (!game || guest || zone !== "shelf") return;
-    const all = acts.split(",") as MoodName[], turn = turnsTaken.current.get(game.id) ?? 0;
-    const timers = [setTimeout(() => {
-      if (!acts) return;
-      feel(all[turn % all.length]);
-      turnsTaken.current.set(game.id, turn + 1);
-    }, opinion ? 3300 : 1800), setTimeout(() => feel(game.minutes >= 3000 || readLibrary().favorites.has(game.id) ? "smile" : "curious"), 8000)];
-    return () => timers.forEach(clearTimeout);
+    if (!game || guest || zone !== "shelf" || acts === undefined) return;
+    const last: MoodName = game.minutes >= 3000 || readLibrary().favorites.has(game.id) ? "smile" : "curious";
+    const all = [...(acts ? acts.split(",") as MoodName[] : []), last];
+    let timer = setTimeout(function show(i: number) {
+      const name = all[i % all.length], ends = (i + 1) % all.length === 0;
+      feel(name);
+      if (i + 1 < all.length * ROUNDS) timer = setTimeout(show, MOODS[name].ms * (ends ? 1 : stillAt(MOODS[name].ms)) + (ends ? PAUSE_MS : 0), i + 1);
+    }, 900, 0);
+    return () => clearTimeout(timer);
   }, [game?.id, zone, acts]);
   const ahead = direction === "r" ? 1 : -1;
   useEarlyTrailer(stage, game, trailers && youtube && !browsing && !guest ? [games[index + ahead], games[index - ahead]] : []);

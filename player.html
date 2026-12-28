@@ -92,4 +92,13 @@
     if (data === "play") { if (early) start(); else player.playVideo(); }
   });
 </script>
-<script src="https://www.youtube.com/iframe_api" onerror="tell('failed')"></script>
+<script>
+  // Opened as Steam starts, it may be here before the network is.
+  const fetchApi = () => {
+    const script = document.createElement("script");
+    script.src = "https://www.youtube.com/iframe_api";
+    script.onerror = () => { script.remove(); setTimeout(fetchApi, 4000); };
+    document.head.append(script);
+  };
+  fetchApi();
+</script>

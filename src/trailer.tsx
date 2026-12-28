@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { Game } from "./steam";
-import { get, loadInfo, type SteamWindow } from "./store";
+import { get, isKnown, loadInfo, loadTrailers, type SteamWindow } from "./store";
 import type { Media } from "./storeInfo";
 import { currentSettings, useSettings } from "./settings";
 import { enterHall, leaveHall, tuneHall } from "./cinema";
@@ -96,7 +96,7 @@ const seen = new Set<string>();
 const mark = (trailer: string) => void (seen.delete(trailer), seen.add(trailer));
 
 /** `stage`: where one YouTube player is kept for every game, since opening one takes seconds. */
-interface Playlist { stage?: HTMLElement; id?: number; find: () => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number }
+interface Playlist { stage?: HTMLElement; id?: number; find: (signal: AbortSignal) => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number }
 
 let turns = 0;
 
@@ -192,12 +192,20 @@ export function useFoundTrailers(root: RefObject<HTMLElement | null>, games: Gam
   useEffect(() => {
     if (!on) return;
     const doc = root.current!.ownerDocument;
-    const left = [...games];
+    const left = [...games], missed = new Map<Game, number>();
     const timer = setInterval(() => {
       if (held || doc.visibilityState !== "visible") return;
       const game = left.shift();
-      if (game) loadInfo(doc.defaultView!, game, true).catch(() => {});
-      else clearInterval(timer);
+      // One that got no answer goes to the end of the line, a few times.
+      if (game) {
+        const times = missed.get(game) ?? 0;
+        missed.set(game, times + 1);
+        void loadInfo(doc.defaultView!, game, true).catch(() => null).then(() => {
+          if (isKnown(game, true)) missed.delete(game);
+          else if (times < 4) left.push(game);
+        });
+      }
+      else if (![...missed.values()].some((times) => times < 5)) clearInterval(timer);
     }, 2000);
     return () => clearInterval(timer);
   }, [ids, on]);
@@ -354,7 +362,7 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
     const from = performance.now() + still;
     const timer = setTimeout(async () => {
       try {
-        const trailers = await find() ?? [];
+        const trailers = await find(abort.signal) ?? [];
         if (abort.signal.aborted) return;
         const urls = trailers.flatMap((item) => item.dash ?? []);
         const ids = trailers.flatMap((item) => item.youtube ?? []);
@@ -408,7 +416,7 @@ function setLoudness(root: ParentNode) {
 export function Trailer({ game, sound, youtube, leaving, stage }: { game: Game; sound: boolean; youtube: boolean; leaving: boolean; stage: RefObject<HTMLDivElement | null> }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => playIn(host.current!, {
-    stage: stage.current!, id: game.id, find: async () => (await loadInfo(host.current!.ownerDocument.defaultView!, game, youtube))?.trailers, sound, wait: DWELL_MS, still: STILL_MS,
+    stage: stage.current!, id: game.id, find: (signal) => loadTrailers(host.current!.ownerDocument.defaultView!, game, youtube, signal), sound, wait: DWELL_MS, still: STILL_MS,
   }), [game.id, sound, youtube]);
   // It keeps moving while the next game's art covers it, but only one trailer is heard.
   useEffect(() => {

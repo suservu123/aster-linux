@@ -1,7 +1,7 @@
 import { fetchNoCors } from "@decky/api";
 import { locale } from "./i18n";
 import type { Game } from "./steam";
-import { cleanName, parseStore, parseYouTube, pickArticle, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
+import { cleanName, parseStore, parseYouTube, persist, pickArticle, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
 
 export type SteamWindow = Window & typeof globalThis;
 
@@ -33,17 +33,29 @@ async function fromWikipedia(win: SteamWindow, game: Game) {
   return pickArticle(await (await get(win, `https://en.wikipedia.org/w/api.php?${query}`)).json(), game.name);
 }
 
-async function find(win: SteamWindow, game: Game, youtube: boolean): Promise<StoreInfo | null> {
+async function fromYouTube(game: Game): Promise<Media[]> {
+  // YouTube's pages may not be read by another site's, so this one goes through Decky at once.
+  const response = await fetchNoCors(`https://www.youtube.com/results?hl=en&search_query=${encodeURIComponent(`${cleanName(game.name)} official game trailer`)}`);
+  const page = await response.text();
+  // A page that asks for consent or says "too many requests" is no answer about the game.
+  if (!response.ok || !page.includes('"videoRenderer"')) throw new Error(`YouTube gave no results (${response.status})`);
+  return parseYouTube(page, game.name);
+}
+
+/** `missed` is called when YouTube never answered: what is returned is then not the last word. */
+async function find(win: SteamWindow, game: Game, youtube: boolean, missed: () => void): Promise<StoreInfo | null> {
   // The store may be blocked where YouTube is not.
   const info = await fromSteam(win, game).catch((error) => {
     if (!youtube) throw error;
     return null;
   });
   if (info?.trailers.length || !youtube) return info;
-  const search = `https://www.youtube.com/results?hl=en&search_query=${encodeURIComponent(`${cleanName(game.name)} official game trailer`)}`;
-  // YouTube's pages may not be read by another site's, so this one goes through Decky at once.
   const [trailers, article] = await Promise.all([
-    fetchNoCors(search).then((page) => page.text()).then((page) => parseYouTube(page, game.name)).catch((): Media[] => []),
+    fromYouTube(game).catch((error): Media[] => {
+      console.warn("[Aster] no trailer search", error);
+      missed();
+      return [];
+    }),
     info?.about ? null : fromWikipedia(win, game).catch(() => null),
   ]);
   if (!trailers.length && !article) return info;
@@ -56,13 +68,27 @@ async function find(win: SteamWindow, game: Game, youtube: boolean): Promise<Sto
 const KEPT = 30;
 const known = new Map<string, Promise<StoreInfo | null>>();
 
+/** When Steam starts the network may not be up yet. */
+export const RETRY_MS = [3000, 6000, 12000, 24000];
+/** Whether the last answer about a game is final; otherwise asking again may bring its trailers. */
+export const isKnown = (game: Game, youtube: boolean) => known.has(`${game.id} ${youtube}`);
+/** The trailers alone, asked for again while they may still come. */
+export const loadTrailers = (win: SteamWindow, game: Game, youtube: boolean, signal: AbortSignal) => persist(async () => {
+  if (signal.aborted) return [];
+  const trailers = (await loadInfo(win, game, youtube))?.trailers ?? [];
+  if (!trailers.length && !isKnown(game, youtube)) throw new Error(`no answer about ${game.name}`);
+  return trailers;
+}, RETRY_MS);
+
 /** What is known about a game and its trailers, asked once; null when nothing is. */
 export function loadInfo(win: SteamWindow, game: Game, youtube: boolean): Promise<StoreInfo | null> {
   const key = `${game.id} ${youtube}`;
   let info = known.get(key);
   if (!info) {
-    info = find(win, game, youtube);
-    info.catch(() => known.delete(key));
+    // A failure is forgotten, so that the next visit asks again.
+    const forget = () => void known.delete(key);
+    info = find(win, game, youtube, forget);
+    info.catch(forget);
     known.set(key, info);
     if (known.size > KEPT) known.delete(known.keys().next().value!);
   }

@@ -47,6 +47,18 @@ export function pickStoreId(body: any, name: string): number | null {
   return list(body?.items).find((item) => item?.type === "app" && words(cleanName(item.name ?? "")).join(" ") === wanted)?.id ?? null;
 }
 
+/** Tries again after each wait; the last failure is the caller's. */
+export async function persist<T>(run: () => Promise<T>, waits: number[]): Promise<T> {
+  for (const wait of waits) {
+    try {
+      return await run();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  return run();
+}
+
 const same = (a: string[], b: string[]) => new Set(a).size === new Set(b).size && a.every((word) => b.includes(word));
 
 /** The article about this very game, from a Wikipedia search. */
