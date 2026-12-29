@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { batteryOf, networkOf, wifiOf } from "../src/status.ts";
+import { batteryOf, cableOf, networkOf, wifiOf } from "../src/status.ts";
 
 const wifi = (estrength: number, state = 5) => ({ type: 2, state, wirelessAPInfo: { estrength } });
 
@@ -22,4 +22,14 @@ test("Wi-Fi: connected first, then the strongest, each name once", () => {
   const list = wifiOf({ presentAccessPoints: [point("Cafe", 4), point("Home", 1, true), point("Cafe", 2, false, 9), point("", 4), { type: 1 }, point("Bus", 1)] });
   assert.deepEqual(list.map(({ name, id, state }) => [name, id, state]), [["Home", 1, "connected"], ["Cafe", 1, null], ["Bus", 1, null]]);
   assert.deepEqual(wifiOf(undefined), []);
+});
+
+test("the cable: which socket is in use, how fast, and whether it is plugged in at all", () => {
+  const socket = (state: number, wired?: object) => ({ type: 1, state, m_DeviceInfo: { wired } });
+  assert.equal(cableOf({ accessPoints: [{ type: 2, state: 5 }] }), null);
+  assert.equal(cableOf(undefined), null);
+  assert.deepEqual(cableOf({ accessPoints: [socket(0), socket(5, { is_cable_present: true, speed_mbit: 2500 })] }), { state: "connected", speed: 2500 });
+  assert.deepEqual(cableOf({ accessPoints: [socket(4, { is_cable_present: true, speed_mbit: 1000 })] }), { state: "busy", speed: 0 });
+  assert.deepEqual(cableOf({ accessPoints: [socket(2, { is_cable_present: false })] }), { state: "unplugged", speed: 0 });
+  assert.deepEqual(cableOf({ accessPoints: [socket(2)] }), { state: "idle", speed: 0 });
 });

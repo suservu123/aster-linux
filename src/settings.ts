@@ -1,24 +1,38 @@
 import { useSyncExternalStore } from "react";
-import type { Sort } from "./tabs";
+import { defaults, mended, type Settings } from "./prefs";
+
+export * from "./prefs";
 
 const KEY = "aster-linux";
-const defaults = { enabled: true, trailers: true, sound: true, launch: true, intro: true, wakings: [] as string[], youtube: true, sharpen: true, cinema: true, menus: true, percent: true, volume: 50, clicks: 60, sort: "recent" as Sort };
-export type Settings = typeof defaults;
 
 function load(): Settings {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const { cinema, ...kept } = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    // Until v0.7 there was only cinema sound, on or off.
+    return mended({ ...(cinema === false && { audio: "original" }), ...kept });
   } catch {
     return defaults;
   }
 }
 
 let current = load();
+globalThis.addEventListener?.("pagehide", () => save());
 const listeners = new Set<() => void>();
 
+let saving: ReturnType<typeof setTimeout> | undefined;
+/** Writes what still waits. */
+export function save() {
+  if (saving === undefined) return;
+  clearTimeout(saving);
+  saving = undefined;
+  localStorage.setItem(KEY, JSON.stringify(current));
+}
+
+/** Takes effect at once; a slider being dragged is written once, when it rests. */
 export function change(patch: Partial<Settings>) {
   current = { ...current, ...patch };
-  localStorage.setItem(KEY, JSON.stringify(current));
+  clearTimeout(saving);
+  saving = setTimeout(save, 400);
   listeners.forEach((listener) => listener());
 }
 

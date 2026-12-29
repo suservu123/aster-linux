@@ -5,13 +5,13 @@ import { runInNewContext } from "node:vm";
 
 test("the YouTube player obeys Steam's hidden window, which is not its parent, and tells its parent", () => {
   const html = readFileSync(new URL("../player.html", import.meta.url), "utf8");
-  const played: string[] = [], told: any[] = [];
+  const played: string[] = [], told: any[] = [], later: (() => void)[] = [], every: (() => void)[] = [];
   let hear = (_: unknown) => {}, events: any;
   const calls: Record<string, unknown> = { loadVideoById: (id: string) => played.push(id), getPlayerState: () => 1 };
   const player = new Proxy(calls, { get: (all, name: string) => all[name] ?? (() => 0) });
   const world: any = {
     parent: { postMessage: (data: unknown) => told.push(data) }, location: { origin: "http://127.0.0.1:1337" }, performance,
-    setTimeout: () => 0, setInterval: () => 0, clearInterval: () => {},
+    setTimeout: (run: () => void) => later.push(run), setInterval: (run: () => void) => every.push(run), clearInterval: () => {},
     addEventListener: (_: string, listener: typeof hear) => { hear = listener; },
     document: { createElement: () => ({}), head: { append: () => {} } },
     YT: { PlayerState: { PLAYING: 1, BUFFERING: 3, ENDED: 0 }, Player: function (_: string, options: any) { events = options.events; return player; } },
@@ -23,5 +23,16 @@ test("the YouTube player obeys Steam's hidden window, which is not its parent, a
   hear({ source: "another window", origin: "https://www.youtube.com", data: { load: ["stray"] } });
   events.onError({ data: 150 });
   assert.deepEqual(played, ["first", "second"]);
-  assert.equal(told[0].aster, "error 150");
+  assert.deepEqual(told.map(({ aster }) => aster), ["here", "error 150"]);
+  // A picture on for long: out 20 seconds before the end, where YouTube lays other videos over it, and then the next.
+  Object.assign(calls, { getDuration: () => 120, getCurrentTime: () => 99 });
+  events.onStateChange({ data: 1 });
+  later.at(-1)!();
+  every.at(-1)!();
+  assert.equal(told.at(-1).aster, "playing");
+  calls.getCurrentTime = () => 101;
+  every.find((run) => (run(), told.at(-1).aster === "ending"));
+  assert.equal(told.at(-1).aster, "ending");
+  later.at(-1)!();
+  assert.deepEqual(played, ["first", "second", "first"]);
 });

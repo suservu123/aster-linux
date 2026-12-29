@@ -1,21 +1,28 @@
 // The Steam Deck's mark as an eye: its dot looks where the stick, the mouse or the selection goes, then back at the player. The mark is Valve's.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { currentSettings, useSettings } from "./settings";
+import { isSeen, watchSeen } from "./front";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { colourLoop } from "./colours";
 import type { Download } from "./downloads";
 import { FORM_MS } from "./pads";
 import { SHAPES } from "./shapes";
-import { MOODS, stillAt, type Mood, type MoodName } from "./moods";
+import { MOODS, PEOPLE, RANK, soften, stillAt, type Mood, type MoodName } from "./moods";
 
 type Thrown = (eye: DOMRect | null) => void;
-let eyeNow: { look: (x: number, y: number) => void; feel: (mood: MoodName) => void; refuse: () => void; rest: () => void; stand: (name: MoodName | null) => void; kick: (thrown: Thrown) => void } | null = null;
+type Live = { look: (x: number, y: number) => void; feel: (mood: MoodName) => void; refuse: () => void; rest: () => void; stand: (name: MoodName | null) => void; kick: (thrown: Thrown) => void };
+/** The one that feels: with a large one on the screen, that. */
+let eyeNow: Live | null = null;
+const eyes: Live[] = [];
+const person = () => PEOPLE[currentSettings().person] ?? PEOPLE.playful;
 /** Turns the eye; -1 to 1 each way, down and right positive. It then looks at the player again. */
 export const lookAt = (x: number, y: number) => eyeNow?.look(x, y);
 /** What just happened moves the eye. */
-export const feel = (mood: MoodName) => eyeNow?.feel(mood);
+export const feel = (mood: MoodName) => void (currentSettings().eye === "full" && eyeNow?.feel(mood));
 /** There is nothing further that way: it shakes its head, and is annoyed when pushed on. */
-export const refuse = () => eyeNow?.refuse();
+export const refuse = () => void (currentSettings().eye === "full" && eyeNow?.refuse());
 /** What the eye is here whenever it does nothing else: itself without a name. */
-export const stand = (name: MoodName | null) => eyeNow?.stand(name);
+/** What it is here: a sign of the place, unless the player wants a plain eye. */
+export const stand = (name: MoodName | null) => eyeNow?.stand(currentSettings().eye === "full" || name === "search" ? name : null);
 /** The player went elsewhere, and there is nothing to say of that. */
 export const rest = () => eyeNow?.rest();
 /** A pad was connected: the lid becomes one for the pupil to kick. `thrown` gets the eye's place once the pad is there, or null when the eye is busy with something that must not be cut short. */
@@ -53,12 +60,15 @@ const NEAR = 90;
 const NOTES = ["M8 18a3 2.400 0 1 1-1-2V5l9-2v3L9 8", "M7 18a2.600 2.200 0 1 1-1-1.800V6l12-3v12.500a2.600 2.200 0 1 1-1-1.800V7L7 9.500"];
 
 /** While something downloads, the pupil is the game's picture and the lid runs around it as the progress. */
-export function Eye({ load, images, colours }: {
+export function Eye({ load: loading, images, colours: given }: {
   load?: Download; images: string[];
   /** The game's own: the first is in the pupil, the others run along the white lid. */
   colours: string[];
 }) {
+  const { loads, eyeColour, lidColour } = useSettings();
+  const load = loads ? loading : undefined, colours = eyeColour ? [eyeColour, ...given.slice(1)] : given;
   const root = useRef<HTMLDivElement>(null);
+  const mark = `aster${useId().replace(/\W/g, "")}`, url = (part: string) => `url(#${mark}${part})`;
   const [attempt, setAttempt] = useState(0);
   const [asleep, setAsleep] = useState(false);
   const near = load?.status === "running" && load.percent >= NEAR;
@@ -74,20 +84,22 @@ export function Eye({ load, images, colours }: {
       resting.current = setTimeout(slower, 120, rate - 0.1);
     };
     clearTimeout(resting.current);
+    if (!root.current || !isSeen(root.current.ownerDocument)) return;
     pace(1);
     turning.current.forEach((one) => one.playState === "paused" && one.play());
     resting.current = setTimeout(slower, REST_MS, 0.9);
   });
   useEffect(() => {
-    const loop = colourLoop(colours), stops = [...root.current!.querySelectorAll("#aster-lid stop")];
+    const loop = lidColour ? [] : colourLoop(colours), stops = [...root.current!.querySelectorAll(".lid-stop")];
     const shown = stops.map((stop) => getComputedStyle(stop).stopColor);
     flow.current.forEach((one) => one.cancel());
     // Each stop is a third of the way ahead of the last, so the colours travel along the lid; the game before fades into this one.
     const loops = loop.length ? stops.map((stop, i) => stop.animate(loop.map((stopColor) => ({ stopColor })), { duration: 6000, delay: -2000 * (2 - i), iterations: Infinity })) : [];
     flow.current = [...loops, ...stops.map((stop, i) => stop.animate([{ stopColor: shown[i] }, {}], { duration: 700, easing: "ease-in-out" }))];
     turning.current = loops;
+    if (!isSeen(root.current!.ownerDocument)) return loops.forEach((one) => one.pause());
     stir.current();
-  }, [colours.join()]);
+  }, [colours.join(), lidColour]);
   useEffect(() => () => {
     clearTimeout(resting.current);
     flow.current.forEach((one) => one.cancel());
@@ -110,19 +122,25 @@ export function Eye({ load, images, colours }: {
       if (to === shown) return;
       shown = to;
       dots.forEach((dot) => { dot.style.transform = to; });
+      // The lid is drawn along a little, and a little later.
+      eye.style.setProperty("--aster-lead", `translate(${(x / far) * 3}px, ${(y / far) * 3}px)`);
     };
     const lookToward = (x: number, y: number) => {
       const box = eye.getBoundingClientRect(), near = win.innerWidth * 0.12;
       look((x - box.x - box.width / 2) / near, (y - box.y - box.height / 2) / near);
     };
-    const settle = () => look(0, 0);
+    /** The stick is held: it keeps looking there. */
+    let leaning = false;
+    const settle = () => { if (!leaning) look(0, 0); };
     const glance = (x: number, y: number, ms = 450) => {
+      if (leaning) return;
       clearTimeout(dizzying);
       look(x, y);
       settling = setTimeout(settle, ms);
     };
     /** Until then nothing the player does cuts in: the pad is on its way. */
     let firmUntil = 0, kicking: ReturnType<typeof setTimeout>[] = [];
+    let current: MoodName | null = null;
     let playing: Animation[] = [], acting = false, held: MoodName | null = null, base: MoodName | null = null;
     let relaxing: ReturnType<typeof setTimeout> | undefined, holding: ReturnType<typeof setTimeout> | undefined;
     const run = (parts: Record<string, Keyframe[]>, options: KeyframeAnimationOptions) =>
@@ -163,7 +181,7 @@ export function Eye({ load, images, colours }: {
     };
     const feelNow = (name: MoodName, settled = false) => {
       const now = performance.now();
-      if (now < firmUntil) return;
+      if (now < firmUntil || !isSeen(doc)) return;
       if (held && (name === held || SMALL.has(name))) {
         // Still the same thing: it only stirs, and shakes when there is nothing further.
         clearTimeout(relaxing);
@@ -171,8 +189,11 @@ export function Eye({ load, images, colours }: {
         run({ ":scope > .eye-face": stir }, { duration: 420, easing: "ease-in-out" });
         return;
       }
-      if (SMALL.has(name) && now < busyUntil) return;
-      const { ms: duration, easing, parts, act, stay }: Mood = MOODS[name];
+      if (now < busyUntil && !held && (SMALL.has(name) || (RANK[name] ?? 1) < (RANK[current!] ?? 1))) return;
+      const { ms, easing, parts: drawn, act, stay }: Mood = MOODS[name];
+      const share = currentSettings().mood / 100, whole = drawn[":scope > .eye-face"];
+      const duration = act ? ms : ms / person().pace;
+      const parts = whole && share !== 1 ? { ...drawn, ":scope > .eye-face": whole.map((frame) => (typeof frame.transform === "string" ? { ...frame, transform: soften(frame.transform, share) } : frame)) } : drawn;
       if (!settled && now < busyUntil && !!act !== acting) {
         // Between a pose of the eye and a shape it passes through the plain eye, where lid and shape are alike.
         toEye(SETTLE_MS);
@@ -182,6 +203,7 @@ export function Eye({ load, images, colours }: {
       const blend = now < busyUntil ? leavingNow(act ? "act" : "eye") : null;
       clearTimeout(relaxing);
       clearTimeout(holding);
+      current = name;
       last = now;
       stir.current();
       busyUntil = stay ? Infinity : now + duration + 200;
@@ -208,7 +230,7 @@ export function Eye({ load, images, colours }: {
     const blink = () => {
       if (performance.now() < busyUntil || sleep) return;
       eye.classList.add("is-blinking");
-      setTimeout(() => eye.classList.remove("is-blinking"), 150);
+      setTimeout(() => eye.classList.remove("is-blinking"), 110);
     };
     const doze = (depth: number) => {
       if (depth === sleep) return;
@@ -228,10 +250,10 @@ export function Eye({ load, images, colours }: {
       else blink();
     };
     const recent = (times: number[], ms: number) => times.filter((time) => performance.now() - time < ms);
-    eyeNow = {
+    const mine: Live = eyeNow = {
       kick: (thrown) => {
         const now = performance.now();
-        if (now < firmUntil || held === "field" || eye.classList.contains("is-loading") || doc.visibilityState !== "visible") return thrown(null);
+        if (now < firmUntil || held === "field" || eye.classList.contains("is-loading") || !isSeen(doc)) return thrown(null);
         touched = now;
         doze(0);
         clearTimeout(dizzying);
@@ -275,18 +297,23 @@ export function Eye({ load, images, colours }: {
         feelNow("glare");
       },
     };
+    eyes.push(mine);
     if (sulkSoon) feelNow("sulk");
     const hello = greeted || sulkSoon ? undefined : setTimeout(() => feelNow("greet"), 1100);
     greeted = true;
     sulkSoon = false;
     // Back from a game, it is glad to see the player.
     const onVisibility = () => {
-      if (doc.visibilityState !== "visible") return;
+      const seen = isSeen(doc);
+      // Whatever it was in the middle of waits too; the stylesheet stops its own animations.
+      for (const move of eye.getAnimations({ subtree: true })) if (!("animationName" in move)) seen ? move.playState === "paused" && move.play() : move.pause();
+      if (!seen) return;
       wake();
       setTimeout(() => feelNow("greet"), 700);
     };
-    doc.addEventListener("visibilitychange", onVisibility);
+    const unwatch = watchSeen(doc, onVisibility);
     const onMouse = (event: PointerEvent) => {
+      if (!currentSettings().mouse) return;
       wake();
       lookToward(event.clientX, event.clientY);
       settling = setTimeout(settle, 1200);
@@ -298,45 +325,64 @@ export function Eye({ load, images, colours }: {
     doc.addEventListener("click", onClick, true);
 
     let moved = false;
-    const sticks = (globalThis as any).SteamClient?.Input?.RegisterForControllerStateChanges?.((changes: any[]) => {
+    // Behind a game every push of a stick would call this.
+    const hearSticks = () => (globalThis as any).SteamClient?.Input?.RegisterForControllerStateChanges?.((changes: any[]) => {
       for (const { unControllerIndex, sLeftStickX = 0, sLeftStickY = 0, sRightStickX = 0, sRightStickY = 0 } of changes) {
         activePad = unControllerIndex ?? activePad;
         const [x, y] = [[sRightStickX, sRightStickY], [sLeftStickX, sLeftStickY]].map(([a, b]) => [a / 32767, -b / 32767]).find(([a, b]) => Math.hypot(a, b) > DEAD) ?? [0, 0];
-        // Once only when let go: a stick at rest does not hold it there.
-        if (x || y) {
+        if ((x || y) && currentSettings().sticks) {
           wake();
+          leaning = true;
           look(x, y);
+        } else if (moved) {
+          // Let go, it finds what is chosen now, and only then the player.
+          leaning = false;
+          const chosen = doc.querySelector(".aster-home .is-focused")?.getBoundingClientRect();
+          if (chosen?.width) lookToward(chosen.x + chosen.width / 2, chosen.y + chosen.height / 2);
+          settling = setTimeout(settle, chosen?.width ? 650 : 0);
         }
-        else if (moved) settle();
         moved = !!(x || y);
       }
     });
 
+    let sticks: ReturnType<typeof hearSticks>;
     let timer: ReturnType<typeof setTimeout>;
     const idle = () => {
       const now = performance.now(), quiet = now - touched;
       if (held && held !== "field" && quiet > DROWSY_MS) toEye(BLEND_MS);
       if (now > busyUntil) doze(quiet > ASLEEP_MS ? 2 : quiet > DROWSY_MS ? 1 : 0);
-      blink();
+      const { blinks, idle: lively } = currentSettings(), { wait, far: wide, often } = person();
+      if (blinks) blink();
       // Now and then twice, as people do.
-      if (Math.random() < 0.2) setTimeout(blink, 320);
+      if (blinks && Math.random() < 0.2) setTimeout(blink, 320);
       // An eye never stands quite still: mostly it trembles, sometimes it looks away.
-      if (!sleep && now > busyUntil && now - last > 1500) {
-        const far = now - last > 6000 && Math.random() < 0.6 ? 1 : 0.14;
+      if (lively && !sleep && now > busyUntil && now - last > 1500) {
+        const far = now - last > 6000 && Math.random() < often ? wide : 0.14;
         glance((Math.random() - 0.5) * 1.6 * far, (Math.random() - 0.5) * far, 700);
       }
-      timer = setTimeout(idle, 2000 + Math.random() * 3500);
+      timer = setTimeout(idle, ((2000 + Math.random() * 3500) * wait * 100) / (blinks || 100));
     };
-    timer = setTimeout(idle, 1500);
+    const live = () => {
+      clearTimeout(timer);
+      sticks?.unregister?.();
+      sticks = undefined;
+      if (!isSeen(doc)) return;
+      sticks = hearSticks();
+      timer = setTimeout(idle, 1500);
+    };
+    live();
+    const unwatchLive = watchSeen(doc, live);
     return () => {
-      eyeNow = null;
+      eyes.splice(eyes.indexOf(mine), 1);
+      eyeNow = eyes[eyes.length - 1] ?? null;
       clearTimeout(settling);
       clearTimeout(dizzying);
       clearTimeout(hello);
       clearTimeout(relaxing);
       clearTimeout(holding);
       kicking.forEach(clearTimeout);
-      doc.removeEventListener("visibilitychange", onVisibility);
+      unwatch();
+      unwatchLive();
       doc.removeEventListener("pointermove", onMouse);
       doc.removeEventListener("click", onClick, true);
       sticks?.unregister?.();
@@ -346,17 +392,19 @@ export function Eye({ load, images, colours }: {
   return (
     <div ref={root} className={`eye${load ? " is-loading" : ""}${load?.status === "paused" ? " is-paused" : ""}${near ? " is-near" : ""}`} aria-hidden="true" style={{ "--aster-iris": colours[0] } as CSSProperties}>
       <svg className="eye-face" viewBox="0 0 100 100">
-        <linearGradient id="aster-lid" gradientUnits="userSpaceOnUse" x1="50" y1="0" x2="50" y2="100">{[0, 0.5, 1].map((offset) => <stop key={offset} offset={offset} stopColor="#fff" />)}</linearGradient>
-        <radialGradient id="aster-iris" cx=".42" cy=".36" r=".72"><stop className="iris-light" offset="0" /><stop className="iris" offset=".55" /><stop className="iris-dark" offset="1" /></radialGradient>
-        <mask id="aster-eye"><rect width="100" height="100" fill="#fff" /><circle className="eye-dot" cx="50" cy="50" r="32.5" fill="#000" /></mask>
+        <linearGradient id={`${mark}lid`} gradientUnits="userSpaceOnUse" x1="50" y1="0" x2="50" y2="100">{[0, 0.5, 1].map((offset) => <stop key={offset} className="lid-stop" offset={offset} stopColor={lidColour || "#fff"} />)}</linearGradient>
+        <radialGradient id={`${mark}iris`} cx=".42" cy=".36" r=".72"><stop className="iris-light" offset="0" /><stop className="iris" offset=".55" /><stop className="iris-dark" offset="1" /></radialGradient>
+        <mask id={`${mark}eye`}><rect width="100" height="100" fill="#fff" /><circle className="eye-dot" cx="50" cy="50" r="32.5" fill="#000" /></mask>
+        <clipPath id={`${mark}ball`}><circle className="eye-dot" cx="50" cy="50" r="25.6" /></clipPath>
         <g className="eye-mark">
-          <circle className="eye-dot eye-pupil" cx="50" cy="50" r="25" fill="url(#aster-iris)" />
+          <circle className="eye-dot eye-pupil" cx="50" cy="50" r="25" fill={url("iris")} />
           <circle className="eye-dot" cx="43.5" cy="42" r="5" fill="#fff" opacity=".92" />
-          <g className="eye-lid"><path fill="url(#aster-lid)" mask="url(#aster-eye)" /></g>
-          <g className="eye-tool"><path className="eye-morph" fill="url(#aster-lid)" style={{ d: SHAPES.lid } as CSSProperties} /></g>
+          <g className="eye-lid"><path fill={url("lid")} mask={url("eye")} /></g>
+          <g className="eye-blink" clipPath={url("ball")}><path fill={url("lid")} d="M0 -60H100V74Q50 100 0 74Z" /></g>
+          <g className="eye-tool"><path className="eye-morph" fill={url("lid")} style={{ d: SHAPES.lid } as CSSProperties} /></g>
           <path className="eye-extra" />
           <g className="eye-over">
-            <circle className="eye-dot eye-pupil" cx="50" cy="50" r="25" fill="url(#aster-iris)" />
+            <circle className="eye-dot eye-pupil" cx="50" cy="50" r="25" fill={url("iris")} />
             <circle className="eye-dot" cx="43.5" cy="42" r="5" fill="#fff" opacity=".92" />
           </g>
           <path className="eye-sign eye-tick" pathLength="1" d="M38 51l8.5 8.5L62.5 42" />
@@ -364,12 +412,13 @@ export function Eye({ load, images, colours }: {
         </g>
         {load && (
           <g className="eye-load">
-            <clipPath id="aster-pupil"><circle cx="50" cy="50" r="33" /></clipPath>
-            <circle cx="50" cy="50" r="33" fill="#7d95f4" />
-            {images[attempt] && <image key={images[attempt]} href={images[attempt]} x="17" y="17" width="66" height="66" preserveAspectRatio="xMidYMid slice" clipPath="url(#aster-pupil)" onError={() => setAttempt(attempt + 1)} />}
+            <clipPath id={`${mark}pupil`}><circle cx="50" cy="50" r="33" /></clipPath>
+            {/* Seen when the game has no picture: still an eye. */}
+            <circle cx="50" cy="50" r="33" fill={url("iris")} /><circle cx="41" cy="39" r="6.5" fill="#fff" opacity=".92" />
+            {images[attempt] && <image key={images[attempt]} href={images[attempt]} x="17" y="17" width="66" height="66" preserveAspectRatio="xMidYMid slice" clipPath={url("pupil")} onError={() => setAttempt(attempt + 1)} />}
             <g className="eye-pause"><circle cx="50" cy="50" r="33" /><path d="M41 37v26M59 37v26" /></g>
             <circle className="eye-track" cx="50" cy="50" r="44" />
-            <circle className="eye-ring" cx="50" cy="50" r="44" pathLength="100" style={{ strokeDasharray: `${load.percent} 100` }} />
+            <circle className="eye-ring" cx="50" cy="50" r="44" pathLength="100" style={{ stroke: url("lid"), strokeDasharray: `${load.percent} 100` }} />
           </g>
         )}
       </svg>

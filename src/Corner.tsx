@@ -1,6 +1,8 @@
 // The top right corner in Aster's style: the eye, date, time, network and battery.
-import { findModuleExport } from "@decky/ui";
+import { GEAR, HOUSE, LENS, TRAY, TILES } from "./icons";
+import { findModuleExport, Navigation } from "@decky/ui";
 import { useEffect, useRef, useState, type ComponentType } from "react";
+import { every } from "./front";
 import { activePad, feel, kick } from "./Eye";
 import { locale, t } from "./i18n";
 import { icon } from "./icons";
@@ -21,10 +23,12 @@ const read = () => ({
 const WAVES = ["M12 19h.01", "M9 15.7a4.5 4.5 0 0 1 6 0", "M6 12.4a9 9 0 0 1 12 0", "M3 9.1a13.5 13.5 0 0 1 18 0"];
 export const bars = (level: number) => icon(<>{WAVES.map((wave, i) => <path key={wave} d={wave} opacity={i < level ? 1 : 0.28} strokeWidth={i ? 2 : 3} />)}</>);
 
+export const CABLE = <><rect x="9" y="3.5" width="6" height="5" rx="1.2" /><rect x="3.5" y="15.5" width="6" height="5" rx="1.2" /><rect x="14.5" y="15.5" width="6" height="5" rx="1.2" /><path d="M12 8.5V12M6.5 15.5V12h11v3.5" /></>;
+
 function NetworkIcon({ network, focused, onPress }: { network: Network; focused: boolean; onPress: () => void }) {
   const label = network.kind === "wifi" ? `Wi-Fi ${network.level}/4` : t(network.kind);
   const shape = network.kind === "wifi" ? null : {
-    wired: () => <><rect x="9" y="3.5" width="6" height="5" rx="1.2" /><rect x="3.5" y="15.5" width="6" height="5" rx="1.2" /><rect x="14.5" y="15.5" width="6" height="5" rx="1.2" /><path d="M12 8.5V12M6.5 15.5V12h11v3.5" /></>,
+    wired: () => CABLE,
     online: () => <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17c-5-5-5-12 0-17" /></>,
     offline: () => <>{WAVES.map((wave) => <path key={wave} d={wave} opacity="0.28" />)}<path d="M4 4l16 16" /></>,
   }[network.kind]();
@@ -36,8 +40,19 @@ function NetworkIcon({ network, focused, onPress }: { network: Network; focused:
   );
 }
 
-export type CornerButton = "eye" | "wifi" | "battery";
+export type CornerButton = "eye" | "wifi" | "battery" | Going;
+export type Going = "home" | "library" | "search" | "downloads" | "settings";
+/** Under the clock: the places to go. */
+export const PLACES = [["home", HOUSE], ["library", TILES], ["search", LENS], ["downloads", TRAY], ["settings", GEAR]] as const;
 export const cornerButtons = (): CornerButton[] => ["eye", "wifi", ...(batteryOf(steam.SystemPowerStore) ? ["battery" as const] : [])];
+/** Left and right go through `top` and then the places below it, as one line. */
+export const besideCorner = (top: CornerButton[], at: CornerButton, step: number): CornerButton | undefined => {
+  const line = [...top, ...PLACES.map(([one]) => one)];
+  return line[line.indexOf(at) + step];
+};
+/** The address of our own settings. */
+export const SETTINGS = "/aster-settings";
+export const openSettings = () => Navigation.Navigate(SETTINGS);
 export const togglePercent = () => change({ percent: !currentSettings().percent });
 
 function BatteryIcon({ percent, charging, focused }: Battery & { focused: boolean }) {
@@ -129,14 +144,13 @@ function Pads({ pads, active }: { pads: Pad[]; active: number }) {
   );
 }
 
-export function Corner({ at, onNetwork }: { /** The focused button. */ at: CornerButton | null; onNetwork: () => void }) {
+export function Corner({ at, onNetwork, place, onPlace }: { /** The focused button. */ at: CornerButton | null; onNetwork: () => void; /** Where the player is now. */ place?: Going; onPlace: (place: Going) => void }) {
   const [now, setNow] = useState(read);
   useEffect(() => {
-    const timer = setInterval(() => setNow((old) => {
+    return every(1000, () => setNow((old) => {
       const next = read();
       return JSON.stringify(old) === JSON.stringify(next) ? old : next;
-    }), 1000);
-    return () => clearInterval(timer);
+    }));
   }, []);
   // Worried once when the network goes or the battery runs low, glad once when that is over.
   const trouble = now.network.kind === "offline" ? "offline" : now.battery && !now.battery.charging && now.battery.percent <= 15 ? "worry" : null;
@@ -153,6 +167,14 @@ export function Corner({ at, onNetwork }: { /** The focused button. */ at: Corne
       {now.battery && <BatteryIcon {...now.battery} focused={at === "battery"} />}
       <span className="corner-date">{date.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</span>
       <span className="corner-time">{date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</span>
+      <div className="corner-places">
+        {PLACES.map(([one, icon]) => (
+          <span key={one} role="button" aria-label={t(one)} aria-current={one === place ? "page" : undefined} className={`corner-button corner-place${one === place ? " is-here" : ""}${at === one ? " is-focused" : ""}`} onClick={() => onPlace(one)}>
+            {icon}
+            {at === one && <span className="btn-tip">{t(one)}</span>}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

@@ -4,7 +4,13 @@ export const COLUMNS = 8;
 export type TabId = "installed" | "favorites" | "downloadable" | "steam" | "local";
 export interface Tab { id: TabId; games: Game[] }
 /** Where the player is in each tab, and in what a search found. */
-export type Places = Partial<Record<TabId | "search", number>>;
+export type Places = Partial<Record<TabId | "search", { at: number; id: number }>>;
+
+/** The card to come back to: the same game wherever it is now, else whatever took its place. */
+export function cardOf(games: Game[], place: Places[TabId]): number {
+  const moved = place ? games.findIndex(({ id }) => id === place.id) : 0;
+  return Math.max(0, moved >= 0 ? moved : Math.min(place!.at, games.length - 1));
+}
 
 export const SORTS = ["recent", "mostPlayed", "name"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -39,10 +45,10 @@ export function libraryTabs(sorted: Game[], favorites: Set<number>): Tab[] {
 }
 
 /** The card reached from `at`; null above the first row, where the tabs are. */
-export function stepGrid(at: number, length: number, across: number, down: number): number | null {
-  const row = Math.floor(at / COLUMNS), next = at + across + down * COLUMNS;
-  if (across) return next >= 0 && next < length && Math.floor(next / COLUMNS) === row ? next : at;
+export function stepGrid(at: number, length: number, across: number, down: number, columns = COLUMNS): number | null {
+  const row = Math.floor(at / columns), next = at + across + down * columns;
+  if (across) return next >= 0 && next < length && Math.floor(next / columns) === row ? next : at;
   if (next < 0) return null;
   // A last row that is not full is still reached from above its gap.
-  return next < length ? next : row < Math.floor((length - 1) / COLUMNS) ? length - 1 : at;
+  return next < length ? next : row < Math.floor((length - 1) / columns) ? length - 1 : at;
 }

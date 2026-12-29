@@ -1,5 +1,6 @@
 // Aster's src/components/LaunchWave.tsx. Changed in aster-linux: it runs on the clock and document of the window it is
 // shown in, since plugins live in another, hidden one, and works the wave out ahead in short steps.
+import { isCalm } from "./motion";
 import { useLayoutEffect, useRef } from "react";
 
 /** Lets the page draw and answer the gamepad between two steps. */
@@ -138,7 +139,7 @@ export function LaunchWave({ wave, durationMs = 1010 }: { wave: Wave; durationMs
   useLayoutEffect(() => {
     const canvas = surface.current;
     const win = canvas?.ownerDocument.defaultView;
-    if (!canvas || !win || durationMs <= 0 || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!canvas || !win || durationMs <= 0 || isCalm(win)) return;
     const start = win.performance.now();
     const { index, strength, width, height } = wave;
     const ctx = canvas.getContext("2d");
@@ -172,7 +173,11 @@ export function LaunchWave({ wave, durationMs = 1010 }: { wave: Wave; durationMs
       raf = win.requestAnimationFrame(draw);
     };
     raf = win.requestAnimationFrame(draw);
+    // It was worked out for one window; in another it would be stretched.
+    const hide = () => { canvas.style.display = "none"; };
+    win.addEventListener("resize", hide);
     return () => {
+      win.removeEventListener("resize", hide);
       win.cancelAnimationFrame(raf);
       canvas.width = canvas.height = 0;
     };

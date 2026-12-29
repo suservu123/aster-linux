@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextSessions } from "../src/playtime.ts";
+import { countedMinutes, noteRunning, sessionMinutes } from "../src/playtime.ts";
 import { pickTonight, REEL, reelOf, STOP_AT } from "../src/tonight.ts";
 import { trophiesOf } from "../src/trophies.ts";
 
@@ -32,9 +32,16 @@ test("the reel stops on the chosen game, and a library of one still turns", () =
   assert.equal(reelOf([games[0]], games[0]).length, REEL);
 });
 
-test("a session starts at nothing, grows, and is gone with its game", () => {
-  assert.deepEqual(nextSessions({}, [7], 5), { 7: 0 });
-  assert.deepEqual(nextSessions({ 7: 60, 8: 5 }, [7], 5), { 7: 65 });
+test("play time comes from when games start and end, and is kept only for those added by hand", () => {
+  const min = 60_000;
+  noteRunning([7, 8], [7], min);
+  assert.equal(sessionMinutes(7, 4 * min), 3);
+  noteRunning([7, 8], [7], 6 * min);
+  noteRunning([8], [], 11 * min);
+  assert.deepEqual([countedMinutes(7), countedMinutes(8)], [10, 0]);
+  assert.deepEqual([sessionMinutes(7, 12 * min), sessionMinutes(8, 12 * min)], [0, 11]);
+  noteRunning([], [], 20 * min);
+  assert.equal(countedMinutes(7), 10);
 });
 
 test("achievements: the nearest first, hidden ones unnamed, the latest done first", () => {

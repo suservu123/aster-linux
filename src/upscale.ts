@@ -57,7 +57,7 @@ export function sharpPlan(width: number, height: number, boxWidth: number, boxHe
 export const isBehind = (drawn: number, shown: number, seconds: number, hz: number) => Math.min(shown, hz * seconds) > drawn * 1.5;
 
 /** Pictures a second the screen shows just now; with a variable rate the fastest it went. */
-const refreshRate = (win: Window) => new Promise<number>((done) => {
+export const refreshRate = (win: Window) => new Promise<number>((done) => {
   let last = 0, left = 12, least = Infinity;
   const tick = (now: number) => {
     if (last && now > last) least = Math.min(least, now - last);
@@ -69,7 +69,7 @@ const refreshRate = (win: Window) => new Promise<number>((done) => {
 });
 
 /** Keeps a sharper copy over a playing `video`, made for the screen it is on, and made anew when that changes (a dock, a TV, another resolution). */
-export function upscale(video: HTMLVideoElement, signal: AbortSignal): void {
+export function upscale(video: HTMLVideoElement, signal: AbortSignal, /** The lighter filter, whatever the size. */ light = false, /** The finer one, whatever the size. */ fine = false): void {
   const win = video.ownerDocument.defaultView!;
   let shown = "", running: AbortController | undefined, timer: ReturnType<typeof setTimeout>;
   const fit = () => {
@@ -79,7 +79,7 @@ export function upscale(video: HTMLVideoElement, signal: AbortSignal): void {
     shown = JSON.stringify(plan);
     running?.abort();
     const { signal: mine } = (running = new AbortController());
-    if (plan) void refreshRate(win).then((hz) => sharpen(video, mine, plan, hz));
+    if (plan) void refreshRate(win).then((hz) => sharpen(video, mine, plan, hz, fine ? false : light || undefined));
   };
   const later = () => {
     clearTimeout(timer);
@@ -104,7 +104,7 @@ function sharpen(video: HTMLVideoElement, signal: AbortSignal, { size: goal, pas
   if (signal.aborted) return;
   const canvas = doc.createElement("canvas");
   [canvas.width, canvas.height] = goal;
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, failIfMajorPerformanceCaveat: true });
   if (!gl || !(gl.getExtension("EXT_color_buffer_float") ?? gl.getExtension("EXT_color_buffer_half_float"))) return;
   const texture = () => {
     const made = gl.createTexture()!;
@@ -189,4 +189,6 @@ function sharpen(video: HTMLVideoElement, signal: AbortSignal, { size: goal, pas
   };
   request = video.requestVideoFrameCallback(draw);
   signal.addEventListener("abort", stop, { once: true });
+  // The driver took the canvas away: the plain video is still under it.
+  canvas.addEventListener("webglcontextlost", stop, { once: true });
 }

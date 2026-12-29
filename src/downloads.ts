@@ -27,11 +27,15 @@ export function downloadsOf(overview: any, items: any[]): Download[] {
 const steam = () => (globalThis as any).SteamClient?.Downloads;
 const HERE = "0";
 
-/** Reports every change until the returned function is called. */
-export function watchDownloads(report: (downloads: Download[]) => void): () => void {
-  let overview: any = null, items: any[] = [], last = "[]";
+export const watchDownloads = (report: (downloads: Download[]) => void) => watchSteam(downloadsOf, report, "[]");
+
+export const canWatch = () => !!steam()?.RegisterForDownloadOverview && !!steam()?.RegisterForDownloadItems;
+
+/** Reports every change of what `read` makes of Steam's downloads until the returned function is called. */
+export function watchSteam<T>(read: (overview: any, items: any[]) => T, report: (now: T) => void, last = ""): () => void {
+  let overview: any = null, items: any[] = [];
   const update = () => {
-    const next = downloadsOf(overview, items), text = JSON.stringify(next);
+    const next = read(overview, items), text = JSON.stringify(next);
     if (text === last) return;
     last = text;
     report(next);
@@ -58,3 +62,12 @@ export const toggleDownload = ({ id, status }: Download) =>
 /** Steam has no cancel of its own: a new game goes with what it has so far, an update only leaves the list. */
 export const stopDownload = ({ id }: Download, installed: boolean) =>
   (installed ? steam()?.RemoveFromDownloadList?.(id, HERE) : (globalThis as any).SteamClient.Installs.OpenUninstallWizard([id], HERE, true));
+
+/** Before everything else that waits. */
+export function downloadNow({ id }: Download, scheduled: boolean) {
+  if (scheduled) steam()?.QueueAppUpdate?.(id, HERE);
+  else steam()?.SetQueueIndex?.(id, 0, HERE);
+  steam()?.ResumeAppUpdate?.(id, HERE);
+}
+/** Steam starts the game as soon as it is there; one game at most. */
+export const launchWhenDone = ({ id }: Download, on: boolean) => steam()?.SetLaunchOnUpdateComplete?.(on ? id : 0);

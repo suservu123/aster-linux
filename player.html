@@ -49,7 +49,12 @@
     if (waiting && player.getCurrentTime() > 10) start();
     if (!shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
     const left = player.getDuration() - player.getCurrentTime();
-    if (left > 0 && left < 1.4) { shown = false; tell("ending"); fadeTo(0, 1100); }
+    // Over the last 5 to 20 seconds YouTube lays pictures of other videos, which nothing turns off: on to the next one before them.
+    if (left > 0 && left < Math.max(1.4, Math.min(20, player.getDuration() * 0.2))) {
+      const mine = turn;
+      shown = false; tell("ending"); fadeTo(0, 1100);
+      setTimeout(() => { if (mine === turn && !held && !shown) next(); }, 1200);
+    }
   }, 250);
   function onYouTubeIframeAPIReady() {
     player = new YT.Player("player", {
@@ -89,9 +94,15 @@
     if (data === "pause" || data === "play") held = data === "pause";
     if (!player?.playVideo) return;
     if (data === "mute") fadeTo(0, 400, () => player.mute());
-    if (data === "pause") player.pauseVideo();
-    if (data === "play") { if (early) start(); else player.playVideo(); }
+    // Paused, it shows suggestions, and going on it shows its button: both pass unseen.
+    if (data === "pause") { if (shown) tell("ending"); shown = false; clearInterval(fade); player.pauseVideo(); }
+    if (data === "play") {
+      if (early || !started) return start();
+      player.setVolume(0);
+      player.playVideo();
+    }
   });
+  tell("here");
 </script>
 <script>
   // Opened as Steam starts, it may be here before the network is.

@@ -45,10 +45,12 @@ export function parseDuration(value: string | undefined): number {
 const attr = (source: string, name: string) => new RegExp('(?:^|\\s)' + name + '="([^"]*)"').exec(source)?.[1];
 
 /** Primeira variante de vídeo (ou de áudio) do manifesto, limitada a `maxSeconds` de duração. */
-export function planClip(mpdUrl: string, mpd: string, maxSeconds: number, kind: "video" | "audio" = "video"): ClipPlan | null {
+export function planClip(mpdUrl: string, mpd: string, maxSeconds: number, kind: "video" | "audio" = "video", /** The tallest wanted; the smallest there is when all are taller. */ tallest = Infinity): ClipPlan | null {
   if (!isSteamCdn(mpdUrl)) return null;
   const set = new RegExp(`<AdaptationSet\\b[^>]*contentType="${kind}"[^>]*>([\\s\\S]*?)</AdaptationSet>`).exec(mpd)?.[1];
-  const rep = set && /<Representation\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/Representation>/.exec(set);
+  const reps = [...(set ?? "").matchAll(/<Representation\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/Representation>/g)];
+  const tall = (one: RegExpMatchArray) => Number(attr(one[0].slice(0, one[0].indexOf(">")), "height") ?? 0);
+  const rep = tallest === Infinity ? reps[0] : reps.find((one) => tall(one) <= tallest) ?? reps[reps.length - 1];
   const template = rep && /<SegmentTemplate\b[^>]*>/.exec(rep[2])?.[0];
   if (!rep || !template) return null;
   const initPattern = attr(template, 'initialization');

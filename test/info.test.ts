@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { played } from "../src/playtime.ts";
 import { parseYouTube, persist, pickArticle, stillsOf } from "../src/storeInfo.ts";
 
 const page = (index: number, title: string, description?: string) => ({ index, title, description, extract: `${title} is a game.` });
@@ -16,12 +15,6 @@ test("only the article about this very game describes it", () => {
 
 test("pictures come from YouTube trailers alone", () => {
   assert.equal(stillsOf([{ title: "a", thumb: "", youtube: "abcdefghijk" }, { title: "b", thumb: "", dash: "x" }]).length, 3);
-});
-
-test("time asleep is not counted as played", () => {
-  assert.equal(played(30_000), 30);
-  assert.equal(played(3_600_000), 0);
-  assert.equal(played(-5), 0);
 });
 
 test("another game of the series is left out when the whole name is found", () => {

@@ -86,6 +86,38 @@ export const MOODS = {
     [face]: hold({ transform: "rotate(10deg) translateY(-4%)" }, 0.3, 0.7),
   } },
   /** Something interesting: it takes a magnifying glass and searches. */
+  /** Heavy: the lid sinks twice, and the head with it. */
+  sleepy: { ms: 3200, parts: {
+    ...covered,
+    ".eye-dot": hold({ transform: "translate(0px, 8px)" }, 0.3, 0.8),
+    ".eye-lid": hold({ transform: "rotate(-94deg)" }, 0.3, 0.8),
+    ".eye-lid path": [{ easing: "ease-in-out" }, { offset: 0.3, d: HALF }, { offset: 0.46, d: SHUT }, { offset: 0.56, d: HALF }, { offset: 0.7, d: SHUT }, { offset: 0.8, d: HALF, easing: "ease-in-out" }, {}],
+    [face]: moves("transform", [0, "none"], [0.3, "translateY(4%)"], [0.46, "translateY(11%) rotate(5deg)"], [0.56, "translateY(4%)"], [0.7, "translateY(13%) rotate(6deg)"], [0.8, "translateY(4%)"], [1, "none"]),
+  } },
+  /** Wide awake after that: shut, then open with a stretch. */
+  wake: { ms: 1500, parts: {
+    ...covered,
+    ".eye-dot": [{ transform: "translate(0px, 8px)" }, { offset: 0.35, transform: "translate(0px, 6px)", easing: "ease-out" }, { offset: 0.6, transform: "translate(0px, -5px)" }, {}],
+    ".eye-lid": [{ transform: "rotate(-94deg)" }, { offset: 0.35, transform: "rotate(-94deg)", easing: "cubic-bezier(.3, 1.4, .5, 1)" }, { offset: 0.7, transform: "none" }, {}],
+    ".eye-lid path": [{ d: SHUT }, { offset: 0.3, d: SHUT, easing: "ease-out" }, { offset: 0.5, d: HALF }, {}],
+    [face]: moves("transform", [0, "translateY(6%) scale(1.04, .94)"], [0.35, "translateY(6%) scale(1.04, .94)"], [0.6, "translateY(-8%) scale(.97, 1.09)"], [0.8, "translateY(2%) scale(1.02, .98)"], [1, "none"]),
+  } },
+  /** Hard at work: a level lid, a small pupil, and nothing else moves. */
+  intent: { ms: 2400, parts: {
+    ...covered, ".eye-pupil": hold({ r: "19px" }), ".eye-lid": hold({ transform: "rotate(-90deg)" }), ".eye-lid path": hold({ d: HALF }), [face]: hold({ transform: "scale(1.07)" }),
+  } },
+  /** Something great: two leaps and two spins. */
+  party: { ms: 1900, easing: "ease-in-out", parts: {
+    ".eye-dot": [{ offset: 0.08, transform: "none" }, { offset: 0.92, transform: "none" }],
+    ".eye-pupil": hold({ r: "28px" }, 0.2, 0.8),
+    ".eye-lid": [{ transform: "rotate(0)" }, { transform: "rotate(720deg)" }],
+    [face]: moves("transform", [0, "none"], [0.1, "translateY(12%) scale(1.14, .82)"], [0.26, "translateY(-22%) scale(.96, 1.1)"], [0.44, "translateY(8%) scale(1.12, .86)"], [0.62, "translateY(-22%) scale(.96, 1.1)"], [0.8, "translateY(6%) scale(1.08, .92)"], [1, "none"]),
+  } },
+  /** Nearly there: it cannot stand still. */
+  almost: { ms: 1800, parts: {
+    ".eye-pupil": hold({ r: "28px" }), ".eye-dot": hold({ transform: "translate(5px, 0px)" }),
+    [face]: moves("transform", [0, "none"], ...[0.14, 0.28, 0.42, 0.56, 0.7, 0.84].map((offset, i): [number, string] => [offset, i % 2 ? "translateY(3%) scale(1.04, .96)" : "translateY(-9%) scale(.98, 1.05)"]), [1, "none"]),
+  } },
   curious: act(2900, "lens", {
     dot: [[0.15, "translate(-6px, -6px) scale(.8)"], [0.4, "translate(-10px, -8px) scale(1.06)"], [0.62, "translate(-2px, -5px) scale(1.06)"], [0.85, "translate(-6px, -6px) scale(.8)"]],
     whole: [[0.15, "translate(0%, 0%) rotate(0deg)"], [0.36, "translate(-8%, 6%) rotate(-16deg)"], [0.58, "translate(10%, 4%) rotate(12deg)"], [0.76, "translate(2%, -4%) rotate(0deg)"]],
@@ -239,3 +271,23 @@ export const actsOf = (genres: { id: string }[], words = ""): MoodName[] =>
 
 /** What the eye makes of a score out of 100, split where Steam splits its reviews: positive, mixed, negative. None without one. */
 export const verdict = (score: number): MoodName | undefined => (score <= 0 ? undefined : score >= 70 ? "nod" : score >= 40 ? "soso" : "no");
+
+/** What must not be cut short by something smaller. */
+export const RANK: Partial<Record<MoodName, number>> = { offline: 3, worry: 3, party: 2, cheer: 2, smile: 2, startle: 2 };
+
+/** How it is by nature: how long it waits between two blinks, how far and how often it looks about, and how quick its feelings are. `eye` is how much of all that it shows. */
+export const PEOPLE = {
+  calm: { wait: 1.6, far: 0.6, often: 0.35, pace: 0.85, eye: "full" },
+  playful: { wait: 1, far: 1, often: 0.6, pace: 1, eye: "full" },
+  curious: { wait: 0.8, far: 1.5, often: 0.9, pace: 1, eye: "full" },
+  energetic: { wait: 0.6, far: 1.2, often: 0.8, pace: 1.25, eye: "full" },
+  minimal: { wait: 1.8, far: 0.4, often: 0.2, pace: 1, eye: "less" },
+} as const;
+export type Person = keyof typeof PEOPLE;
+
+/** The same movement with less in it: 1 is as drawn, 0 is standing still. */
+export const soften = (transform: string, share: number) => transform.replace(/(translate[XY]?|rotate|scale)\(([^)]*)\)/g, (_, kind: string, values: string) =>
+  `${kind}(${values.split(",").map((value) => {
+    const number = parseFloat(value), unit = value.trim().replace(/^[-+.\d]+/, "");
+    return `${+(kind === "scale" ? 1 + (number - 1) * share : number * share).toFixed(3)}${unit}`;
+  }).join(", ")})`);

@@ -97,20 +97,31 @@ export function Waking({ finale: name, onDone }: { finale: string; onDone: () =>
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const own = canvas.current!, home = own.parentElement!, doc = own.ownerDocument, win = doc.defaultView!, g = own.getContext("2d")!;
-    const box = home.getBoundingClientRect(), face = home.querySelector(".eye-face")!.getBoundingClientRect();
-    // shortcut: at most 1920 dots across, as a full 4K picture would cost four times as much; raise it if edges look soft on a 4K TV.
-    const dots = Math.min(win.devicePixelRatio, 1920 / box.width);
-    own.width = box.width * dots;
-    own.height = box.height * dots;
-    const finale = FINALES[name], side = Math.random() < 0.5 ? -1 : 1;
-    const at = (one: Element) => one.getBoundingClientRect();
-    const covers = [...home.querySelectorAll(".shelf-slot")].filter((one) => at(one).right > box.left && at(one).left < box.right);
-    const stage: Stage = {
-      w: own.width, h: own.height, unit: own.height / 1080, iris: "#7d95f4", x: (face.x - box.x + face.width / 2) * dots, y: (face.y - box.y + face.height / 2) * dots, size: face.width * dots,
-      covers: covers.map(at).map((one) => ({ x: (one.x - box.x + one.width / 2) * dots, y: (one.y - box.y) * dots })),
+    const finale = FINALES[name], side = Math.random() < 0.5 ? -1 : 1, at = (one: Element) => one.getBoundingClientRect(), first = at(home);
+    const covers = [...home.querySelectorAll(".shelf-slot")].filter((one) => at(one).right > first.left && at(one).left < first.right);
+    const stage = { iris: "#7d95f4" } as Stage;
+    let moves: Animation[] | undefined;
+    const fit = () => {
+      // Measured where all will stand, not on its way there.
+      const times = moves?.map((move) => move.currentTime);
+      moves?.forEach((move) => (move.currentTime = 1e5));
+      const box = at(home), face = at(home.querySelector(".eye-face")!);
+      // shortcut: at most 1920 dots across, as a full 4K picture would cost four times as much; raise it if edges look soft on a 4K TV.
+      const dots = Math.min(win.devicePixelRatio, 1920 / box.width);
+      own.width = box.width * dots;
+      own.height = box.height * dots;
+      Object.assign(stage, {
+        // An upright window is measured by its width: the eye needs room to look aside.
+        w: own.width, h: own.height, unit: Math.min(own.height / 1080, own.width / 1000), x: (face.x - box.x + face.width / 2) * dots, y: (face.y - box.y + face.height / 2) * dots, size: face.width * dots,
+        covers: covers.map(at).map((one) => ({ x: (one.x - box.x + one.width / 2) * dots, y: (one.y - box.y) * dots })),
+      });
+      moves?.forEach((move, i) => (move.currentTime = times![i]));
     };
+    fit();
+    const shape = () => `${home.clientWidth} ${home.clientHeight}`;
+    let fitted = shape();
     const cues: [number, Parameters<typeof play>[0], number?][] = [[1.05, "wake"], [2.9, "turn"], [3.56, "mark"], ...finale.cues.map(([s, cue, x]): [number, typeof cue, number?] => [RISE + s, cue, x])];
-    let frame = 0, begun = 0, skipped = 0, heard = 0, moves: Animation[] | undefined;
+    let frame = 0, begun = 0, skipped = 0, heard = 0;
     const tick = (now: number) => {
       // The dark lies ready while Steam's own video goes.
       if (!begun && !steamIsStarting(doc)) begun = now;
@@ -125,6 +136,8 @@ export function Waking({ finale: name, onDone }: { finale: string; onDone: () =>
         stage.iris = win.getComputedStyle(home.querySelector(".eye")!).getPropertyValue("--aster-iris").trim() || stage.iris;
       }
       if (s >= finale.land + REST) return onDone();
+      // In the frame that draws, so that the old picture is never stretched into the new window.
+      if (shape() !== fitted) { fitted = shape(); fit(); }
       g.clearRect(0, 0, own.width, own.height);
       if (s < 0) wake(g, t, stage, side);
       else if (s < finale.land) finale.draw(g, s, stage);

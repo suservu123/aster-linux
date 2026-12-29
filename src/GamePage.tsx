@@ -5,22 +5,19 @@ import { stopDownload, toggleDownload, type Download } from "./downloads";
 import { sulk } from "./Eye";
 import { diskSize, playedTime, speedOf } from "./format";
 import { locale, t } from "./i18n";
-import { STOP, TROPHY, icon } from "./icons";
+import { STOP, TROPHY, icon, PAUSE, PLAY, SQUARE, TRAY } from "./icons";
 import { launch } from "./Launch";
 import { install, isRunning, quit, uninstall, type Game } from "./steam";
 import { verdict, type MoodName } from "./moods";
 import type { Media, StoreInfo } from "./storeInfo";
 import { Movie } from "./trailer";
 
-const PLAY = <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z" /></svg>;
 
 export interface Action { label: string; icon?: ReactNode; run: () => void; confirm?: boolean; load?: Download; /** Gets the game rather than starts it. */ fetches?: boolean; /** What the eye does when it is selected. */ mood?: MoodName }
-const PAUSE = icon(<path d="M9 6v12M15 6v12" strokeWidth="3" />);
-const SQUARE = icon(<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" />);
 const go = (path: string) => () => Navigation.Navigate(path);
 
 /** The row of buttons; the last one opens the options. */
-export function actionsFor(game: Game, achievements: boolean, openOptions: () => void, openTrophies: () => void, load?: Download): Action[] {
+export function actionsFor(game: Game, achievements: boolean, openOptions: () => void, openTrophies: () => void, openDownloads: () => void, load?: Download): Action[] {
   const main = !game.installed ? { label: t("install"), run: () => install(game), fetches: true, mood: verdict(game.userScore || game.score) }
     : isRunning(game) ? { label: t("resume"), run: go("/apprunning"), mood: "nod" as const }
     : { label: t("play"), run: () => launch(game), mood: "nod" as const };
@@ -31,6 +28,7 @@ export function actionsFor(game: Game, achievements: boolean, openOptions: () =>
     loading ?? { ...main, icon: game.installed ? PLAY : icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />) },
     ...(loading && load ? [{ label: t("stop"), icon: SQUARE,
       run: () => void showModal(<ConfirmModal strTitle={`${t("stop")}: ${game.name}`} strDescription={t(game.installed ? "stopUpdate" : "stopSure")} strOKButtonText={t("stop")} onOK={() => { sulk(); stopDownload(load, game.installed); }} />) }] : []),
+    ...(load ? [{ label: t("downloads"), icon: TRAY, run: openDownloads }] : []),
     ...(achievements ? [{ label: t("achievements"), run: openTrophies, icon: TROPHY, mood: "trophy" as const }] : []),
     ...(isRunning(game) ? [{ label: t("exit"), icon: STOP,
       run: () => void showModal(<ConfirmModal strTitle={`${t("exit")}: ${game.name}`} strDescription={t("exitSure")} strOKButtonText={t("exit")} onOK={() => { sulk(); quit(game); }} />) }] : []),

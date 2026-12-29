@@ -1,11 +1,18 @@
 // Everything read from Steam's own UI stores. They are internal and change between client
 // versions, so each call is optional and artwork always ends in a public CDN address.
 
+import { tallyOf, type Tally } from "./trophies.ts";
 import { countedMinutes } from "./playtime.ts";
 
 const steam = globalThis as any;
 const SHORTCUT = 1073741824;
 const SHELF_SIZE = 20;
+
+/**
+ * Steam's own row of games: `.${STEAMS_LIST} [role=listitem][data-id=<app id>]`, with a `[role=link]` around the picture.
+ * Plugins that label covers (AsterStore Decky, Non-Steam Badges) look for just that, so ours are built the same and they label them too.
+ */
+export const STEAMS_LIST = "ReactVirtualized__Grid__innerScrollContainer";
 
 export interface Game {
   id: number;
@@ -80,7 +87,7 @@ export function readShelf(): Game[] {
 export interface Details {
   heroes: string[];
   logos: string[];
-  achievements?: { done: number; total: number };
+  achievements?: Tally;
 }
 
 export async function readDetails({ app, id, shortcut }: Game): Promise<Details> {
@@ -90,7 +97,6 @@ export async function readDetails({ app, id, shortcut }: Game): Promise<Details>
     Promise.resolve(store?.RequestAppDetails?.(id)).catch(() => null),
     new Promise<null>((resolve) => setTimeout(resolve, 3000, null)),
   ]);
-  const { nAchieved, nTotal } = details?.achievements ?? {};
   return {
     heroes: [
       ...(steam.appStore?.GetCustomHeroImageURLs?.(app) ?? []),
@@ -103,7 +109,7 @@ export async function readDetails({ app, id, shortcut }: Game): Promise<Details>
         cdn(id, "logo.png"),
       ]),
     ].filter(Boolean),
-    achievements: nTotal > 0 ? { done: nAchieved ?? 0, total: nTotal } : undefined,
+    achievements: tallyOf(details?.achievements, steam.appAchievementProgressCache?.m_achievementProgress?.mapCache?.get?.(id)),
   };
 }
 
@@ -123,7 +129,7 @@ export function play({ app, id }: Game, stay = false) {
 const gameIdOf = (app: any) => app.GetGameID?.() ?? app.gameid;
 /** Steam's main window in Game Mode. */
 export const mainDocument = (): Document | undefined => mainWindow()?.BrowserWindow?.document;
-const mainWindow = () => steam.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
+export const mainWindow = () => steam.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
 
 function stayOnPage(id: number) {
   const navigator = mainWindow()?.Navigator;
@@ -143,17 +149,29 @@ export const cancelLaunch = (action: number) => steam.SteamClient.Apps.CancelGam
 export const quit = ({ app }: Game) => steam.SteamClient.Apps.TerminateApp(gameIdOf(app), false);
 /** `true`: Steam's own dialog has been answered; ours asks for a second press instead. */
 export const uninstall = ({ id }: Game) => steam.SteamClient.Installs.OpenUninstallWizard([id], "0", true);
+/** Steam's menu on the left, not the quick access menu: there the trailer's volume is set by ear. */
+export const isMainMenuOpen = (): boolean => mainWindow()?.MenuStore?.GetOpenSideMenu?.() === 1;
 /** Steam's menu or the quick access menu is open. */
 export const isSteamMenuOpen = (): boolean => !!mainWindow()?.MenuStore?.GetOpenSideMenu?.();
 
 const STEAM_ITSELF = 769;
 /** Calls back when a game's own window comes to the front; null where Steam cannot tell. */
-export function onGameInFront(front: () => void): (() => void) | null {
+export function onGameInFront(tell: (front: boolean) => void): (() => void) | null {
   const events = steam.SteamClient?.System?.UI?.RegisterForFocusChangeEvents?.((event: any) => {
     const app = event?.focusedApp?.appid;
-    if (app && app !== STEAM_ITSELF) front();
+    if (app) tell(app !== STEAM_ITSELF);
   });
   return events ? () => events.unregister?.() : null;
+}
+
+/** Calls back when any game starts or ends. */
+export function onGamesChange(tell: () => void): () => void {
+  // Steam's list of running games may follow its word by a moment.
+  const events = steam.SteamClient?.GameSessions?.RegisterForAppLifetimeNotifications?.(() => {
+    tell();
+    setTimeout(tell, 2000);
+  });
+  return () => events?.unregister?.();
 }
 
 /** The game Steam names in a launch event. */

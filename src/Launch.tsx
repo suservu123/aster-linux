@@ -1,5 +1,6 @@
 // Aster's launch effect (src/components/LaunchFlight.tsx, LaunchScene.tsx): the logo flies from the Home to the
 // middle of the game's art, lands with a bounce and sends out a wave.
+import { isCalm } from "./motion";
 import { fontCss } from "./font";
 import { sound } from "./sounds";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -90,7 +91,7 @@ function Logo({ shown, src }: { shown: Shown; src: string }) {
       const goal = image.getBoundingClientRect();
       if (!goal.width || !goal.height) return;
       image.style.visibility = "visible";
-      if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (isCalm(win)) return;
       const duration = flightOf(shown);
       flight = shown.from
         ? image.animate(flightFrames(shown.from.box, goal, win.innerHeight), { duration })
@@ -176,7 +177,7 @@ export function Launch() {
       setShown((now) => now && { ...now, leaving: true });
       timers = [setTimeout(() => setShown(null), FADE_MS)];
     };
-    const stopFront = onGameInFront(finish);
+    const stopFront = onGameInFront((front) => front && finish());
     const start = async (next: Game, action: number) => {
       const doc = root.current?.ownerDocument;
       if (!doc) return;

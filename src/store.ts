@@ -1,4 +1,4 @@
-import { note } from "./log";
+import { note } from "./log.ts";
 import { fetchNoCors } from "@decky/api";
 import { locale } from "./i18n";
 import type { Game } from "./steam";
@@ -23,7 +23,9 @@ async function fromSteam(win: SteamWindow, game: Game): Promise<StoreInfo | null
     : game.id;
   if (!id) return null;
   const language = locale.startsWith("vi") ? "vietnamese" : "english";
-  return parseStore(await (await get(win, `${store}/appdetails?appids=${id}&l=${language}`)).json(), id);
+  const ask = async (country = "") => parseStore(await (await get(win, `${store}/appdetails?appids=${id}&l=${language}${country}`)).json(), id);
+  // A game not sold where the player lives does not exist for the store there, even when they own it.
+  return await ask() ?? await ask("&cc=us");
 }
 
 async function fromWikipedia(win: SteamWindow, game: Game) {
@@ -52,6 +54,7 @@ async function find(win: SteamWindow, game: Game, youtube: boolean, missed: () =
     if (!youtube) throw error;
     return null;
   });
+  if (!game.shortcut) note(`${game.name}: ${info ? `${info.trailers.length} trailers` : "nothing"} in the Steam store`);
   if (info?.trailers.length || !youtube) return info;
   const [trailers, article] = await Promise.all([
     fromYouTube(game).catch((error): Media[] => {

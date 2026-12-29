@@ -1,15 +1,17 @@
+import { every } from "./front";
 import { note } from "./log";
 // Aster's look for Steam's own menus: the Steam menu, the "..." menu and every menu that pops up.
 // They may live in windows of their own. Their class names change with each client, so this holds on to roles and ids.
 import * as DFL from "@decky/ui";
+import { steamVars } from "./look";
 import { currentSettings } from "./settings";
 
 const ID = "aster-menus";
-const FOCUS = "background: #f4f4f1 !important; color: #0b0b0c !important; box-shadow: 0 0 0 2px #ffcf12, 0 6px 22px rgb(255 207 18 / .22) !important;";
+const FOCUS = "background: #f4f4f1 !important; color: #0b0b0c !important; box-shadow: 0 0 0 2px var(--aster-m-accent), 0 6px 22px color-mix(in srgb, var(--aster-m-accent) 22%, transparent) !important;";
 
 const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } = {}, title = "") => `
 [data-aster-menu] [role="menu"] {
-  background: linear-gradient(165deg, rgb(32 32 37 / .94), rgb(13 13 15 / .97)) !important; border-radius: 0 22px 22px 0;
+  background: linear-gradient(165deg, rgb(var(--aster-m-panel) / .94), rgb(var(--aster-m-base) / .97)) !important; border-radius: 0 22px 22px 0;
   box-shadow: inset -1px 0 rgb(244 244 241 / .1), 18px 0 50px rgb(0 0 0 / .45) !important;
 }
 [data-aster-menu] [role="menuitem"] {
@@ -18,7 +20,7 @@ const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } =
 }
 [data-aster-menu] [role="menu"] > div { overflow: visible !important; }
 /* The bar beside the page that is open. */
-[data-aster-menu] [role="menuitem"] > :nth-last-child(3) { background: #ffcf12 !important; }
+[data-aster-menu] [role="menuitem"] > :nth-last-child(3) { background: var(--aster-m-accent) !important; }
 [data-aster-menu] [role="menuitem"]:not(.gpfocus) { transform: none !important; }
 [data-aster-menu] [role="menuitem"].gpfocus { transform: translateX(4px) scale(1.04) !important; ${FOCUS} }
 [data-aster-menu] [role="menuitem"].gpfocus * { color: inherit !important; }
@@ -26,11 +28,11 @@ const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } =
 ${Array.from({ length: 11 }, (_, i) => `[data-aster-menu] [role="menu"].gpfocuswithin > div:nth-child(${i + 2}) { animation-delay: ${(i + 1) * 28}ms; }`).join("\n")}
 @keyframes aster-menu-in { from { opacity: 0; transform: translateX(-26px); } }
 
-#QuickAccess-Menu { background: linear-gradient(200deg, #202025, #0d0d0f 70%) !important; border-radius: 22px 0 0 0; box-shadow: inset 1px 0 rgb(244 244 241 / .1); }
-${title ? `#QuickAccess-Menu .${title} { background: #1c1c20 !important; box-shadow: none !important; }` : ""}
+#QuickAccess-Menu { background: linear-gradient(200deg, rgb(var(--aster-m-panel)), rgb(var(--aster-m-base)) 70%) !important; border-radius: 22px 0 0 0; box-shadow: inset 1px 0 rgb(244 244 241 / .1); }
+${title ? `#QuickAccess-Menu .${title} { background: rgb(var(--aster-m-panel)) !important; box-shadow: none !important; }` : ""}
 #QuickAccess-Menu [role="tablist"] { background: transparent !important; }
 #QuickAccess-Menu [role="tab"] { border-radius: 14px; transition: transform .28s cubic-bezier(.2, .8, .2, 1), background .16s, box-shadow .16s, color .16s; }
-#QuickAccess-Menu [role="tab"][aria-selected="true"] { color: #ffcf12; }
+#QuickAccess-Menu [role="tab"][aria-selected="true"] { color: var(--aster-m-accent); }
 #QuickAccess-Menu [role="tab"].gpfocus { ${FOCUS} }
 #QuickAccess-Menu button { border-radius: 12px; transition: background .16s, box-shadow .16s, color .16s; }
 #QuickAccess-Menu button.gpfocus { ${FOCUS} }
@@ -64,24 +66,26 @@ export function styleSteamMenus(): () => void {
       const doc = element?.ownerDocument;
       if (!element || !doc?.head) continue;
       if (tree.m_ID === "MainNavMenuContainer") element.setAttribute("data-aster-menu", "");
-      if (doc.getElementById(ID)) continue;
-      const style = doc.createElement("style");
+      const vars = steamVars("aster-m", currentSettings()), old = doc.getElementById(ID);
+      if (old?.dataset.look === vars) continue;
+      const style = old ?? doc.createElement("style");
       style.id = ID;
-      style.textContent = sheet;
-      doc.head.append(style);
+      style.dataset.look = vars;
+      style.textContent = `:root { ${vars} }${sheet}`;
+      if (!old) doc.head.append(style);
       styled.add(doc);
     }
   };
-  const timer = setInterval(() => {
+  const rest = every(2000, () => {
     try {
       look();
     } catch (error) {
       note("menus keep Steam's look", error);
-      clearInterval(timer);
+      rest();
     }
-  }, 2000);
+  });
   return () => {
-    clearInterval(timer);
+    rest();
     clear();
   };
 }

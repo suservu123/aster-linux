@@ -1,9 +1,10 @@
 // A small panel under the network icon. Steam's own store scans and connects; a password goes straight to it and is not kept.
 import { ConfirmModal, showModal, TextField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
-import { bars } from "./Corner";
+import { bars, CABLE } from "./Corner";
+import { icon } from "./icons";
 import { t } from "./i18n";
-import { wifiOf, type Wifi } from "./status";
+import { cableOf, wifiOf, type Wifi } from "./status";
 import { openNetworkSettings } from "./steam";
 
 const store = () => (globalThis as any).SystemNetworkStore;
@@ -20,10 +21,10 @@ function Password({ name, failed, onSubmit, closeModal }: { name: string; failed
   );
 }
 
-export interface WifiRow { key: string; label: string; note?: string; network?: Wifi; run?: () => void }
+export interface WifiRow { key: string; label: string; note?: string; cable?: boolean; network?: Wifi; run?: () => void }
 
 export function useWifi(open: boolean): WifiRow[] {
-  const read = () => ({ on: !!store()?.isWifiEnabled, networks: wifiOf(store()) });
+  const read = () => ({ cable: cableOf(store()), on: !!store()?.isWifiEnabled, networks: wifiOf(store()) });
   const [now, setNow] = useState(read);
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => {
@@ -50,7 +51,11 @@ export function useWifi(open: boolean): WifiRow[] {
     if (network.locked) showModal(<Password name={network.name} failed={failed} onSubmit={(password) => void connect(network, password)} />);
     else if (failed) showModal(<ConfirmModal strTitle={network.name} strDescription={t("notConnected")} bAlertDialog />);
   };
+  const { cable } = now;
+  const speed = cable?.speed ? ` · ${cable.speed >= 1000 ? `${cable.speed / 1000} Gbps` : `${cable.speed} Mbps`}` : "";
   return [
+    ...(cable ? [{ key: "cable", label: "Ethernet", cable: true, run: openNetworkSettings,
+      note: t(({ connected: "online", busy: "connecting", idle: "disconnected", unplugged: "noCable" } as const)[cable.state]) + speed }] : []),
     { key: "power", label: "Wi-Fi", note: t(now.on ? "on" : "off"), run: () => store().SetWifiEnabled(!now.on) },
     ...(now.on ? now.networks : []).map((network): WifiRow => ({
       key: `wifi ${network.name}`, label: network.name, network,
@@ -74,8 +79,9 @@ export function WifiPanel({ rows, at, onPick }: { rows: WifiRow[]; at: number; o
   useEffect(() => { list.current?.children[at]?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [at]);
   return (
     <div className="options wifi" role="menu" ref={list}>
-      {rows.map(({ key, label, note, network }, i) => (
+      {rows.map(({ key, label, note, cable, network }, i) => (
         <div key={key} role="menuitem" className={`option${i === at ? " is-focused" : ""}`} onClick={() => onPick(i)}>
+          {cable && icon(CABLE)}
           {network && bars(network.level)}
           <span className="wifi-name">{label}</span>
           {note && <span className="wifi-note">{note}</span>}

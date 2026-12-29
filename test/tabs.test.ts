@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findGames, sortGames, COLUMNS, libraryTabs, stepGrid } from "../src/tabs.ts";
+import { columnsOf } from "../src/unit.ts";
+import { cardOf, findGames, sortGames, COLUMNS, libraryTabs, stepGrid } from "../src/tabs.ts";
 
 test("games are sorted into the Library's tabs, and empty tabs are left out", () => {
   const game = (id: number, name: string, installed: boolean, lastPlayed = 0, shortcut = false) => ({ id, name, installed, lastPlayed, shortcut }) as any;
@@ -31,4 +32,20 @@ test("games are found by any of their words, without accents, the closest first"
   assert.deepEqual(names("souls dark"), ["Dark Souls III"]);
   assert.deepEqual([...names("pokemon"), ...names("dau truong")], ["Pokémon", "Đấu Trường"]);
   assert.deepEqual(names("zelda"), []);
+});
+
+test("a place in the Library follows its game", () => {
+  const games = [{ id: 7 }, { id: 8 }, { id: 9 }] as any[];
+  assert.equal(cardOf(games, { at: 0, id: 9 }), 2, "it moved");
+  assert.equal(cardOf(games, { at: 5, id: 1 }), 2, "it is gone");
+  assert.equal(cardOf(games, undefined), 0);
+  assert.equal(cardOf([], { at: 3, id: 1 }), 0);
+});
+
+test("the Library's row follows the window, and stepping follows the row", () => {
+  // In units: Steam Deck, 1080p, 640x400, 500x700, a phone held upright, 21:9.
+  assert.deepEqual([[120, 75], [120, 67.5], [71, 44], [55.6, 77.8], [43, 94], [161, 67.5]].map(([w, h]) => columnsOf(w, h)), [8, 8, 6, 4, 3, 11]);
+  assert.equal(stepGrid(1, 10, 0, 1, 4), 5);
+  assert.equal(stepGrid(3, 10, 1, 0, 4), 3);
+  assert.equal(stepGrid(9, 10, 0, -1, 4), 5);
 });

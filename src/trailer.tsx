@@ -1,8 +1,11 @@
+import { every, isSeen, watchSeen } from "./front";
 import { note } from "./log";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Game } from "./steam";
 import { get, isKnown, loadInfo, loadTrailers, type SteamWindow } from "./store";
 import type { Media } from "./storeInfo";
+import { isTooHeavy } from "./machine";
+import { LEVELS, levelNow, tooHeavy, videoLines } from "./quality";
 import { currentSettings, useSettings } from "./settings";
 import { enterHall, leaveHall, tuneHall } from "./cinema";
 import { deal, planClip } from "./trailers";
@@ -13,11 +16,13 @@ const DWELL_MS = 150;
 const loudness = () => currentSettings().volume / 100;
 /** How far to load ahead: a trailer left early should not have been downloaded whole. */
 const AHEAD_SECONDS = 20;
+/** What was played is dropped once it is this far behind. */
+const BEHIND_SECONDS = 10;
 /** How long a game's own art stands before its trailer comes up through it, and between two trailers. */
 const STILL_MS = 600;
 const BETWEEN_MS = 1200;
 /** The game now on loads first. */
-const EARLY_MS = 1000;
+const EARLY_MS = 500;
 const FADE_SECONDS = 1.1;
 
 /** YouTube picks the quality by the player's width: 1080p, 720p, 480p. */
@@ -59,7 +64,7 @@ const once = (target: EventTarget, event: string, signal: AbortSignal) => new Pr
 /** Feeds the whole trailer to `video` piece by piece, so it starts on the first one. */
 async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, sound: boolean, signal: AbortSignal): Promise<void> {
   const manifest = await (await get(win, url, signal)).text();
-  const picture = planClip(url, manifest, Infinity);
+  const picture = planClip(url, manifest, Infinity, "video", currentSettings().tallest || videoLines());
   if (!picture) return;
   const audio = sound ? planClip(url, manifest, Infinity, "audio") : null;
   signal.throwIfAborted();
@@ -87,6 +92,12 @@ async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, so
       const added = once(buffer, "updateend", signal);
       buffer.appendBuffer(data);
       await added;
+      // Without this the whole trailer would stay in memory until its end.
+      if (buffer.buffered.length && video.currentTime - buffer.buffered.start(0) > 2 * BEHIND_SECONDS) {
+        const cut = once(buffer, "updateend", signal);
+        buffer.remove(0, video.currentTime - BEHIND_SECONDS);
+        await cut;
+      }
     }
   }));
   media.endOfStream();
@@ -107,7 +118,15 @@ function openPlayer(host: HTMLElement): HTMLIFrameElement {
   frame.allow = "autoplay; encrypted-media";
   frame.tabIndex = -1;
   frame.src = new URL("player.html", import.meta.url).href;
-  frame.addEventListener("load", () => { frame.dataset.ready = "1"; }, { once: true });
+  // It says when it can be spoken to: its "load" also waits for all of YouTube, seconds later.
+  const win = host.ownerDocument.defaultView!;
+  const hear = ({ source, data }: MessageEvent) => {
+    if (source !== frame.contentWindow || data?.aster !== "here") return;
+    win.removeEventListener("message", hear);
+    frame.dataset.ready = "1";
+    frame.dispatchEvent(new Event("aster-here"));
+  };
+  win.addEventListener("message", hear);
   host.append(frame);
   return frame;
 }
@@ -116,8 +135,10 @@ const playersIn = (stage: HTMLElement) => [...stage.querySelectorAll<HTMLIFrameE
 const post = (frame: HTMLIFrameElement, message: unknown) => frame.contentWindow?.postMessage(message, "*");
 const whenReady = (frame: HTMLIFrameElement, run: () => void, signal?: AbortSignal) => {
   if (frame.dataset.ready) run();
-  else frame.addEventListener("load", run, { once: true, signal });
+  else frame.addEventListener("aster-here", run, { once: true, signal });
 };
+/** How many players may be ready ahead of their games, beside the one that is on; without a video chip one is enough. */
+const aheadRoom = () => !currentSettings().ahead ? 0 : Math.min(LEVELS[levelNow()].ahead, youtubeLimit ? 1 : 2);
 /** Fills `host` at the quality of that width. The extra height pushes YouTube's own title and buttons off the screen. */
 function fitPlayer(frame: HTMLIFrameElement, host: HTMLElement, size: number) {
   const cover = Math.max(host.clientWidth, host.clientHeight * 16 / 9);
@@ -126,7 +147,7 @@ function fitPlayer(frame: HTMLIFrameElement, host: HTMLElement, size: number) {
 }
 /** Opens the player ahead of the first game that needs it. */
 export function warmYouTube(stage: HTMLElement) {
-  if (stage.ownerDocument.visibilityState === "visible" && !playersIn(stage).length) openPlayer(stage);
+  if (isSeen(stage.ownerDocument) && !playersIn(stage).length) openPlayer(stage);
 }
 
 /** Stopped at once when a game starts, and begun again once it is over. */
@@ -146,16 +167,25 @@ export function useEarlyTrailer(stage: RefObject<HTMLElement | null>, current: G
         delete frame.dataset.loaded;
         post(frame, "stop");
       }
+      // The game now on comes first: until its own trailer is seen, nothing else is loaded beside it. "playing" calls this again.
+      const own = current && (await loadInfo(doc.defaultView!, current, true).catch(() => null))?.trailers;
+      const waits = !!own?.length && !own.some((item) => item.dash);
+      const busy = () => waits && !playersIn(host).some((frame) => frame.dataset.turn && frame.classList.contains("is-shown"));
+      const room = aheadRoom(), kept = new Set<string>();
       for (const game of next) {
+        if (kept.size === room) return;
         if (!game) continue;
         const trailers = (await loadInfo(doc.defaultView!, game, true).catch(() => null))?.trailers ?? [];
-        // A network that cannot keep up with one video is not given more; without a video chip one ahead is enough.
-        if (over || held || youtubeLimit === "network" || doc.visibilityState !== "visible") return;
+        // A network that cannot keep up with one video is not given more.
+        if (over || held || busy() || youtubeLimit === "network" || !isSeen(doc)) return;
         const videos = trailers.flatMap((item) => item.youtube ?? []);
+        if (!videos.length || trailers.some((item) => item.dash)) continue;
+        kept.add(String(game.id));
         const frames = playersIn(host);
-        if (!videos.length || trailers.some((item) => item.dash) || frames.some((frame) => frame.dataset.early === String(game.id))) continue;
-        const frame = frames.find(({ dataset }) => !dataset.turn && !dataset.early) ?? (frames.length < (youtubeLimit ? 2 : 3) ? openPlayer(host) : undefined);
+        if (frames.some((frame) => frame.dataset.early === String(game.id))) continue;
+        const frame = frames.find(({ dataset }) => !dataset.turn && !dataset.early) ?? (frames.length <= room ? openPlayer(host) : frames.find(({ dataset }) => dataset.early && !kept.has(dataset.early)));
         if (!frame) return;
+        delete frame.dataset.loaded;
         frame.dataset.early = String(game.id);
         fitPlayer(frame, host, WIDTHS.length - 1);
         whenReady(frame, () => {
@@ -173,16 +203,16 @@ export function useEarlyTrailer(stage: RefObject<HTMLElement | null>, current: G
       timer = setTimeout(run, EARLY_MS);
     };
     // Hidden with a live video, Steam has hung.
-    const onVisibility = () => (doc.visibilityState === "visible" ? prepare() : playersIn(host).forEach((frame) => frame.remove()));
+    const onVisibility = () => (isSeen(doc) ? prepare() : playersIn(host).forEach((frame) => frame.remove()));
     const mine = { prepare, drop: () => playersIn(host).forEach((frame) => !frame.dataset.turn && frame.remove()) };
     early.add(mine);
     prepare();
-    doc.addEventListener("visibilitychange", onVisibility);
+    const unwatch = watchSeen(doc, onVisibility);
     return () => {
       over = true;
       clearTimeout(timer);
       early.delete(mine);
-      doc.removeEventListener("visibilitychange", onVisibility);
+      unwatch();
     };
   }, [ids]);
 }
@@ -194,8 +224,8 @@ export function useFoundTrailers(root: RefObject<HTMLElement | null>, games: Gam
     if (!on) return;
     const doc = root.current!.ownerDocument;
     const left = [...games], missed = new Map<Game, number>();
-    const timer = setInterval(() => {
-      if (held || doc.visibilityState !== "visible") return;
+    const rest = every(2000, () => {
+      if (held || !isSeen(doc)) return;
       const game = left.shift();
       // One that got no answer goes to the end of the line, a few times.
       if (game) {
@@ -206,9 +236,9 @@ export function useFoundTrailers(root: RefObject<HTMLElement | null>, games: Gam
           else if (times < 4) left.push(game);
         });
       }
-      else if (![...missed.values()].some((times) => times < 5)) clearInterval(timer);
-    }, 2000);
-    return () => clearInterval(timer);
+      else if (![...missed.values()].some((times) => times < 5)) rest();
+    });
+    return rest;
   }, [ids, on]);
 }
 
@@ -253,10 +283,10 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
       video.volume = 0;
       video.playsInline = true;
       video.disablePictureInPicture = true;
-      let sharpened = false;
+      let sharpened = false, judged = false, before = [0, 0];
       video.onplaying = () => {
         failed = 0;
-        if (!sharpened && currentSettings().sharpen) upscale(video, over.signal);
+        if (!sharpened && currentSettings().sharpen && LEVELS[levelNow()].sharpen) upscale(video, over.signal, currentSettings().filter === "auto" ? !LEVELS[levelNow()].fine : currentSettings().filter === "s", currentSettings().filter === "m");
         sharpened = true;
         if (sound) enterHall(video);
         show(true);
@@ -264,6 +294,15 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
       // Out before the end, so that the last picture never just disappears.
       video.ontimeupdate = () => {
         const left = video.duration - video.currentTime;
+        // Judged once, and late enough that a filter too slow for this chip has already gone.
+        if (!judged && video.currentTime > 6) {
+          judged = true;
+          const { droppedVideoFrames: lost = 0, totalVideoFrames: all = 0 } = video.getVideoPlaybackQuality?.() ?? {};
+          if (isTooHeavy(lost - before[0], all - before[1])) {
+            note(`video too heavy: ${lost} of ${all} pictures lost at ${video.videoHeight} lines`);
+            tooHeavy(video.videoHeight);
+          }
+        } else if (!before[1] && video.currentTime > 3.2) before = [video.getVideoPlaybackQuality?.().droppedVideoFrames ?? 0, video.getVideoPlaybackQuality?.().totalVideoFrames ?? 0];
         if (video.currentTime > 2 && left > 0 && left < FADE_SECONDS && film.classList.contains("is-shown")) show(false);
       };
       video.onended = () => {
@@ -306,7 +345,7 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
     if (signal.aborted) return;
     const players = stage ? playersIn(stage) : [];
     const ahead = players.find(({ dataset }) => dataset.early === String(id));
-    const kept = ahead ?? players.find(({ dataset }) => !dataset.turn && !dataset.early) ?? players.find(({ dataset }) => dataset.turn) ?? players[0];
+    const kept = ahead ?? players.find(({ dataset }) => !dataset.turn && !dataset.early) ?? players.find(({ dataset }) => dataset.turn) ?? (players.length > aheadRoom() ? players[0] : undefined);
     const frame = kept ?? openPlayer(stage ?? host);
     // The game before may still be on, in this player or the other: it leaves first.
     const busy = !!frame.dataset.turn;
@@ -335,6 +374,8 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
         if (held) return frame.contentWindow?.postMessage("pause", "*");
         frame.classList.add("is-shown");
         mark(data.id);
+        // Now the network is free for the games beside it.
+        early.forEach(({ prepare }) => prepare());
         size = step;
         fit();
       }
@@ -351,7 +392,7 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
     signal.addEventListener("abort", () => {
       win.removeEventListener("message", listen);
       // Hidden with a live video, Steam has hung: see below.
-      if (!stage || doc.visibilityState !== "visible") return frame.remove();
+      if (!stage || !isSeen(doc)) return frame.remove();
       if (frame.dataset.turn !== turn) return;
       delete frame.dataset.turn;
       frame.classList.remove("is-shown");
@@ -385,21 +426,30 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
     };
   };
   // Removed, not paused: Steam's main process has hung on hiding a window with a live video (decky-trailer-hero).
-  const onVisibility = () => (doc.visibilityState === "visible" ? start() : stop());
+  const onVisibility = () => (isSeen(doc) ? start() : stop());
   onVisibility();
-  doc.addEventListener("visibilitychange", onVisibility);
+  const unwatch = watchSeen(doc, onVisibility);
   return () => {
-    doc.removeEventListener("visibilitychange", onVisibility);
+    unwatch();
     stop();
   };
 }
 
-/** While a game starts, a trailer that is only now ready must wait too. */
+/** While a game starts or Steam's menu is open, a trailer that is only now ready must wait too. */
 let held = false;
-export function holdTrailers(hold: boolean) {
-  if (hold === held) return;
-  held = hold;
-  early.forEach(({ drop, prepare }) => (hold ? drop() : prepare()));
+const holders = new Set<string>();
+export function holdTrailers(hold: boolean, who = "game") {
+  if (hold) holders.add(who);
+  else holders.delete(who);
+  if (!!holders.size === held) return;
+  held = !held;
+  early.forEach(({ drop, prepare }) => (held ? drop() : prepare()));
+}
+/** Pauses the trailers under `root` while Steam's menu is open. */
+export function menuOpen(root: ParentNode, open: boolean) {
+  holdTrailers(open, "menu");
+  if (open) tellTrailers(root, "pause");
+  else if (!held) tellTrailers(root, "play");
 }
 
 /** Tells every trailer under `root` to go quiet, wait, or go on. */
@@ -422,19 +472,19 @@ function setLoudness(root: ParentNode) {
 export function Trailer({ game, sound, youtube, leaving, stage }: { game: Game; sound: boolean; youtube: boolean; leaving: boolean; stage: RefObject<HTMLDivElement | null> }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => playIn(host.current!, {
-    stage: stage.current!, id: game.id, find: (signal) => loadTrailers(host.current!.ownerDocument.defaultView!, game, youtube, signal), sound, wait: DWELL_MS, still: STILL_MS,
+    stage: stage.current!, id: game.id, find: (signal) => loadTrailers(host.current!.ownerDocument.defaultView!, game, youtube, signal), sound, wait: DWELL_MS + currentSettings().wait * 1000, still: STILL_MS,
   }), [game.id, sound, youtube]);
   // It keeps moving while the next game's art covers it, but only one trailer is heard.
   useEffect(() => {
     if (leaving) tellTrailers(host.current!, "mute");
   }, [leaving]);
-  const { volume, cinema } = useSettings();
+  const { volume, audio } = useSettings();
   useEffect(() => {
     if (!leaving) setLoudness(host.current!.closest(".aster-home") ?? host.current!);
   }, [volume]);
   useEffect(() => {
     if (sound && !leaving) tuneHall(host.current!.querySelectorAll<HTMLVideoElement>(".film.is-shown video"));
-  }, [cinema]);
+  }, [audio]);
   return <div ref={host} className="bg-trailer" aria-hidden="true" />;
 }
 

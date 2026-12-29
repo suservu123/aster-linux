@@ -29,5 +29,12 @@ const GENRES: Record<string, ReactNode> = {
   29: icon(<><circle cx="9" cy="9" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 6.3a3 3 0 0 1 0 5.4M17 14.3a5.5 5.5 0 0 1 3.5 4.7" /></>),
 };
 export const genreIcon = (id: string) => GENRES[id] ?? TAG;
+export const LENS = icon(<path d="M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12zM15 15l5 5" />);
+export const TILES = icon(<path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" />);
 export const HOUSE = icon(<path d="M4 11.2L12 4.5l8 6.7M6 9.8V19h4.2v-5h3.6v5H18V9.8" />);
 export const BOOKS = icon(<path d="M4.5 5h3.4v14H4.5zM10 5h3.4v14H10zM15.3 6.3l3-.9 3 12.7-3 .9z" />);
+export const PAUSE = icon(<path d="M9 6v12M15 6v12" strokeWidth="3" />);
+export const SQUARE = icon(<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" />);
+export const PLAY = <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z" /></svg>;
+export const TRAY = icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />);
+export const GEAR = icon(<><path d="M18.8 10.4L21.3 10.5L21.3 13.5L18.8 13.6L17.9 15.7L19.6 17.5L17.5 19.6L15.7 17.9L13.6 18.8L13.5 21.3L10.5 21.3L10.4 18.8L8.3 17.9L6.5 19.6L4.4 17.5L6.1 15.7L5.2 13.6L2.7 13.5L2.7 10.5L5.2 10.4L6.1 8.3L4.4 6.5L6.5 4.4L8.3 6.1L10.4 5.2L10.5 2.7L13.5 2.7L13.6 5.2L15.7 6.1L17.5 4.4L19.6 6.5L17.9 8.3Z" /><circle cx="12" cy="12" r="2.9" /></>);

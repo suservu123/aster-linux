@@ -4,6 +4,7 @@ export type Network = { kind: "wifi"; level: number } | { kind: "wired" | "onlin
 export interface Battery { percent: number; charging: boolean }
 
 const WIRED = 1, WIRELESS = 2, CONNECTED = 5;
+const BUSY = [4, 6]; // connecting, trying again
 
 /** The cable wins over Wi-Fi, as it does for the traffic. Where Steam does not manage the network, only on or off is known. */
 export function networkOf(store: any, online: boolean): Network {
@@ -20,6 +21,19 @@ export function batteryOf(store: any): Battery | null {
   const level = flLevel ?? flBatteryLevel ?? store?.m_flBatteryLevel;
   // 1 is running on the battery; 2 and 3 are a charger, the last a slow one.
   return bHasBattery && Number.isFinite(level) ? { percent: Math.round(level * 100), charging: eACState >= 2 } : null;
+}
+
+export interface Cable { state: "connected" | "busy" | "idle" | "unplugged"; /** In Mbit/s; 0 when unknown. */ speed: number }
+
+/** Null without a network socket. With several, the one in use counts. */
+export function cableOf(store: any): Cable | null {
+  const sockets = ((store?.accessPoints ?? []) as any[]).filter((point) => point?.type === WIRED).map((point): Cable => {
+    const wired = point.m_DeviceInfo?.wired;
+    const state = point.state === CONNECTED ? "connected" : wired?.is_cable_present === false || !point.state ? "unplugged" : BUSY.includes(point.state) ? "busy" : "idle";
+    return { state, speed: state === "connected" ? wired?.speed_mbit || 0 : 0 };
+  });
+  const order = ["connected", "busy", "idle", "unplugged"];
+  return sockets.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state))[0] ?? null;
 }
 
 export interface Wifi { name: string; level: number; locked: boolean; state: "connected" | "busy" | null; device: number; id: number }

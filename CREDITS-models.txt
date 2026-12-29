@@ -1,0 +1,14 @@
+Controller models in dist/pad-*.json, all under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Changes for all: cut into buttons, sticks and triggers, made simpler, colours stored on the points, PlayStation signs redrawn.
+
+pad-dualsense.json: "Playstation 5 Dualsense" by AHarmlessPotato
+https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936
+pad-dualshock.json: "DualShock 4 PlayStation Controller" by shaielwolf
+https://sketchfab.com/3d-models/e3c2f0dc16524fc19cdde45bad1de1a9
+pad-xbox.json: "Xbox Controller" by umkhero
+https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909
+pad-switch.json: "Nintendo Switch Pro Controller" by wffefefefesfrte4t4
+https://sketchfab.com/3d-models/7b739b6bde5445e3ba4b861ed84fdfdf
+
+DualSense, DualShock and PlayStation are trademarks of Sony Interactive Entertainment, Xbox of Microsoft, Switch of Nintendo.
+None of them has a part in this plugin.

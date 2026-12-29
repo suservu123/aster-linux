@@ -2,9 +2,10 @@ import { note } from "./log";
 // Aster's Home (src/views/Home.tsx in LoZazaMastro/Aster), rebuilt on Steam's own data and focus.
 import { Focusable, GamepadButton, Navigation, type GamepadEvent, TextField } from "@decky/ui";
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { every } from "./front";
 import { gameColours } from "./colours";
 import { padsOf } from "./pads";
-import { Corner, cornerButtons, togglePercent, type CornerButton } from "./Corner";
+import { besideCorner, Corner, cornerButtons, openSettings, PLACES, togglePercent, type CornerButton, type Going } from "./Corner";
 import { diskSize, lastPlayed, playedTime } from "./format";
 import { watchDownloads, type Download } from "./downloads";
 import { actsOf, MOODS, stillAt, verdict, type MoodName } from "./moods";
@@ -14,17 +15,19 @@ import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
 import { locale, t } from "./i18n";
 import { CALENDAR, CLOCK, CLOUD, DISK, genreIcon, PAD, STAR, STEAM, THUMB, TROPHY } from "./icons";
 import { Library } from "./Library";
-import { libraryTabs, stepGrid, SORTS, findGames, sortGames, type Places } from "./tabs";
+import { columnsOf } from "./unit";
+import { useFit } from "./useFit";
+import { cardOf, libraryTabs, stepGrid, SORTS, findGames, sortGames, type Places } from "./tabs";
 import { cancelCurrent, isLaunching, launch } from "./Launch";
-import { loadScene, type Scene } from "./scene";
+import { loadScene, readyScene, type Scene } from "./scene";
 import { change, currentSettings, useSettings } from "./settings";
-import { dip, dive, nudge, Presence } from "./motion";
+import { dip, dive, fly, nudge, Presence, takeOff, useMood } from "./motion";
 import { canManageWifi, useWifi, WifiPanel } from "./Wifi";
 import { Tonight } from "./TonightReel";
 import { pickTonight, reelOf, STOP_AT } from "./tonight";
 import { loadTrophies, type Trophies } from "./trophies";
 import { TrophyRoom, type Place } from "./TrophyRoom";
-import { gameById, isRunning, runningGames, openNetworkSettings, readDetails, readLibrary, readShelf, type Game } from "./steam";
+import { gameById, isMainMenuOpen, isRunning, runningGames, openNetworkSettings, readLibrary, readShelf, STEAMS_LIST, type Game } from "./steam";
 import { openGameMenu } from "./steamMenu";
 import { get, isKnown, loadInfo, RETRY_MS } from "./store";
 import type { StoreInfo } from "./storeInfo";
@@ -34,7 +37,7 @@ import { skipWaking, Waking } from "./Waking";
 import { sessionMinutes } from "./playtime";
 import { sound as play, warmSounds } from "./sounds";
 import { barsCss, css } from "./style";
-import { Trailer, useEarlyTrailer, useFoundTrailers, warmYouTube } from "./trailer";
+import { menuOpen, Trailer, useEarlyTrailer, useFoundTrailers, warmYouTube } from "./trailer";
 
 /** Card geometry in rem, from Aster; mirrors .shelf-slot in the CSS. */
 const CARD_W = 10.2;
@@ -54,18 +57,29 @@ let lastLoad = 0;
 /** The game whose page is open, so that quitting it, or leaving a Steam page, comes back there. */
 let openPage: number | null = null;
 /** Where the Library was left; `within`: the open page belongs to it, not to the shelf. */
-const lastLibrary = { tab: 0, places: {} as Places, within: false, search: null as string | null };
+const lastLibrary = { /** Shown at the address Steam's own menu gives its Library. */ routed: false, tab: 0, places: {} as Places, within: false, search: null as string | null };
+
+/** Comes back from another screen of ours to that place, or to the page of a game. */
+export function openHomeAt(place: Going | "page", id?: number) {
+  if (place === "downloads" || place === "settings") return;
+  const shelved = readShelf().some((game) => game.id === id);
+  lastLibrary.routed = false;
+  lastLibrary.within = place === "page" ? !shelved : place !== "home";
+  lastLibrary.search = place === "search" ? "" : null;
+  openPage = place === "page" ? id! : null;
+  if (place === "page" && shelved) lastSelected = id!;
+  Navigation.Navigate("/library/home");
+}
 
 const signature = (games: Game[]) => games.map((g) => [g.id, g.installed, g.minutes, g.lastPlayed, g.covers[0]].join()).join("|");
 
 function useShelf(): Game[] {
   const [games, setGames] = useState(readShelf);
   useEffect(() => {
-    const timer = setInterval(() => {
+    return every(2000, () => {
       const next = readShelf();
       setGames((now) => (signature(now) === signature(next) ? now : next));
-    }, 2000);
-    return () => clearInterval(timer);
+    });
   }, []);
   return games;
 }
@@ -85,22 +99,25 @@ function useLive(): { id: number; minutes: number } | null {
   };
   const [live, setLive] = useState(read);
   useEffect(() => {
-    const timer = setInterval(() => setLive((now) => {
+    return every(1000, () => setLive((now) => {
       const next = read();
       return now?.id === next?.id && now?.minutes === next?.minutes ? now : next;
-    }), 1000);
-    return () => clearInterval(timer);
+    }));
   }, []);
   return live;
 }
 
-type Shown = Scene & { serial: number };
+type Shown = Scene & { serial: number; /** On the last screen already: it does not fade in. */ ready?: boolean };
 /** The selected game's scene once it is ready, last, after the one still fading out beneath it. */
 /** The eye goes through a game's genres this often, with a rest between; then it may doze off. */
 const ROUNDS = 3, PAUSE_MS = 2500;
 
-function useScenes(game: Game | undefined): Shown[] {
-  const [scenes, setScenes] = useState<Shown[]>([]);
+export function useScenes(game: Game | undefined): Shown[] {
+  // The scene of the last screen goes on without a break.
+  const [scenes, setScenes] = useState<Shown[]>(() => {
+    const scene = game && readyScene(game);
+    return scene ? [{ ...scene, serial: 0, ready: true }] : [];
+  });
   const serial = useRef(0);
   useEffect(() => {
     let current = true;
@@ -111,14 +128,15 @@ function useScenes(game: Game | undefined): Shown[] {
       const next = ++serial.current;
       setScenes((shown) => {
         const last = shown[shown.length - 1];
-        return last?.game.id === scene.game.id ? [...shown.slice(0, -1), { ...scene, serial: last.serial }] : [...shown.slice(-1), { ...scene, serial: next }];
+        return last?.game.id === scene.game.id ? [...shown.slice(0, -1), { ...scene, serial: last.serial, ready: last.ready }] : [...shown.slice(-1), { ...scene, serial: next }];
       });
-      // Steam may be slow to know the achievements, above all just after it started: without them the cup is missing.
-      for (const wait of scene.game.shortcut || scene.details.achievements ? [] : [3000, 10000]) {
+      // Not in Steam's summary: its full list is asked for, as its own Library does. Without them the cup is missing.
+      for (const wait of scene.game.shortcut || scene.details.achievements ? [] : [0, 3000, 10000]) {
         await new Promise((resolve) => setTimeout(resolve, wait));
         if (!current) return;
-        const { achievements } = await readDetails(scene.game);
+        const all = await loadTrophies(scene.game.id);
         if (!current) return;
+        const achievements = all && { done: all.done.length, total: all.done.length + all.locked.length };
         if (achievements) return setScenes((shown) => shown.map((one) => (one.game.id === scene.game.id ? { ...one, details: { ...one.details, achievements } } : one)));
       }
     }, SETTLE_MS);
@@ -139,6 +157,34 @@ const Stat = ({ icon, value, label }: { icon: ReactNode; value: string; label: s
   <div className="stat"><div className="stat-value">{icon}{value}</div><div className="stat-label">{label}</div></div>
 );
 
+/** Where the game is from and its genres, on the line of the clock: smaller where there is little room, and then only their signs. */
+function Eyebrow({ children }: { children: ReactNode }) {
+  const line = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = line.current!, home = el.closest(".aster-home")!, corner = home.querySelector(".corner"), win = el.ownerDocument.defaultView as any;
+    if (!corner) return;
+    const fit = () => {
+      const share = () => {
+        const { left, height } = el.getBoundingClientRect();
+        // In a narrow window it stands on a line of its own.
+        const end = win.getComputedStyle(el).position === "absolute" ? corner.getBoundingClientRect().left - height : home.getBoundingClientRect().right - 20;
+        return el.offsetWidth ? (end - left) / el.offsetWidth : 1;
+      };
+      el.classList.remove("is-signs");
+      el.style.scale = "";
+      if (share() < 0.72) el.classList.add("is-signs");
+      const now = share();
+      if (now < 1) el.style.scale = `${Math.max(0.5, now)}`;
+    };
+    fit();
+    const watch = new win.ResizeObserver(fit);
+    watch.observe(home);
+    watch.observe(corner);
+    return () => watch.disconnect();
+  });
+  return <div className="hero-eyebrow" ref={line}>{children}</div>;
+}
+
 function Hero({ game, details, logo, info, page, live }: Scene & { info?: StoreInfo | null; page: boolean; /** Minutes of the session, while it runs. */ live?: number }) {
   const { achievements } = details;
   const notes: [ReactNode, string][] = [
@@ -152,7 +198,7 @@ function Hero({ game, details, logo, info, page, live }: Scene & { info?: StoreI
   const bare = page && info !== undefined && !info?.about;
   return (
     <section className={`hero${sparse ? " is-sparse" : ""}${bare ? " is-bare" : ""}`}>
-      <div className="hero-eyebrow">{live !== undefined && <span className="hero-live"><i />{t("playingNow")}{live > 0 && ` · ${playedTime(live, locale)}`}</span>}{notes.map(([sign, note]) => <span key={note}>{sign}{note}</span>)}</div>
+      <Eyebrow>{live !== undefined && <span className="hero-live"><i />{t("playingNow")}{live > 0 && ` · ${playedTime(live, locale)}`}</span>}{notes.map(([sign, note]) => <span key={note}>{sign}<b>{note}</b></span>)}</Eyebrow>
       <div className="hero-title">
         {logo ? <img className="hero-logo" data-app={game.id} src={logo} alt={game.name} /> : <div className="hero-name">{game.name}</div>}
       </div>
@@ -172,12 +218,15 @@ function Hero({ game, details, logo, info, page, live }: Scene & { info?: StoreI
 function Cover({ game }: { game: Game }) {
   const [attempt, setAttempt] = useState(0);
   const src = game.covers[attempt];
-  return src
-    ? <img className="cover-img" src={src} alt="" decoding="async" draggable={false} onError={() => setAttempt(attempt + 1)} />
-    : <div className="cover-placeholder">{game.name}</div>;
+  // The role is Steam's: see STEAMS_LIST.
+  return <div className="cover-art" role="link">
+    {src
+      ? <img className="cover-img" src={src} alt="" decoding="async" draggable={false} onError={() => setAttempt(attempt + 1)} />
+      : <div className="cover-placeholder">{game.name}</div>}
+  </div>;
 }
 
-const coverOf = (game: Game) => <Cover key={game.covers[0]} game={game} />;
+export const coverOf = (game: Game) => <Cover key={game.covers[0]} game={game} />;
 
 const LibraryMark = () => (
   <div className="library-card">
@@ -197,7 +246,7 @@ const TonightMark = () => (
 );
 
 /** The game's own colours once they are read; none before that. */
-function useColours(game: Game | null | undefined, root: RefObject<HTMLDivElement | null>): string[] {
+export function useColours(game: Game | null | undefined, root: RefObject<HTMLDivElement | null>): string[] {
   const [found, setFound] = useState<{ id: number; colours: string[] }>();
   const id = game?.id;
   useEffect(() => {
@@ -205,6 +254,11 @@ function useColours(game: Game | null | undefined, root: RefObject<HTMLDivElemen
     if (game) void gameColours(root.current!.ownerDocument.defaultView!, game, get).then((colours) => current && setFound({ id: game.id, colours }));
     return () => { current = false; };
   }, [id]);
+  const { dynamic } = useSettings(), first = found?.colours[0];
+  useEffect(() => {
+    if (dynamic && first) root.current?.style.setProperty("--aster-accent", first);
+    else root.current?.style.removeProperty("--aster-accent");
+  }, [dynamic, first]);
   // Until then the last game's stay, so that one fades into the other.
   return found?.colours ?? [];
 }
@@ -249,7 +303,7 @@ function usePageMove(root: RefObject<HTMLDivElement | null>, page: boolean): () 
       // Only the logo changes size; text keeps its own.
       const scale = part.matches(".hero-logo") ? old.height / now.height : 1;
       part.animate([{ transformOrigin: "0 0", transform: `translate(${old.left - now.left}px, ${old.top - now.top}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "none" }],
-        { duration: 480, easing: "cubic-bezier(.2, .8, .2, 1)" });
+        { duration: page ? 400 : 300, easing: "cubic-bezier(.2, .8, .2, 1)" });
     }
     before.current.clear();
   }, [page]);
@@ -261,8 +315,8 @@ const clamp = (n: number, length: number) => Math.max(0, Math.min(length - 1, n)
 /** In the Library, among many games, the eye is the Steam Deck's own blue. */
 const NO_COLOURS: string[] = [];
 
-function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailers: boolean; sound: boolean; youtube: boolean }) {
-  const root = useRef<HTMLDivElement>(null);
+function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]; trailers: boolean; sound: boolean; youtube: boolean; library: boolean }) {
+  const root = useRef<HTMLDivElement>(null), columns = useFit<number>(root, columnsOf, 8);
   useEffect(() => {
     const timer = setTimeout(warmSounds, 600);
     return () => clearTimeout(timer);
@@ -270,7 +324,28 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const [selected, setSelected] = useState(lastSelected);
   const [focused, setFocused] = useState(true);
   const [direction, setDirection] = useState<"l" | "r">("r");
+  // Steam's menu takes the focus when it opens.
+  useEffect(() => {
+    if (focused) return;
+    let open = false;
+    const tell = (now: boolean) => {
+      if (now === open) return;
+      open = now;
+      menuOpen(root.current!, now);
+    };
+    const here = root.current!, rest = every(150, () => tell(isMainMenuOpen()));
+    return () => {
+      rest();
+      if (open) menuOpen(here, false);
+    };
+  }, [focused]);
   const [zone, setZone] = useState<Zone>(() => {
+    if (lastLibrary.routed !== library) {
+      openPage = null;
+      lastLibrary.within = false;
+    }
+    lastLibrary.routed = library;
+    if (library) lastLibrary.within = true;
     const kept = openPage !== null && (lastLibrary.within || (openPage === lastSelected && games.some((g) => g.id === openPage)));
     return kept ? "actions" : lastLibrary.within ? "library" : "shelf";
   });
@@ -295,11 +370,10 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const guestId = guest?.id;
   useEffect(() => {
     if (!guestId) return;
-    const timer = setInterval(() => {
+    return every(2000, () => {
       const next = gameById(guestId);
       if (next) setGuest((now) => (now && signature([now]) !== signature([next]) ? next : now));
-    }, 2000);
-    return () => clearInterval(timer);
+    });
   }, [guestId]);
   const game: Game | undefined = guest ?? games[index];
   const browsing = zone === "library" || zone === "tabs";
@@ -311,7 +385,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const { sort } = useSettings();
   // What is searched for in the Library, and whether the player is typing it or among what it found.
   const [search, setSearch] = useState(lastLibrary.search);
-  const [typing, setTyping] = useState(false);
+  const [typing, setTyping] = useState(lastLibrary.search === "");
   const { tabs, found } = useMemo(() => {
     if (!browsing) return { tabs: [], found: null };
     const { games: all, favorites } = readLibrary(), sorted = sortGames(all, sort);
@@ -319,7 +393,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   }, [browsing, downloads.length, sort, search]);
   const tabAt = clamp(tab, tabs.length);
   const tabId = found ? "search" : tabs[tabAt]?.id, cards = found ?? tabs[tabAt]?.games ?? [];
-  const cardAt = clamp(places[tabId] ?? 0, cards.length);
+  const cardAt = cardOf(cards, places[tabId]);
   const gridOf = found ? ".lib-found" : ".lib-grid:not([aria-hidden=true])";
   // Nothing by that name shows at once; joy waits until the player stops to look.
   const [hit, setHit] = useState(false);
@@ -330,7 +404,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     return () => clearTimeout(timer);
   }, [search]);
   const verdictOfSearch = !browsing || !found ? "" : !found.length ? ` is-miss miss-${search!.length % 2}` : hit ? " is-hit" : "";
-  const setCard = (at: number) => setPlaces((now) => ({ ...now, [tabId]: at }));
+  const setCard = (at: number) => setPlaces((now) => ({ ...now, [tabId]: { at, id: cards[at].id } }));
   Object.assign(lastLibrary, { tab, places, search });
   const seen = browsing ? cards[cardAt] : game;
   const scenes = useScenes(seen);
@@ -349,6 +423,8 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const loadGame = load && gameById(load.id);
   const colours = useColours(loadGame ?? seen, root);
   const top = scenes[scenes.length - 1];
+  const lively = useMood(root);
+  useLayoutEffect(() => fly(root.current!, ".hero-logo"), [top?.logo]);
   const info = useInfo(browsing ? undefined : game, guest ? [] : [games[index + 1], games[index - 1]], trailers && youtube, root);
   const media = info?.media ?? [];
   const { intro } = useSettings();
@@ -358,8 +434,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     setWaking(nextFinale());
   }), []);
   const page = zone !== "shelf" && zone !== "tonight" && !browsing;
-  // On a game's page the eye is only itself: Steam's menu belongs to the Home screen.
-  const buttons = cornerButtons().filter((one) => one !== "eye" || !page);
+  const buttons = cornerButtons();
   useEffect(() => stand(!browsing ? null : search === null ? "search" : "field"), [browsing, search === null]);
   // The field is gone once the player moves on to what it found: the pad has the buttons again.
   useEffect(() => {
@@ -375,7 +450,8 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     return () => clearTimeout(timer);
   }, [seen?.id, opinion, zone]);
   // Staying on a game, the player sees all that it is, one shape turning into the next; then the eye loves it with them, or looks closer.
-  const acts = info === undefined ? undefined : actsOf(info?.genres ?? [], info?.facts.join()).join();
+  const { genres } = useSettings();
+  const acts = info === undefined ? undefined : !genres ? "" : actsOf(info?.genres ?? [], info?.facts.join()).join();
   useEffect(() => {
     if (!game || guest || zone !== "shelf" || acts === undefined) return;
     const last: MoodName = game.minutes >= 3000 || readLibrary().favorites.has(game.id) ? "smile" : "curious";
@@ -388,7 +464,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     return () => clearTimeout(timer);
   }, [game?.id, zone, acts]);
   const ahead = direction === "r" ? 1 : -1;
-  useEarlyTrailer(stage, game, trailers && youtube && !browsing && !guest ? [games[index + ahead], games[index - ahead]] : []);
+  useEarlyTrailer(stage, game, trailers && youtube && !browsing && !guest ? [games[index + ahead], games[index - ahead], ...games.map((one, i) => [Math.abs(i - index), one] as const).filter(([far, one]) => far > 1 && one.shortcut).sort(([a], [b]) => a - b).slice(0, 2).map(([, one]) => one)] : []);
   useFoundTrailers(root, games, trailers && youtube);
   // A trailer rests under the Library and the viewer; each return starts it afresh.
   const quiet = !!waking || browsing || zone === "viewer" || zone === "tonight";
@@ -401,7 +477,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     if (!browsing || !returning.current) return;
     returning.current = false;
     root.current!.querySelector(".lib-strip")?.getAnimations().forEach((rise) => rise.finish());
-    dive(root.current!, root.current!.querySelector<HTMLElement>(`${gridOf} .lib-card[aria-selected=true]`), true);
+    dive(root.current!, root.current!.querySelector<HTMLElement>(`${gridOf} .lib-card[aria-current=true]`), true);
   }, [browsing]);
   const actions = game && page ? actionsFor(game, !!top?.details.achievements, () => {
     if (openGameMenu(game.app, root.current!)) return;
@@ -409,14 +485,14 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     setOption(0);
     setArmed(false);
     setZone("options");
-  }, () => void openTrophies(), downloads.find((one) => one.id === game.id)) : [];
+  }, () => void openTrophies(), () => goTo("downloads"), downloads.find((one) => one.id === game.id)) : [];
   // Asked for as soon as the page opens, so that they are there when the player wants them.
   const [trophies, setTrophies] = useState<{ id: number; all: Trophies | null }>();
   const [place, setPlace] = useState<Place>({ side: "locked", locked: 0, done: 0 });
   const wanted = page && top?.game.id === game?.id && top?.details.achievements ? game?.id : undefined;
   const tally = top?.details.achievements;
   useEffect(() => {
-    if (page && game && top?.game.id === game.id) note(`${game.name}: ${game.shortcut ? "not from Steam, no achievements" : tally ? `${tally.done}/${tally.total} achievements` : "Steam tells no achievements"}`);
+    if (page && game && top?.game.id === game.id) note(`${game.name}: ${game.shortcut ? "not from Steam, no achievements" : tally ? `${tally.done}/${tally.total} achievements` : "achievements not known yet"}`);
   }, [page, top?.game.id, tally?.total]);
   useEffect(() => {
     if (wanted === undefined) return;
@@ -453,6 +529,9 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   const zoneNow = useRef(zone), gamesNow = useRef(games);
   zoneNow.current = zone;
   gamesNow.current = games;
+  // A game that ended takes its buttons with it: back to Play.
+  const runs = !!game && isRunning(game);
+  useEffect(() => { if (!runs) setButton(0); }, [runs]);
   const start = (one: Game) => (isRunning(one) ? Navigation.Navigate("/apprunning") : launch(one));
   const [reel, setReel] = useState<Game[]>([]), [landed, setLanded] = useState(false), [answer, setAnswer] = useState(0);
   const shownTonight = useRef(new Set<number>());
@@ -529,7 +608,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     setZone("library");
     setSearch(word);
     setTyping(word !== null);
-    setPlaces((now) => ({ ...now, search: 0 }));
+    setPlaces((now) => ({ ...now, search: undefined }));
   };
   const turnTo = (next: number) => {
     if (clamp(next, tabs.length) === tabAt) return bump(next - tabAt, 0);
@@ -557,7 +636,33 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     setCorner(null);
     Navigation.OpenMainMenu();
   };
-  const pressEye = browsing ? () => { play(search === null ? "show" : "hide"); look(search === null ? "" : null); } : page ? undefined : openMenu;
+  const openDownloads = () => {
+    takeOff(root.current!, ".hero-logo");
+    Navigation.Navigate("/library/downloads");
+  };
+  const goTo = (place: Going) => {
+    if (isLaunching()) return;
+    play(place === "home" ? "out" : "into");
+    if (place === "downloads") return openDownloads();
+    if (place === "settings") return openSettings();
+    if (page) {
+      openPage = null;
+      setGuest(null);
+    }
+    if (place !== "home") {
+      lastLibrary.within = true;
+      return look(place === "search" ? "" : null);
+    }
+    setCorner(null);
+    if (browsing || page) leaveLibrary();
+  };
+  /** At the address of Steam's Library, its menu could not bring the player back to it. */
+  const leaveLibrary = () => {
+    lastLibrary.within = false;
+    if (library) Navigation.Navigate("/library/home");
+    else setZone("shelf");
+  };
+  const pressEye = browsing ? () => { play(search === null ? "show" : "hide"); look(search === null ? "" : null); } : openMenu;
   /** Nothing further that way. */
   const bumped = useRef(false);
   const bump = (x: number, y: number) => {
@@ -577,7 +682,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
   };
   const pickWifi = (at: number) => {
     const row = wifiRows[at];
-    setWifi(row.key === "settings" ? null : at);
+    setWifi(row.key === "settings" || row.key === "cable" ? null : at);
     if (row.run) row.run();
     else bump(1, 0);
   };
@@ -592,7 +697,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     play("ok");
     if (zone === "tonight") return answerTonight(answer);
     if (wifi !== null) return pickWifi(wifiAt);
-    if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : togglePercent();
+    if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : corner === "battery" ? togglePercent() : goTo(corner);
     if (zone === "shelf") open(index);
     else if (zone === "library") openCard(cardAt);
     else if (zone === "tabs") setZone("library");
@@ -625,8 +730,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
     }
     sulk();
     if (browsing) {
-      lastLibrary.within = false;
-      setZone("shelf");
+      leaveLibrary();
       return true;
     }
     if (zone === "actions" || zone === "media") {
@@ -660,8 +764,20 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
       return true;
     }
     if (corner) {
-      const next = buttons[buttons.indexOf(corner) + step];
-      if (down > 0) setCorner(null);
+      const below: CornerButton[] = PLACES.map(([place]) => place), row: CornerButton[] = below.includes(corner) ? below : buttons;
+      const next = besideCorner(buttons, corner, step);
+      // In the Library the tabs lie between the eye and the rest.
+      const beside = zone === "tabs" || (zone === "library" && search === null);
+      if (beside && ((corner === "eye" && step > 0) || (next === "eye" && step < 0))) {
+        setCorner(null);
+        setZone("tabs");
+      }
+      else if (down > 0 && row === below && zone === "tabs") {
+        setCorner(null);
+        setZone("library");
+      }
+      else if (down > 0) setCorner(row === buttons && corner !== "eye" ? "library" : null);
+      else if (down < 0 && row !== buttons) setCorner(buttons[buttons.length - 1]);
       else if (step && next) setCorner(next);
       else stuck();
       return true;
@@ -671,13 +787,15 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
       return true;
     }
     if (zone === "tabs") {
-      if (step) turnTo(tabAt + step);
+      if (step > 0 && tabAt === tabs.length - 1) setCorner("wifi");
+      else if (step < 0 && !tabAt) setCorner("eye");
+      else if (step) turnTo(tabAt + step);
       else if (down < 0) setCorner("eye");
       else if (down > 0) setZone("library");
       return true;
     }
     if (zone === "library") {
-      const next = stepGrid(cardAt, cards.length, step, down);
+      const next = stepGrid(cardAt, cards.length, step, down, columns);
       if (next === null) search === null ? setZone("tabs") : setTyping(true);
       else if (next === cardAt) stuck();
       else setCard(next);
@@ -727,12 +845,12 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
 
   const xOf = (i: number) => (i - index) * (CARD_W + GAP) + (i > index ? CARD_W * (FOCUS_SCALE - 1) : 0);
   return (
-    <div ref={root} className={`aster-home${page ? " is-page" : ""}${browsing ? " is-library" : ""}${zone === "trophies" || zone === "tonight" ? " is-covered" : ""}${verdictOfSearch}`}>
+    <div ref={root} className={`aster-home${lively}${page ? " is-page" : ""}${browsing ? " is-library" : ""}${zone === "trophies" || zone === "tonight" ? " is-covered" : ""}${verdictOfSearch}`}>
       <style>{fontCss}</style>
       <style>{css + barsCss}</style>
       <div className="bg">
         {scenes.map((scene) => (
-          <div key={scene.serial} className="bg-layer">
+          <div key={scene.serial} className={`bg-layer${scene.ready ? " is-ready" : ""}`}>
             {scene.hero && <div className="bg-image" style={{ backgroundImage: `url("${scene.hero}")` }} />}
             {trailers && <Presence shown={!quiet}><Trailer key={rests.current.count} game={scene.game} sound={sound} youtube={youtube} leaving={quiet || scene !== top} stage={stage} /></Presence>}
           </div>
@@ -742,9 +860,9 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
         <div className="bg-page-shade" />
         <div className="bg-grain" />
       </div>
-      {zone !== "viewer" && <Corner at={focused && wifi === null ? corner : null} onNetwork={openWifi} />}
+      {zone !== "viewer" && <Corner at={focused && wifi === null ? corner : null} onNetwork={openWifi} place={page ? undefined : !browsing ? "home" : search === null ? "library" : "search"} onPlace={goTo} />}
       {zone !== "viewer" && (
-        <div role="button" aria-label={t(browsing ? "search" : "steamMenu")} aria-hidden={page} className={`eye-button corner-button${focused && corner === "eye" ? " is-focused" : ""}`} onClick={pressEye}>
+        <div role="button" aria-label={t(browsing ? "search" : "steamMenu")} className={`eye-button corner-button${focused && corner === "eye" ? " is-focused" : ""}`} onClick={pressEye}>
           <Eye load={load} images={loadGame?.covers ?? []} colours={(browsing || !seen) && !loadGame ? NO_COLOURS : colours} />
           {focused && corner === "eye" && <span className="btn-tip">{t(browsing ? "search" : "steamMenu")}</span>}
         </div>
@@ -776,12 +894,13 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
         onSecondaryActionDescription={playable && t(live?.id === playable.id ? "resume" : "play")}
         {...(waking && { onGamepadDirection: skipWaking, onOKButton: skipWaking, onButtonDown: skipWaking, onCancelButton: skipWaking, onOptionsButton: skipWaking, onSecondaryButton: skipWaking })}
       >
-        <div className="shelf" role="listbox" data-dir={direction}>
+        <div className={`shelf ${STEAMS_LIST}`} role="list" data-dir={direction}>
           {[...games, null, null].map((entry, i) => (
             <div
               key={entry?.id ?? (i > games.length ? TONIGHT : LIBRARY)}
-              role="option"
-              aria-selected={i === index}
+              role="listitem"
+              data-id={entry && entry.id >>> 0}
+              aria-current={i === index}
               aria-label={entry?.name ?? t(i > games.length ? "tonight" : "library")}
               className={`${entry && entry.id === live?.id ? "is-live " : ""}shelf-slot${i === index && here && !page ? " is-focused" : ""}${entry && !entry.installed ? " is-uninstalled" : ""}`}
               style={{
@@ -798,7 +917,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
           ))}
         </div>
         <Presence>{browsing && (
-          <Library tabs={tabs} tab={tabAt} places={places} found={found} searching={search !== null} focus={!here || typing ? null : zone === "tabs" ? "tabs" : "grid"}
+          <Library columns={columns} tabs={tabs} tab={tabAt} places={places} found={found} searching={search !== null} focus={!here || typing ? null : zone === "tabs" ? "tabs" : "grid"}
             cover={coverOf} onTab={(i) => { turnTo(i); setZone("library"); }} onPick={openCard} sort={sort} onSort={resort} />
         )}</Presence>
         {browsing && search !== null && (
@@ -826,7 +945,7 @@ function AsterHome({ games, trailers, sound, youtube }: { games: Game[]; trailer
 }
 
 /** A Steam update can break anything here: Steam's own Home takes over then. */
-class Fallback extends Component<{ original: ReactNode; children: ReactNode }, { failed: boolean }> {
+export class Fallback extends Component<{ original: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -839,12 +958,14 @@ class Fallback extends Component<{ original: ReactNode; children: ReactNode }, {
   }
 }
 
-function Switch({ original }: { original: ReactNode }) {
+interface HomeProps { original: ReactNode; /** At the address of Steam's Library. */ library?: boolean }
+
+function Switch({ original, library = false }: HomeProps) {
   const { enabled, trailers, sound, youtube } = useSettings();
   const games = useShelf();
-  return enabled && games.length ? <AsterHome games={games} trailers={trailers} sound={sound} youtube={youtube} /> : original;
+  return enabled && games.length ? <AsterHome games={games} trailers={trailers} sound={sound} youtube={youtube} library={library} /> : original;
 }
 
-export const Home = ({ original }: { original: ReactNode }) => (
-  <Fallback original={original}><Switch original={original} /></Fallback>
+export const Home = ({ original, library }: HomeProps) => (
+  <Fallback original={original}><Switch original={original} library={library} /></Fallback>
 );
