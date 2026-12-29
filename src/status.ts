@@ -17,11 +17,16 @@ export function networkOf(store: any, online: boolean): Network {
 
 /** Null on a computer without one. */
 export function batteryOf(store: any): Battery | null {
-  const { bHasBattery, flLevel, flBatteryLevel, eACState } = store?.batteryState ?? {};
+  const { bHasBattery, flLevel, flBatteryLevel, eACState, eBatteryState } = store?.batteryState ?? {};
   const level = flLevel ?? flBatteryLevel ?? store?.m_flBatteryLevel;
+  // As Steam shows it: 100% only once the battery itself says it is full (state 3).
   // 1 is running on the battery; 2 and 3 are a charger, the last a slow one.
-  return bHasBattery && Number.isFinite(level) ? { percent: Math.round(level * 100), charging: eACState >= 2 } : null;
+  return bHasBattery && Number.isFinite(level) ? { percent: eBatteryState === 3 ? 100 : Math.min(Math.round(level * 100), 99), charging: eACState >= 2 } : null;
 }
+
+/** How badly it needs a charger: 1 below 20%, 2 below 10%, 3 for the last 5%. */
+export const needOf = (battery: Battery | null): 0 | 1 | 2 | 3 =>
+  !battery || battery.charging || battery.percent >= 20 ? 0 : battery.percent >= 10 ? 1 : battery.percent > 5 ? 2 : 3;
 
 export interface Cable { state: "connected" | "busy" | "idle" | "unplugged"; /** In Mbit/s; 0 when unknown. */ speed: number }
 

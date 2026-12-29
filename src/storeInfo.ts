@@ -77,19 +77,35 @@ export function pickArticle(body: any, name: string): { about: string; kind: str
 export const stillsOf = (trailers: Media[]): Media[] => trailers.flatMap(({ youtube }) =>
   (youtube ? [1, 2, 3].map((n) => ({ title: "", thumb: `https://i.ytimg.com/vi/${youtube}/mq${n}.jpg`, full: `https://i.ytimg.com/vi/${youtube}/maxres${n}.jpg` })) : []));
 
+interface Video { id: string; title: string; seconds: number }
+/** Every video of a YouTube results page. */
+const videosIn = (html: string): Video[] => html.split('"videoRenderer":{"videoId":"').slice(1).flatMap((part) => {
+  const id = /^[\w-]{11}(?=")/.exec(part)?.[0];
+  const raw = /"title":\{"runs":\[\{"text":("(?:[^"\\]|\\.)*")/.exec(part)?.[1];
+  const length = /"lengthText":\{.{0,160}?"simpleText":"([\d:]+)"/.exec(part)?.[1];
+  if (!id || !raw || !length) return [];
+  return [{ id, title: JSON.parse(raw), seconds: length.split(":").reduce((sum, part) => sum * 60 + Number(part), 0) }];
+});
+
+/** The music of this game from a YouTube results page, its main theme first: up to five videos, none a cover, a concert or hours long. */
+export function parseSongs(html: string, name: string): string[] {
+  const wanted = words(cleanName(name));
+  const has = (said: string[], ...any: string[]) => any.some((word) => said.includes(word));
+  return videosIn(html).flatMap(({ id, title, seconds }) => {
+    const said = words(title);
+    if (seconds < 45 || seconds > 900 || !wanted.every((word) => said.includes(word)) || !has(said, "ost", "theme", "soundtrack", "music")) return [];
+    if (has(said, "trailer", "cover", "remix", "reaction", "piano", "guitar", "live", "epic", "lofi", "tutorial", "scenes", "boss", "battle", "mod")) return [];
+    return [{ id, rank: has(said, "main", "title", "menu") && has(said, "theme", "music") ? 0 : 1 }];
+  }).sort((a, b) => a.rank - b.rank).slice(0, 5).map(({ id }) => id);
+}
+
 /** Up to eight short videos called a trailer, and of this game, from a YouTube results page. */
 export function parseYouTube(html: string, name: string): Media[] {
   const wanted = words(cleanName(name));
-  const found = html.split('"videoRenderer":{"videoId":"').slice(1).flatMap((part) => {
-    const id = /^[\w-]{11}(?=")/.exec(part)?.[0];
-    const raw = /"title":\{"runs":\[\{"text":("(?:[^"\\]|\\.)*")/.exec(part)?.[1];
-    const length = /"lengthText":\{.{0,160}?"simpleText":"([\d:]+)"/.exec(part)?.[1];
-    if (!id || !raw || !length) return [];
-    const title: string = JSON.parse(raw);
+  const found = videosIn(html).flatMap(({ id, title, seconds }) => {
     const said = new Set(words(title));
-    const [seconds = 0, minutes = 0, hours = 0] = length.split(":").reverse().map(Number);
     const fits = said.has("trailer") && wanted.filter((word) => said.has(word)).length * 2 > wanted.length;
-    return fits && hours * 3600 + minutes * 60 + seconds <= 600 ? [{ whole: wanted.every((word) => said.has(word)), title, thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, youtube: id }] : [];
+    return fits && seconds <= 600 ? [{ whole: wanted.every((word) => said.has(word)), title, thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, youtube: id }] : [];
   });
   // Half a name may be another game of the series: only when nothing carries all of it.
   const whole = found.filter((one) => one.whole);

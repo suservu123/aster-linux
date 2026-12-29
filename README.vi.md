@@ -30,6 +30,9 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 
 - 7 kiểu khởi động, chạy ngẫu nhiên mỗi lần mở máy
 - Trailer cho cả game ngoài Steam, làm nét bằng Anime4K
+- Nhạc của chính game sau khi hết trailer, tắt được trong cài đặt
+- Chế độ pin yếu khi pin dưới 20%: tắt trailer và nhạc, bớt chuyển động
+- Nút tắt tiếng cạnh Home; pin chuyển vàng rồi đỏ khi sắp hết
 - Hiệu ứng mở game, âm thanh điều hướng, nhiều kiểu tiếng trailer, bù âm lượng (Loudness)
 - Bảng Wi-Fi, mạng dây, pin máy và pin tay cầm
 - Tự co giãn từ màn nhỏ tới 4K và siêu rộng
@@ -54,10 +57,10 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 2. Trong Game Mode, mở menu `…` → Decky → bánh răng → bật **Developer mode**.
 3. Mở tab **Developer** → **Install Plugin from ZIP File** → chọn file vừa tải.
 
-Cần Decky Loader bản mới. Cùng file ZIP này cũng làm cho Decky Reloaded, nhưng chưa thử trên máy thật với loader đó. Cài đè lên bản cũ được. Nếu có lỗi, vào Decky → Aster → **Xuất log ra Desktop**, rồi gửi `aster-log.txt` [ở đây](https://github.com/suservu123/aster-linux/issues).
+Cần Decky Loader bản mới. Cùng file ZIP này dùng được trên Decky Reloaded và đã cài trên một máy thật. Cài đè lên bản cũ được. Nếu có lỗi, vào Decky → Aster → **Xuất log**, rồi gửi `aster-log.txt` [ở đây](https://github.com/suservu123/aster-linux/issues).
 
 > [!NOTE]
-> Đây là bản thử nghiệm. Để tìm trailer và mô tả cho game ngoài Steam, plugin gửi tên game tới Steam, YouTube và Wikipedia; tắt được trong cài đặt.
+> Đây là bản thử nghiệm. Để tìm nhạc của game, và trailer cùng mô tả cho game ngoài Steam, plugin gửi tên game tới Steam, YouTube và Wikipedia; tắt được trong cài đặt.
 
 ## Phát triển
 
@@ -79,6 +82,7 @@ GPL-3.0-or-later, xem [LICENSE](LICENSE).
 - `src/anime4k.ts` là mạng phóng ảnh của **[Anime4K](https://github.com/bloc97/Anime4K)** (bloc97), giấy phép MIT, xem
   [LICENSE-Anime4K](LICENSE-Anime4K). `src/upscale.ts` chạy chúng bằng WebGL.
 - **FluxArc / punktfunk** (MIT hoặc Apache-2.0): cách tính hướng từ con quay và cách cắt model DualSense, xem [LICENSE-FluxArc](LICENSE-FluxArc).
+- Ý tưởng phát nhạc sau trailer lấy từ [Game Theme Music](https://github.com/OMGDuke/SDH-GameThemeMusic) của OMGDuke; không dùng mã của plugin này.
 - Model tay cầm 3D (CC BY 4.0) của AHarmlessPotato, shaielwolf, umkhero và wffefefefesfrte4t4, xem [CREDITS-models.txt](CREDITS-models.txt).
 - Phông chữ **Google Sans** (SIL Open Font License 1.1), phông Aster dùng, xem
   [LICENSE-GoogleSans](LICENSE-GoogleSans).

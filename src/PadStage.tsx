@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { PAD_ART, STICK } from "./art";
 import { watchHeld, type Held, type Key } from "./buttons";
+import { padFeed } from "./padFeed";
 import { armPath, partPath, PLANS, shoulderPath, type PadKind } from "./padPlans";
 
 export type { PadKind } from "./padPlans";
@@ -28,7 +29,7 @@ export function PadStage({ kind, index, away, onHeld }: { kind: PadKind; /** Ste
     if (index !== undefined && held.index !== index && held.index >= 0) return;
     if (root.current) paint(root.current, held);
     told.current?.(held);
-  }), [index]);
+  }, padFeed()), [index]);
   const plan = PLANS[kind], { cross: [cx, cy], face: [fx, fy], near, size, signs, shoulders } = plan;
   const faces: [Key, number, number][] = [["y", fx, fy - near], ["b", fx + near, fy], ["a", fx, fy + near], ["x", fx - near, fy]];
   return (

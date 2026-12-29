@@ -1,20 +1,16 @@
 // Always mounted: puts Aster's look on Steam's own screens and takes it off again.
-import * as DFL from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { every } from "./front";
 import { Eye } from "./Eye";
 import { lookCss } from "./look";
 import { note } from "./log";
 import { useTv } from "./screen";
-import { isPrivate, screenAt, skinCss, type Names, type Screen } from "./screens";
+import { isPrivate, screenAt, skinCss, type Screen } from "./screens";
 import { useSettings } from "./settings";
 import { mainWindow } from "./steam";
 import { css } from "./style";
 
 const STYLE = "aster-screens";
-const { findClassModule, gamepadDialogClasses, gamepadSliderClasses } = DFL as any;
-let names: Names | undefined;
-const namesOf = (): Names => (names ??= { ...findClassModule?.((one: any) => one.PagedSettingsDialog_PageListItem), ...gamepadDialogClasses, SliderTrack: gamepadSliderClasses?.SliderTrack });
 
 /** Where the player is among Steam's screens. */
 function useScreen(): Screen | null {
@@ -52,7 +48,7 @@ export function Skins() {
     const sheet = doc.createElement("style");
     sheet.id = STYLE;
     try {
-      sheet.textContent = skinCss(namesOf(), settings);
+      sheet.textContent = skinCss(settings);
     } catch (error) {
       note(`${screen} keeps Steam's look`, error);
     }

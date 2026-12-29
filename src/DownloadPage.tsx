@@ -2,7 +2,7 @@
 import { useFit } from "./useFit";
 import { ConfirmModal, Focusable, GamepadButton, Navigation, showModal, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, togglePercent, type CornerButton, type Going } from "./Corner";
+import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
 import { canWatch, downloadNow, launchWhenDone, stopDownload, toggleDownload, watchSteam } from "./downloads";
 import { cheer, Eye, lookAt, refuse, sulk } from "./Eye";
 import { fontCss } from "./font";
@@ -118,7 +118,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
     openHomeAt(going);
   };
   const pressCorner = (which: CornerButton) =>
-    which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : which === "update" ? openUpdate() : go(which);
+    which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : which === "sound" ? toggleMute() : which === "update" ? openUpdate() : go(which);
   const press = () => {
     dip(root.current!);
     play("ok");
@@ -181,7 +181,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
   return (
     <div ref={root} className={`aster-home is-downloads${mood}${place === "menu" ? " is-menu" : ""}`}>
       <style>{fontCss}</style>
-      <style>{css + barsCss}</style>
+      <style>{css + barsCss()}</style>
       <div className="bg">
         {scenes.map(({ serial, hero, ready }) => <div key={serial} className={`bg-layer${ready ? " is-ready" : ""}`}>{hero && <div className="bg-image" style={{ backgroundImage: `url("${hero}")` }} />}</div>)}
         <div className="dl-shade" />
@@ -272,7 +272,7 @@ function Switch({ original }: { original: ReactNode }) {
     };
   }, [on, silent]);
   if (!on || silent) return original;
-  return transfers ? <Screen transfers={transfers} /> : <div className="aster-home"><style>{css + barsCss}</style></div>;
+  return transfers ? <Screen transfers={transfers} /> : <div className="aster-home"><style>{css + barsCss()}</style></div>;
 }
 
 export const Downloads = ({ original }: { original: ReactNode }) => <Fallback original={original}><Switch original={original} /></Fallback>;

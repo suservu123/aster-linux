@@ -41,18 +41,18 @@ export class Governor {
   }
 }
 
-/** Saves from 20% down, and not on and off with a loose plug or a figure that wavers. */
+/** Saves below 20%, and not on and off with a loose plug or a figure that wavers. */
 export class Reserve {
   low = false;
   private since = -Infinity;
   judge(battery: { percent: number; charging: boolean } | null, now: number): boolean {
-    const low = !!battery && !battery.charging && battery.percent <= (this.low ? FULL_AGAIN : LOW_BATTERY);
+    const low = !!battery && !battery.charging && battery.percent < (this.low ? FULL_AGAIN : LOW_BATTERY);
     if (low !== this.low && (low || now - this.since > STAY_MS)) [this.low, this.since] = [low, now];
     return this.low;
   }
 }
 
-export const levelOf = (mode: Mode, felt: Level, low = false): Level => mode === "saver" ? 0 : mode === "balanced" ? 1 : mode === "quality" ? 2 : low ? 0 : felt;
+export const levelOf = (mode: Mode, felt: Level, low = false): Level => low || mode === "saver" ? 0 : mode === "balanced" ? 1 : mode === "quality" ? 2 : felt;
 
 /** The share of frames that took more than half as long again as the screen's own pace. */
 export function lateShare(times: number[]): number {
@@ -65,12 +65,24 @@ export function lateShare(times: number[]): number {
 const governor = new Governor(), reserve = new Reserve();
 let chosen: () => Mode = () => "auto";
 let battery: () => { percent: number; charging: boolean } | null = () => null;
+let allowed: () => boolean = () => true;
 /** Told from outside, so that this file can be tested alone. */
-export function readFrom(mode: typeof chosen, power: typeof battery) {
+export function readFrom(mode: typeof chosen, power: typeof battery, saves: typeof allowed) {
   chosen = mode;
   battery = power;
+  allowed = saves;
 }
-export const levelNow = (): Level => levelOf(chosen(), governor.level, reserve.judge(battery(), performance.now()));
+/** Low power: only on a machine with a battery, unplugged and nearly empty. */
+export const lowPower = (): boolean => reserve.judge(battery(), performance.now()) && allowed();
+export const levelNow = (): Level => levelOf(chosen(), governor.level, lowPower());
+
+/** Told by Steam as soon as its own battery reading changes. */
+const watchers = new Set<() => void>();
+export function watchPower(told: () => void): () => void {
+  watchers.add(told);
+  return () => void watchers.delete(told);
+}
+export const powerChanged = () => watchers.forEach((told) => told());
 
 /** The largest video this machine showed without losing pictures. */
 let roof = Infinity;

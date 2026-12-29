@@ -2,7 +2,7 @@ import { useUpdate } from "./notice";
 import { foundUpdate } from "./update";
 import { w } from "./words";
 // The top right corner in Aster's style: the eye, date, time, network and battery.
-import { GEAR, HOUSE, LENS, RISE, TRAY, TILES } from "./icons";
+import { GEAR, HOUSE, LENS, MUTED, RISE, SPEAKER, TRAY, TILES } from "./icons";
 import { findModuleExport, Navigation } from "@decky/ui";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { every } from "./front";
@@ -12,7 +12,8 @@ import { icon } from "./icons";
 import { chargeColour, flight, PAD_AT, padsOf, type Pad } from "./pads";
 import { PAD } from "./shapes";
 import { change, currentSettings, useSettings } from "./settings";
-import { batteryOf, networkOf, type Battery, type Network } from "./status";
+import { lowPower } from "./quality";
+import { batteryOf, needOf, networkOf, type Battery, type Network } from "./status";
 
 const steam = globalThis as any;
 const read = () => ({
@@ -43,12 +44,13 @@ function NetworkIcon({ network, focused, onPress }: { network: Network; focused:
   );
 }
 
-export type CornerButton = "eye" | "wifi" | "battery" | "update" | Going;
+export type CornerButton = "eye" | "wifi" | "battery" | "update" | "sound" | Going;
 export type Going = "home" | "library" | "search" | "downloads" | "settings";
 /** Under the clock: the places to go. */
 const PLACES = [["home", HOUSE], ["library", TILES], ["search", LENS], ["downloads", TRAY], ["settings", GEAR]] as const;
-/** The same with the way to a new version before them, while there is one. */
-export const cornerPlaces = (): (readonly ["update" | Going, ReactNode])[] => foundUpdate().at === "newer" ? [["update", RISE], ...PLACES] : [...PLACES];
+/** The same with the sound before them, and the way to a new version while there is one. */
+export const cornerPlaces = (): (readonly ["update" | "sound" | Going, ReactNode])[] =>
+  [...(foundUpdate().at === "newer" ? [["update", RISE] as const] : []), ["sound", currentSettings().muted ? MUTED : SPEAKER], ...PLACES];
 export const cornerButtons = (): CornerButton[] => ["eye", "wifi", ...(batteryOf(steam.SystemPowerStore) ? ["battery" as const] : [])];
 /** Left and right go through `top` and then the places below it, as one line. */
 export const besideCorner = (top: CornerButton[], at: CornerButton, step: number): CornerButton | undefined => {
@@ -65,14 +67,28 @@ export const openUpdate = () => {
   landing.onUpdate = true;
   openSettings();
 };
+export const toggleMute = () => change({ muted: !currentSettings().muted });
 export const togglePercent = () => change({ percent: !currentSettings().percent });
 
+const NEEDS = ["", " is-saving", " is-low", " is-low"], REMIND_MS = 60_000, START_MS = 5000;
+/** What the eye last told of, on whichever page that was. */
+let told: string | null = null;
+
 function BatteryIcon({ percent, charging, focused }: Battery & { focused: boolean }) {
-  const shown = useSettings().percent;
-  const tip = t(shown ? "hidePercent" : "showPercent");
+  const { percent: shown, calm } = useSettings(), need = needOf({ percent, charging }), [dim, setDim] = useState(false);
+  // One new picture a second, where a CSS animation would have the screen draw all the time.
+  useEffect(() => {
+    if (need < 3 || calm) return;
+    const rest = every(1000, () => setDim((old) => !old));
+    return () => {
+      rest();
+      setDim(false);
+    };
+  }, [need, calm]);
+  const tip = t(shown ? "hidePercent" : "showPercent"), saving = lowPower();
   return (
-  <span role="button" aria-label={`${percent}%, ${tip}`} onClick={togglePercent}
-    className={`corner-battery corner-button${focused ? " is-focused" : ""}${charging ? " is-charging" : percent <= 15 ? " is-low" : ""}`}>
+  <span role="button" aria-label={`${percent}%, ${saving ? `${w("lowPower")}, ` : ""}${tip}`} onClick={togglePercent}
+    className={`corner-battery corner-button${focused ? " is-focused" : ""}${charging ? " is-charging" : NEEDS[need]}${dim ? " is-dim" : ""}`}>
     <svg viewBox="0 0 34 18" aria-hidden="true">
       <rect x="1" y="1" width="28" height="16" rx="5" fill="none" stroke="currentColor" strokeWidth="1.8" opacity=".6" />
       <path d="M31.5 6.5v5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" opacity=".6" />
@@ -164,15 +180,24 @@ export function Corner({ at, onNetwork, place, onPlace }: { /** The focused butt
       return JSON.stringify(old) === JSON.stringify(next) ? old : next;
     }));
   }, []);
-  // Worried once when the network goes or the battery runs low, glad once when that is over.
-  const trouble = now.network.kind === "offline" ? "offline" : now.battery && !now.battery.charging && now.battery.percent <= 15 ? "worry" : null;
-  const before = useRef(trouble);
+  // Worried when the network goes and at each step down of the battery, again and again at its end; glad once when that is over.
+  const need = needOf(now.battery), trouble = now.network.kind === "offline" ? "offline" : need ? `worry${need}` : null;
   useEffect(() => {
-    if (before.current !== trouble) feel(trouble ?? "cheer");
-    before.current = trouble;
+    const tell = () => feel(trouble === "offline" ? trouble : trouble ? "worry" : "cheer");
+    // At the start the eye is still opening.
+    const first = trouble !== told && setTimeout(() => {
+      told = trouble;
+      tell();
+    }, told === null ? START_MS : 0);
+    const again = need === 3 && every(REMIND_MS, tell);
+    return () => {
+      clearTimeout(first || undefined);
+      again && again();
+    };
   }, [trouble]);
   const date = new Date(now.minute * 60_000), found = useUpdate();
-  const nameOf = (one: "update" | Going) => one === "update" ? `${w("update")} ${found.at === "newer" ? found.release.version : ""}` : t(one);
+  const { muted } = useSettings();
+  const nameOf = (one: "update" | "sound" | Going) => one === "sound" ? w(muted ? "unmute" : "mute") : one === "update" ? `${w("update")} ${found.at === "newer" ? found.release.version : ""}` : t(one);
   return (
     <div className="corner">
       <Pads pads={now.pads} active={now.active} />
@@ -182,7 +207,7 @@ export function Corner({ at, onNetwork, place, onPlace }: { /** The focused butt
       <span className="corner-time">{date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</span>
       <div className="corner-places">
         {cornerPlaces().map(([one, icon]) => (
-          <span key={one} role="button" aria-label={nameOf(one)} aria-current={one === place ? "page" : undefined} className={`corner-button corner-place${one === "update" ? " is-new" : ""}${one === place ? " is-here" : ""}${at === one ? " is-focused" : ""}`} onClick={() => one === "update" ? openUpdate() : onPlace(one)}>
+          <span key={one} role="button" aria-label={nameOf(one)} aria-current={one === place ? "page" : undefined} className={`corner-button corner-place${one === "update" ? " is-new" : one === "sound" && muted ? " is-muted" : ""}${one === place ? " is-here" : ""}${at === one ? " is-focused" : ""}`} onClick={() => one === "sound" ? toggleMute() : one === "update" ? openUpdate() : onPlace(one)}>
             {icon}
             {at === one && <span className="btn-tip">{nameOf(one)}</span>}
           </span>

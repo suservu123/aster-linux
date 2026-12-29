@@ -1,6 +1,6 @@
 // What ties one screen to the next. All of it runs on transform and opacity, and none of it holds input back.
 import { every, isSeen, watchSeen } from "./front";
-import { feelPace, LEVELS, levelNow } from "./quality";
+import { feelPace, LEVELS, levelNow, lowPower, watchPower } from "./quality";
 import { currentSettings, useSettings } from "./settings";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -73,9 +73,24 @@ export function fly(root: HTMLElement, selector: string) {
   image.animate([{ transformOrigin: "0 0", transform: `translate(${box.left - to.left}px, ${box.top - to.top}px) scale(${size})` }, { transformOrigin: "0 0", transform: "none" }], { duration: FLIGHT_MS, easing: EASE });
 }
 
+/** True while Aster saves the last of the battery. */
+export function useLowPower(): boolean {
+  const { lowPower: allowed } = useSettings(), [low, setLow] = useState(lowPower);
+  useEffect(() => {
+    const read = () => setLow(lowPower());
+    read();
+    const rest = every(30_000, read), unwatch = watchPower(read);
+    return () => {
+      rest();
+      unwatch();
+    };
+  }, [allowed]);
+  return low;
+}
+
 /** Classes for the root of a screen: how much may move, and how much glass there is. */
 export function useMood(root: { current: HTMLElement | null }): string {
-  const settings = useSettings();
+  const settings = useSettings(), low = useLowPower();
   const [level, setLevel] = useState(levelNow), [seen, setSeen] = useState(true);
   useEffect(() => {
     const doc = root.current!.ownerDocument, win = doc.defaultView!;
@@ -91,7 +106,7 @@ export function useMood(root: { current: HTMLElement | null }): string {
       doc.removeEventListener("vgp_ondirection", feel, true);
       doc.removeEventListener("keydown", feel, true);
     };
-  }, [settings.mode]);
+  }, [settings.mode, low]);
   const still = !!root.current && isCalm(root.current.ownerDocument.defaultView!);
-  return `${settings.calm || still ? " is-calm" : ""}${LEVELS[level].glass ? "" : " is-light"}${seen ? "" : " is-covered-up"}`;
+  return `${settings.calm || still || low ? " is-calm" : ""}${LEVELS[level].glass ? "" : " is-light"}${seen ? "" : " is-covered-up"}`;
 }

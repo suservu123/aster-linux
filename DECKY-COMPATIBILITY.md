@@ -1,9 +1,9 @@
 # Aster trên Decky Loader và Decky Reloaded
 
-Một mã nguồn, một file `aster-linux.zip`, dùng cho cả hai loader. **Chưa cài thử trên loader thật nào ở lần kiểm tra này** (máy làm việc là macOS, không có Steam Game Mode), nên không có mục nào ghi PASS REAL.
+Một mã nguồn, một file `aster-linux.zip`, dùng cho cả hai loader. Aster 0.8.1 đã được cài và chạy thật trên một máy Decky Reloaded (ảnh chụp của người dùng ngày 29/12/2026). Bản 0.8.2 dưới đây mới chỉ thử bằng bản giả lập trên macOS; Decky Loader chính thức chưa thử trên máy thật.
 
-- Ngày kiểm tra: 29/12/2026, Aster 0.8.1
-- SHA-256 của ZIP: `bf6efb6857f7b62c6ffa4b4be5032f14cfaccea2e87e7b5edd246d56dc71d5cd`
+- Ngày kiểm tra: 29/12/2026, Aster 0.8.3
+- SHA-256 của ZIP: `f401eff9effae08de232ad310a09e44f181ba6e8b86e9c82775b879f1a2a553d`
 
 | Loader đối chiếu | Phiên bản | Commit |
 |---|---|---|
@@ -23,11 +23,12 @@ Theo mã nguồn, bản Aster cũ đã gọi đúng API của cả hai loader; k
 
 - **API VERIFIED**: đã đối chiếu với mã nguồn loader.
 - **PASS MOCK**: đã chạy mô phỏng, dựng theo mã nguồn của từng loader.
+- **PASS REAL**: đã chạy trên máy thật.
 - **BLOCKED**: thiếu môi trường.
 
 | Chức năng | Decky Loader | Decky Reloaded |
 |---|---|---|
-| Install | API VERIFIED | API VERIFIED |
+| Install | API VERIFIED | PASS REAL (0.8.1) |
 | Home | API VERIFIED | API VERIFIED |
 | Library | API VERIFIED | API VERIFIED |
 | Downloads | API VERIFIED | API VERIFIED |

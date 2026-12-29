@@ -37,5 +37,7 @@ export const PAUSE = icon(<path d="M9 6v12M15 6v12" strokeWidth="3" />);
 export const SQUARE = icon(<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" />);
 export const PLAY = <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z" /></svg>;
 export const TRAY = icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />);
+export const SPEAKER = icon(<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />);
+export const MUTED = icon(<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5" />);
 export const RISE = icon(<path d="M12 16V5m0 0L7.5 9.500M12 5l4.500 4.500M5 20h14" />);
 export const GEAR = icon(<><path d="M18.8 10.4L21.3 10.5L21.3 13.5L18.8 13.6L17.9 15.7L19.6 17.5L17.5 19.6L15.7 17.9L13.6 18.8L13.5 21.3L10.5 21.3L10.4 18.8L8.3 17.9L6.5 19.6L4.4 17.5L6.1 15.7L5.2 13.6L2.7 13.5L2.7 10.5L5.2 10.4L6.1 8.3L4.4 6.5L6.5 4.4L8.3 6.1L10.4 5.2L10.5 2.7L13.5 2.7L13.6 5.2L15.7 6.1L17.5 4.4L19.6 6.5L17.9 8.3Z" /><circle cx="12" cy="12" r="2.9" /></>);

@@ -4,7 +4,7 @@ import { useFit } from "./useFit";
 import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { auroraCss } from "./auroraStyle";
-import { landing, besideCorner, Corner, cornerButtons, cornerPlaces, openUpdate, togglePercent, type CornerButton, type Going } from "./Corner";
+import { landing, besideCorner, Corner, cornerButtons, cornerPlaces, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
 import { Eye, lookAt, refuse } from "./Eye";
 import { fontCss } from "./font";
 import { Fallback, openHomeAt } from "./Home";
@@ -126,7 +126,7 @@ function Screen() {
     if (place === "downloads") Navigation.Navigate("/library/downloads");
     else openHomeAt(place);
   };
-  const pressCorner = (which: CornerButton) => which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : which === "update" ? openUpdate() : go(which);
+  const pressCorner = (which: CornerButton) => which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : which === "sound" ? toggleMute() : which === "update" ? openUpdate() : go(which);
   const enter = () => {
     // The page the player chose may not be there yet.
     if (side !== page) { setPage(side); setRow(0); }
@@ -222,7 +222,7 @@ function Screen() {
   return (
     <div ref={root} className={`aster-home is-settings${mood}`} data-theme={settings.theme} style={{ ...look, "--aurora": `url("${AURORA}")` } as CSSProperties}>
       <style>{fontCss}</style>
-      <style>{css + barsCss + auroraCss + labCss}</style>
+      <style>{css + barsCss() + auroraCss + labCss}</style>
       <div className="bg"><div className="aurora" /><div className="aurora-tint" /><div className="bg-grain" /></div>
       <Corner at={focused ? corner : null} onNetwork={openNetworkSettings} place="settings" onPlace={go} />
       <div role="button" aria-label={t("steamMenu")} className={`eye-button corner-button${focused && corner === "eye" ? " is-focused" : ""}`} onClick={() => pressCorner("eye")}>

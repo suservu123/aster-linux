@@ -10,6 +10,8 @@
   // Made ready ahead of its game: it runs unseen past YouTube's own button, then crawls.
   // Not paused, nor wound back when it is wanted: YouTube would show that button again.
   let early = false, waiting = false;
+  // Only heard: from its first second to its last.
+  let song = false;
   const tell = (state) => parent.postMessage({ aster: state, id: ids[at] }, "*");
   const fadeTo = (goal, ms, then) => {
     clearInterval(fade);
@@ -20,12 +22,15 @@
       if (p === 1) { clearInterval(fade); then?.(); }
     }, 50);
   };
-  const next = () => { if (ids.length) { at = (at + 1) % ids.length; turn++; player.loadVideoById(ids[at]); } };
+  let reached = 0, broke = 0, spot = -1, moved = Infinity;
+  /** On to the next one, or the end of the list. */
+  const skip = (why) => { tell(why); shown = waiting = false; clearInterval(fade); player.setVolume(0); moved = Infinity; if (++failed < ids.length) next(); else tell("failed"); };
+  const next = () => { reached = broke = 0; started = false; if (ids.length) { at = (at + 1) % ids.length; turn++; player.loadVideoById(ids[at]); } };
   const start = () => {
     if (!ready || !ids.length) return;
     const mine = ++turn;
     clearInterval(fade);
-    started = shown = waiting = false;
+    started = shown = waiting = false; reached = broke = 0;
     player.setVolume(0);
     if (silent || early) player.mute(); else player.unMute();
     player.setPlaybackRate(1);
@@ -49,8 +54,14 @@
   setInterval(() => {
     // Waiting for long, it starts over, so that its game still finds the beginning.
     if (waiting && player.getCurrentTime() > 10) start();
-    if (!shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
-    const left = player.getDuration() - player.getCurrentTime();
+    // Stood still for long without being told to: YouTube sends nothing more. Before its beginning it may be showing an advertisement.
+    const now = player?.getCurrentTime?.() ?? -1;
+    if (now !== spot || held || waiting || !ids.length || !ready) { spot = now; moved = performance.now(); }
+    else if (performance.now() - moved > (started ? 12000 : 45000)) skip("stuck");
+    if (song && shown) reached = player.getCurrentTime() || reached;
+    if (song || !shown || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+    reached = player.getCurrentTime();
+    const left = player.getDuration() - reached;
     // Over the last 5 to 20 seconds YouTube lays pictures of other videos, which nothing turns off: on to the next one before them.
     if (left > 0 && left < Math.max(1.4, Math.min(20, player.getDuration() * 0.2))) {
       const mine = turn;
@@ -68,26 +79,39 @@
             started = true; failed = 0;
             player.unloadModule("captions");
             // YouTube draws its own button over the first seconds: they pass unseen.
-            unseen();
+            // Ready ahead of its time, a song waits at its beginning; nobody sees YouTube's button here.
+            if (song && early) { waiting = true; player.pauseVideo(); tell("ready"); }
+            else if (song) appear();
+            else unseen();
           }
           // Waiting for data in the middle of a video: the network is too slow for this quality.
           if (data === YT.PlayerState.BUFFERING && shown) tell("stalled");
-          if (data === YT.PlayerState.ENDED) { shown = false; const mine = turn; setTimeout(() => mine === turn && next(), 800); }
+          if (data === YT.PlayerState.ENDED) { if (song) tell("ended"); shown = false; const mine = turn; setTimeout(() => mine === turn && next(), 800); }
         },
         // Some videos may not be shown outside YouTube.
-        onError: ({ data }) => (tell(`error ${data}`), ++failed < ids.length ? next() : tell("failed")),
+        onError: ({ data }) => {
+          // It ran and then broke: on from there, as long as it gets further each time.
+          if (data === 5 && started && !held && ids.length && reached > broke + 5) {
+            broke = reached; shown = waiting = false; turn++;
+            tell("again");
+            clearInterval(fade);
+            player.setVolume(0);
+            return player.loadVideoById({ videoId: ids[at], startSeconds: Math.max(0, reached - 1) });
+          }
+          skip(`error ${data}`);
+        },
       },
     });
   }
   // Orders come from Steam's hidden window, where plugins run, not from the one this page is shown in: `source` is not `parent`.
   addEventListener("message", ({ origin, data }) => {
     if (origin === "https://www.youtube.com") return;
-    if (data?.load) { ids = data.load; silent = data.silent; loud = data.volume; early = !!data.early; at = failed = 0; held = false; return start(); }
+    if (data?.load) { ids = data.load; silent = data.silent; loud = data.volume; early = !!data.early; song = !!data.song; at = failed = 0; held = false; return start(); }
     // Its game has come: on from where it waits, or as any other if it is not that far yet.
     if (data?.begin) {
       early = held = false; silent = data.silent; loud = data.volume;
       if (!silent && ready) player.unMute();
-      if (waiting) { waiting = false; player.setPlaybackRate(1); appear(); }
+      if (waiting) { waiting = false; player.setPlaybackRate(1); if (song) player.playVideo(); else appear(); }
       return;
     }
     if (data?.volume !== undefined) { loud = data.volume; if (shown) fadeTo(loud, 100); return; }

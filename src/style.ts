@@ -2,14 +2,27 @@
 // one here, so --aster-r stands in for Aster's rem: unit.ts.
 // Every variable needs the prefix: Steam registers short names with a type, such as --r as an <angle>.
 import { fitCss } from "./fit";
+import { fullHeightMenu } from "./screens";
+import { mainDocument } from "./steam";
 import { low, narrow, rem, round, THIN, TINY, txt, UNIT } from "./unit";
 export { rem, round, txt };
 
 /** For the Home alone, not the launch effect, which is always mounted: Steam's bottom bar gives its room to the picture, and .corner stands in for its icons. */
-export const barsCss = `
+export const barsCss = () => `
 /* Aster's corner stands in for Steam's header, search included. */
 #Footer, #header { display: none !important; }
+${menuRule()}
 `;
+let menuCss = "", sheetsRead = 0;
+/** Looked for again only when Steam has brought more styles: it has thousands of rules. */
+const menuRule = () => {
+  const sheets = mainDocument()?.styleSheets;
+  if (!menuCss && sheets && sheets.length !== sheetsRead) {
+    sheetsRead = sheets.length;
+    menuCss = fullHeightMenu(sheets as any);
+  }
+  return menuCss;
+};
 
 export const css = `
 .aster-home, .aster-launch {
@@ -73,6 +86,10 @@ export const css = `
 .aster-home .corner-level { fill: currentColor; }
 .aster-home .is-charging .corner-level { fill: var(--aster-accent); }
 .aster-home .is-low .corner-level { fill: #ff5d52; }
+.aster-home .is-saving .corner-level { fill: #ffd23f; }
+.aster-home:not(:has(.eye.is-asleep)) .corner-battery.is-dim svg { opacity: .25; }
+.aster-home .corner-battery.is-low svg { transition: none !important; }
+.aster-home .corner-place.is-muted { color: #ff8a80; }
 .aster-home .corner-bolt { fill: #fff; stroke: #0b0b0c; stroke-width: 1.4; paint-order: stroke; }
 .aster-home .corner-pad { display: flex; align-items: center; gap: ${rem(0.9)}; transition: opacity .3s ease, transform .3s ease; }
 .aster-home .corner-pad.is-away { opacity: 0; transform: translateX(${rem(-1)}); pointer-events: none; }
@@ -143,6 +160,9 @@ export const css = `
 /* The whole element, not a part of the drawing: that costs the processor nothing. */
 .aster-home .eye.is-held:not(.is-field) { animation: aster-eye-breathe 3.6s ease-in-out infinite; }
 .aster-home .is-asleep .eye-face { animation: aster-eye-breathe 4.5s ease-in-out infinite; }
+/* Whatever moves for ever keeps the screen from its lowest refresh rate, and that costs battery. */
+.aster-home .eye.is-still :is(.eye-face, .eye-note), .aster-home:has(.eye.is-still) .load-fill::after { animation-play-state: paused; }
+.aster-home .eye.is-still .eye-ring, .aster-home:has(.eye.is-still) .load-fill { transition: none; }
 @keyframes aster-eye-breathe { 50% { transform: translateY(4%) scale(1.05, .95); } }
 .aster-home .eye-note.eye-snore { fill: none; stroke-width: 3; stroke-linecap: round; color: #cdd6ff; animation-duration: 4.5s; }
 .aster-home .is-near .eye-face { animation: aster-eye-dance 1s ease-in-out infinite; }
@@ -245,6 +265,7 @@ export const css = `
   border: 0; pointer-events: none; opacity: 0; transition: opacity 1.1s cubic-bezier(.45, 0, .25, 1);
 }
 .aster-home iframe.youtube.is-shown { opacity: 1; }
+.aster-home iframe.song { display: none; }
 .aster-home .viewer { position: absolute; inset: 0; background: rgb(0 0 0 / .94); animation: aster-fade-in var(--aster-t-pop) ease both; }
 .aster-home .viewer > * { animation: aster-grow var(--aster-t-pop) var(--aster-rail) both; }
 /* See motion.tsx. */

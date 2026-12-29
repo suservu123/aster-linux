@@ -35,4 +35,14 @@ test("the YouTube player obeys Steam's hidden window, which is not its parent, a
   assert.equal(told.at(-1).aster, "ending");
   later.at(-1)!();
   assert.deepEqual(played, ["first", "second", "first"]);
+  // It breaks in the middle: the next one passes its first seconds unseen again.
+  events.onStateChange({ data: 1 });
+  later.at(-1)!();
+  events.onError({ data: 150 });
+  assert.equal(played.at(-1), "second");
+  told.length = 0;
+  events.onStateChange({ data: 1 });
+  assert.deepEqual(told, [], "not shown before YouTube's own signs are gone");
+  later.at(-1)!();
+  assert.equal(told.at(-1).aster, "playing");
 });

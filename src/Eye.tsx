@@ -1,6 +1,9 @@
 // The Steam Deck's mark as an eye: its dot looks where the stick, the mouse or the selection goes, then back at the player. The mark is Valve's.
 import { currentSettings, useSettings } from "./settings";
 import { isSeen, watchSeen } from "./front";
+import { lowPower } from "./quality";
+import { batteryOf } from "./status";
+import { sleepTrailers } from "./trailer";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { colourLoop } from "./colours";
 import type { Download } from "./downloads";
@@ -53,6 +56,11 @@ const SETTLE_MS = 220;
 const REST_MS = 4000;
 const RELAX_MS = 420;
 const DROWSY_MS = 90_000;
+/** Asleep at least this long before it is a still picture. */
+const STILL_MS = 12_000;
+/** On the battery it falls asleep this many times sooner. */
+const TIRED = 3, SPENT = 6;
+const onBattery = () => batteryOf((globalThis as any).SystemPowerStore)?.charging === false;
 const ASLEEP_MS = 150_000;
 
 /** From here on a download is almost there, and the eye dances. */
@@ -238,6 +246,8 @@ export function Eye({ load: loading, images, colours: given }: {
       eye.classList.toggle("is-drowsy", depth > 0);
       eye.classList.toggle("is-asleep", depth > 1);
       setAsleep(depth > 1);
+      eye.classList.remove("is-still");
+      sleepTrailers(depth > 1);
     };
     /** The player is here: caught sleeping, it starts. */
     const wake = () => {
@@ -348,9 +358,11 @@ export function Eye({ load: loading, images, colours: given }: {
     let sticks: ReturnType<typeof hearSticks>;
     let timer: ReturnType<typeof setTimeout>;
     const idle = () => {
-      const now = performance.now(), quiet = now - touched;
+      const now = performance.now(), quiet = (now - touched) * (lowPower() ? SPENT : onBattery() ? TIRED : 1);
       if (held && held !== "field" && quiet > DROWSY_MS) toEye(BLEND_MS);
       if (now > busyUntil) doze(quiet > ASLEEP_MS ? 2 : quiet > DROWSY_MS ? 1 : 0);
+      // With the last trailer over all stays as it is, a picture: only then may the screen go down to its lowest refresh rate.
+      if (sleep > 1 && quiet > ASLEEP_MS + STILL_MS) eye.classList.toggle("is-still", !doc.querySelector(".film.is-shown, .youtube.is-shown"));
       const { blinks, idle: lively } = currentSettings(), { wait, far: wide, often } = person();
       if (blinks) blink();
       // Now and then twice, as people do.
@@ -375,6 +387,7 @@ export function Eye({ load: loading, images, colours: given }: {
     return () => {
       eyes.splice(eyes.indexOf(mine), 1);
       eyeNow = eyes[eyes.length - 1] ?? null;
+      sleepTrailers(false);
       clearTimeout(settling);
       clearTimeout(dizzying);
       clearTimeout(hello);

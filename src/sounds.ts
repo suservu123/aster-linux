@@ -111,7 +111,7 @@ export function sound(name: Name, x = 0, y = 0) {
   }
   next = { name, x, y };
   setTimeout(async () => {
-    const wanted = next!, asked = performance.now(), level = currentSettings().clicks / 100;
+    const wanted = next!, asked = performance.now(), level = currentSettings().muted ? 0 : currentSettings().clicks / 100;
     next = undefined;
     if (!level) return;
     try {

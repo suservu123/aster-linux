@@ -34,3 +34,11 @@ test("a slow screen is not taken for a slow chip", () => {
   assert.equal(isBehind(120, 240, 4, 30), false);
   assert.equal(isBehind(120, 240, 4, 144), true);
 });
+
+test("a tint in the shadows is noticed, and sharper edges are not one", async () => {
+  const { isTinted, tones } = await import("../src/upscale.ts"), picture = (shadow: number[]) => [...shadow, 255, 200, 200, 200, 255];
+  const green = tones(picture([30, 50, 30]));
+  assert.deepEqual(green, [30, 50, 30, 200, 200, 200]);
+  assert.ok(isTinted(green, tones(picture([42, 44, 32]))));
+  assert.ok(!isTinted(green, tones(picture([32, 51, 29]))));
+});

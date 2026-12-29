@@ -45,6 +45,26 @@ export function parseDuration(value: string | undefined): number {
 const attr = (source: string, name: string) => new RegExp('(?:^|\\s)' + name + '="([^"]*)"').exec(source)?.[1];
 
 /** Primeira variante de vídeo (ou de áudio) do manifesto, limitada a `maxSeconds` de duração. */
+/** Tries again when the network trips, waiting a little longer each time. What the server says it does not have is not asked for twice. */
+export async function patiently<T>(ask: (signal: AbortSignal) => Promise<T>, signal: AbortSignal, waits = [500, 1500, 4000], limit = 20_000): Promise<T> {
+  for (let round = 0; ; round++) {
+    const one = new AbortController(), stop = () => one.abort(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    const timer = setTimeout(() => one.abort(new Error("too slow")), limit);
+    try {
+      return await ask(one.signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (round >= waits.length || /^4\d\d /.test((error as Error)?.message ?? "")) throw error;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+    }
+    await new Promise((done) => setTimeout(done, waits[round]));
+    signal.throwIfAborted();
+  }
+}
+
 export function planClip(mpdUrl: string, mpd: string, maxSeconds: number, kind: "video" | "audio" = "video", /** The tallest wanted; the smallest there is when all are taller. */ tallest = Infinity): ClipPlan | null {
   if (!isSteamCdn(mpdUrl)) return null;
   const set = new RegExp(`<AdaptationSet\\b[^>]*contentType="${kind}"[^>]*>([\\s\\S]*?)</AdaptationSet>`).exec(mpd)?.[1];

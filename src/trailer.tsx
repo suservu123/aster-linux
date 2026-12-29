@@ -3,19 +3,21 @@ import { every, isSeen, watchSeen } from "./front";
 import { asking, note } from "./log";
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import type { Game } from "./steam";
-import { get, isKnown, loadInfo, loadTrailers, type SteamWindow } from "./store";
+import { findSongs, get, isKnown, loadInfo, loadTrailers, type SteamWindow } from "./store";
 import type { Media } from "./storeInfo";
 import { isTooHeavy } from "./machine";
 import { LEVELS, levelNow, tooHeavy, videoLines } from "./quality";
 import { currentSettings, useSettings } from "./settings";
 import { systemVolume, watchVolume } from "./loudness";
 import { enterHall, leaveHall, tuneHall, liftNow } from "./cinema";
-import { deal, planClip } from "./trailers";
+import { deal, patiently, planClip } from "./trailers";
 import { upscale } from "./upscale";
 
 /** Long enough to run along the shelf without asking for every game's trailer. */
 const DWELL_MS = 150;
-const loudness = () => currentSettings().volume / 100;
+/** From 0 to 100; muted counts as 0. */
+const volumeNow = () => currentSettings().muted ? 0 : currentSettings().volume;
+const loudness = () => volumeNow() / 100;
 /** How far to load ahead: a trailer left early should not have been downloaded whole. */
 const AHEAD_SECONDS = 20;
 /** What was played is dropped once it is this far behind. */
@@ -23,6 +25,8 @@ const BEHIND_SECONDS = 10;
 /** How long a game's own art stands before its trailer comes up through it, and between two trailers. */
 const STILL_MS = 600;
 const BETWEEN_MS = 1200;
+/** How long the last trailer has been on before its music is made ready. */
+const SONG_MS = 10_000;
 /** The game now on loads first. */
 const EARLY_MS = 500;
 const FADE_SECONDS = 1.1;
@@ -76,19 +80,24 @@ async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, so
   video.src = source;
   await once(media, "sourceopen", signal).finally(() => win.URL.revokeObjectURL(source));
   const tracks = [picture, ...(audio ? [audio] : [])].map((plan) => ({ plan, buffer: media.addSourceBuffer(plan.mime) }));
+  let lost: unknown;
   await Promise.all(tracks.map(async ({ plan, buffer }) => {
     const pieces = [plan.init, ...plan.chunks];
     for (const [i, piece] of pieces.entries()) {
       while (buffer.buffered.length && buffer.buffered.end(buffer.buffered.length - 1) - video.currentTime > AHEAD_SECONDS) {
         await once(video, "timeupdate", signal);
       }
+      if (lost) return;
       let data: ArrayBuffer;
       try {
-        data = await (await get(win, piece, signal)).arrayBuffer();
+        data = await patiently(async (one) => (await get(win, piece, one)).arrayBuffer(), signal);
       } catch (error) {
         // The last piece is counted from the rounded length, and may not exist.
         if (i === pieces.length - 1 && !signal.aborted) break;
-        throw error;
+        signal.throwIfAborted();
+        // What is here already is still shown.
+        lost = error;
+        return;
       }
       signal.throwIfAborted();
       const added = once(buffer, "updateend", signal);
@@ -102,6 +111,18 @@ async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, so
       }
     }
   }));
+  if (lost) {
+    const ends = tracks.map(({ buffer }) => buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : 0), end = Math.min(...ends);
+    if (end - video.currentTime < 1) throw lost;
+    note("trailer cut short", lost);
+    // Picture and sound end together.
+    for (const [i, { buffer }] of tracks.entries()) {
+      if (ends[i] - end < 0.05) continue;
+      const cut = once(buffer, "updateend", signal);
+      buffer.remove(end, Infinity);
+      await cut;
+    }
+  }
   media.endOfStream();
 }
 
@@ -110,7 +131,7 @@ const seen = new Set<string>();
 const mark = (trailer: string) => void (seen.delete(trailer), seen.add(trailer));
 
 /** `stage`: where one YouTube player is kept for every game, since opening one takes seconds. */
-interface Playlist { stage?: HTMLElement; id?: number; find: (signal: AbortSignal) => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number }
+interface Playlist { stage?: HTMLElement; id?: number; find: (signal: AbortSignal) => Promise<Media[] | undefined>; sound: boolean; wait: number; still: number; /** Set, each trailer plays once; then its music. */ game?: Game }
 
 let turns = 0;
 
@@ -250,16 +271,48 @@ export function useFoundTrailers(root: RefObject<HTMLElement | null>, games: Gam
   }, [ids, on]);
 }
 
-/** Plays trailers one after the other in a random order, over and over, in `host` until the returned function is called. */
-function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Playlist): () => void {
+/** Plays trailers one after the other in a random order, in `host` until the returned function is called. */
+function playIn(host: HTMLElement, { stage, id, find, sound, wait, still, game }: Playlist): () => void {
   const doc = host.ownerDocument;
   const win = doc.defaultView!;
   let stop = () => {};
 
+  let song: { begin: () => void; end: () => void } | undefined, soon: ReturnType<typeof setTimeout> | undefined;
+  /** Finds the game's music and has its player wait at the first second. */
+  const readySong = (signal: AbortSignal) => {
+    if (!game || song || held || signal.aborted || !currentSettings().music) return;
+    const music = new AbortController();
+    const end = () => { song = undefined; music.abort(); };
+    song = { begin: openSong(host, game, music.signal), end };
+    signal.addEventListener("abort", end, { once: true });
+  };
+  /** The last trailer is on: its music next, once the trailer itself has had the network. */
+  const lastIsOn = (signal: AbortSignal, roomy: () => boolean) => {
+    clearTimeout(soon);
+    const look = () => { if (roomy()) readySong(signal); else soon = setTimeout(look, 3000); };
+    soon = setTimeout(look, SONG_MS);
+  };
+  /** The art alone, with the game's music. `more` goes on with the trailers left, once someone is back. */
+  const settle = (signal: AbortSignal, more?: () => void) => {
+    if (!game || signal.aborted) return;
+    clearTimeout(soon);
+    readySong(signal);
+    song?.begin();
+    if (!more) return;
+    const wake = () => {
+      sleepers.delete(wake);
+      song?.end();
+      more();
+    };
+    sleepers.add(wake);
+    signal.addEventListener("abort", () => sleepers.delete(wake), { once: true });
+  };
+
   const playSteam = (urls: string[], signal: AbortSignal, from: number) => {
-    let failed = 0;
+    let failed = 0, left = urls;
     const play = async (notBefore: number) => {
-      const [url] = deal(urls, seen);
+      const [url] = deal(left, seen);
+      if (game) left = left.filter((other) => other !== url);
       mark(url);
       // The video and its sharper copy fade as one.
       const film = doc.createElement("div");
@@ -285,15 +338,30 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
       };
       signal.addEventListener("abort", gone, { once: true });
       const next = () => {
-        void play(performance.now() + BETWEEN_MS);
+        const go = () => void play(performance.now() + BETWEEN_MS);
+        if (!left.length) settle(signal);
+        else if (game && asleep) settle(signal, go);
+        else go();
       };
       video.muted = !sound;
       video.volume = 0;
       video.playsInline = true;
       video.disablePictureInPicture = true;
+      // It ran dry: the network is too slow for this size, so the next trailers are smaller.
+      let dry: ReturnType<typeof setTimeout> | undefined;
+      video.onwaiting = () => {
+        clearTimeout(dry);
+        if (video.currentTime > 1) dry = setTimeout(() => {
+          if (over.signal.aborted || held || video.readyState > 2) return;
+          note(`network too slow for ${video.videoHeight} lines`);
+          tooHeavy(video.videoHeight);
+        }, 1000);
+      };
       let sharpened = false, judged = false, before = [0, 0];
       video.onplaying = () => {
         failed = 0;
+        // The music must not take the network from a trailer that is only just keeping up.
+        if (game && !left.length) lastIsOn(signal, () => video.buffered.length > 0 && video.buffered.end(video.buffered.length - 1) - video.currentTime > 10);
         if (!sharpened && currentSettings().sharpen && LEVELS[levelNow()].sharpen) upscale(video, over.signal, currentSettings().filter === "auto" ? !LEVELS[levelNow()].fine : currentSettings().filter === "s", currentSettings().filter === "m");
         sharpened = true;
         if (sound) enterHall(video);
@@ -301,7 +369,7 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
       };
       // Out before the end, so that the last picture never just disappears.
       video.ontimeupdate = () => {
-        const left = video.duration - video.currentTime;
+        const rest = video.duration - video.currentTime;
         // Judged once, and late enough that a filter too slow for this chip has already gone.
         if (!judged && video.currentTime > 6) {
           judged = true;
@@ -311,11 +379,15 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
             tooHeavy(video.videoHeight);
           }
         } else if (!before[1] && video.currentTime > 3.2) before = [video.getVideoPlaybackQuality?.().droppedVideoFrames ?? 0, video.getVideoPlaybackQuality?.().totalVideoFrames ?? 0];
-        if (video.currentTime > 2 && left > 0 && left < FADE_SECONDS && film.classList.contains("is-shown")) show(false);
+        if (video.currentTime > 2 && rest > 0 && rest < FADE_SECONDS && film.classList.contains("is-shown")) {
+          show(false);
+          // One fades into the other.
+          if (!left.length) song?.begin();
+        }
       };
       video.onended = () => {
         // A long trailer's beginning may have been dropped from the buffer: load it again then.
-        if (urls.length === 1 && video.buffered.length && video.buffered.start(0) < 0.5) {
+        if (!game && urls.length === 1 && video.buffered.length && video.buffered.start(0) < 0.5) {
           video.currentTime = 0;
           waiting = setTimeout(() => { if (!held) video.play().catch(() => {}); }, BETWEEN_MS);
           return;
@@ -342,7 +414,7 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
         if (over.signal.aborted) return;
         note("trailer stopped", error);
         gone();
-        if (++failed < urls.length) next();
+        if (++failed < urls.length || !left.length) next();
       }
     };
     void play(from);
@@ -374,6 +446,9 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
     let size = WIDTHS.length - 1;
     const fit = () => fitPlayer(frame, host, size);
     fit();
+    const how = { silent: !sound, volume: volumeNow() };
+    const done = new Set<string>();
+    let ending: ReturnType<typeof setTimeout> | undefined;
     const listen = ({ source, data }: MessageEvent) => {
       if (source !== frame.contentWindow || !data?.aster) return;
       note(`YouTube ${data.id ?? ""} ${data.aster}`);
@@ -393,10 +468,23 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
         youtubeLimit = "network";
         fit();
       }
-      if (data.aster === "ending" || data.aster === "failed") frame.classList.remove("is-shown");
+      if (/^(ending|again|failed|stuck|error)/.test(data.aster)) frame.classList.remove("is-shown");
+      if (!game || held) return;
+      if (data.aster === "playing" || /^(error|stuck)/.test(data.aster)) done.add(data.id);
+      const left = ids.filter((one) => !done.has(one));
+      if (data.aster === "playing" && !left.length) lastIsOn(signal, () => youtubeLimit !== "network");
+      // Faded out, and just before the player goes on by itself.
+      if (data.aster === "failed" || (data.aster === "ending" && (asleep || !left.length))) {
+        if (!left.length) song?.begin();
+        clearTimeout(ending);
+        ending = setTimeout(() => {
+          if (signal.aborted || held) return;
+          post(frame, "stop");
+          settle(signal, left.length && data.aster !== "failed" ? () => post(frame, { load: deal(left, seen), ...how }) : undefined);
+        }, 1000);
+      }
     };
     win.addEventListener("message", listen);
-    const how = { silent: !sound, volume: currentSettings().volume };
     whenReady(frame, () => post(frame, loaded ? { begin: true, ...how } : { load: deal(ids, seen), ...how }), signal);
     signal.addEventListener("abort", () => {
       win.removeEventListener("message", listen);
@@ -423,13 +511,14 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
         else if (ids.length) {
           note(`YouTube ${ids[0]} asked to play, ${ids.length} found`);
           void playYouTube(ids, abort.signal);
-        }
+        } else settle(abort.signal);
       } catch (error) {
         note("no trailer", error);
       }
     }, wait);
     stop = () => {
       clearTimeout(timer);
+      clearTimeout(soon);
       abort.abort();
       stop = () => {};
     };
@@ -461,6 +550,54 @@ export function menuOpen(root: ParentNode, open: boolean) {
   else if (!held) tellTrailers(root, "play");
 }
 
+/** Nobody is watching: the trailer now on is the last until someone is back. */
+let asleep = false;
+const sleepers = new Set<() => void>();
+export function sleepTrailers(sleeps: boolean) {
+  if (sleeps === asleep) return;
+  asleep = sleeps;
+  if (!asleep) [...sleepers].forEach((wake) => wake());
+}
+
+/** Opens the game's music from YouTube, silent until the returned function is called. While nobody is there it ends with the song. */
+function openSong(host: HTMLElement, game: Game, signal: AbortSignal): () => void {
+  let begin = () => { early = false; }, early = true;
+  const open = async () => {
+    const load = await findSongs(game);
+    if (signal.aborted || !load.length || !isSeen(host.ownerDocument)) return;
+    const win = host.ownerDocument.defaultView!, frame = openPlayer(host);
+    // Heard, not seen: a hidden frame draws nothing, so the screen may rest.
+    frame.className = "song";
+    let over = false;
+    const start = () => { over = false; post(frame, { load, song: true, early, volume: volumeNow() }); };
+    const again = () => { if (over) start(); };
+    begin = () => {
+      if (!early) return;
+      early = false;
+      if (frame.dataset.ready) post(frame, { begin: true, volume: volumeNow() });
+    };
+    const listen = ({ source, data }: MessageEvent) => {
+      if (source !== frame.contentWindow || !data?.aster) return;
+      note(`song ${data.id ?? ""} ${data.aster}`);
+      if (data.aster === "playing" && held) post(frame, "pause");
+      if (data.aster !== "ended" || !asleep) return;
+      over = true;
+      post(frame, "stop");
+    };
+    win.addEventListener("message", listen);
+    sleepers.add(again);
+    signal.addEventListener("abort", () => {
+      sleepers.delete(again);
+      win.removeEventListener("message", listen);
+      post(frame, "mute");
+      setTimeout(() => frame.remove(), isSeen(host.ownerDocument) ? 450 : 0);
+    }, { once: true });
+    whenReady(frame, start, signal);
+  };
+  open().catch((error) => note("no game music", error));
+  return () => begin();
+}
+
 /** Tells every trailer under `root` to go quiet, wait, or go on. */
 export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") {
   root.querySelectorAll("video").forEach((video) => {
@@ -468,7 +605,7 @@ export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") 
     else if (what === "pause") video.pause();
     else if (!video.ended) video.play().catch(() => {});
   });
-  root.querySelectorAll<HTMLIFrameElement>("iframe.youtube").forEach((frame) => frame.contentWindow?.postMessage(what, "*"));
+  root.querySelectorAll<HTMLIFrameElement>("iframe.youtube, iframe.song").forEach((frame) => frame.contentWindow?.postMessage(what, "*"));
 }
 
 const reach = asking(callable<[string, number, number, number], string>("shape_youtube"));
@@ -493,18 +630,18 @@ function shapeYouTube(doc: Document) {
   })();
 }
 
-/** The volume was changed: heard at once in whatever plays under `root`. */
-function setLoudness(root: ParentNode) {
-  root.querySelectorAll<HTMLVideoElement>(".film.is-shown video").forEach((video) => fadeVolume(video, loudness(), 100));
-  root.querySelectorAll<HTMLIFrameElement>("iframe.youtube").forEach((frame) => frame.contentWindow?.postMessage({ volume: currentSettings().volume }, "*"));
+/** The volume was changed: heard at once in whatever plays under `root`, in the music also when trailers are silent. */
+function setLoudness(root: ParentNode, trailers: boolean) {
+  if (trailers) root.querySelectorAll<HTMLVideoElement>(".film.is-shown video").forEach((video) => fadeVolume(video, loudness(), 100));
+  root.querySelectorAll<HTMLIFrameElement>(trailers ? "iframe.youtube, iframe.song" : "iframe.song").forEach((frame) => frame.contentWindow?.postMessage({ volume: volumeNow() }, "*"));
 }
 
 /** The game's own trailers, behind the Home. */
 export function Trailer({ game, sound, youtube, leaving, stage }: { game: Game; sound: boolean; youtube: boolean; leaving: boolean; stage: RefObject<HTMLDivElement | null> }) {
-  const host = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null), { music } = useSettings();
   useEffect(() => playIn(host.current!, {
-    stage: stage.current!, id: game.id, find: (signal) => loadTrailers(host.current!.ownerDocument.defaultView!, game, youtube, signal), sound, wait: DWELL_MS + currentSettings().wait * 1000, still: STILL_MS,
-  }), [game.id, sound, youtube]);
+    stage: stage.current!, id: game.id, game, find: (signal) => loadTrailers(host.current!.ownerDocument.defaultView!, game, youtube, signal), sound, wait: DWELL_MS + currentSettings().wait * 1000, still: STILL_MS,
+  }), [game.id, sound, youtube, music]);
   // It keeps moving while the next game's art covers it, but only one trailer is heard.
   useEffect(() => {
     if (leaving) tellTrailers(host.current!, "mute");
@@ -515,10 +652,10 @@ export function Trailer({ game, sound, youtube, leaving, stage }: { game: Game; 
 
 /** What is changed about the sound is heard at once in the videos now on. */
 function useSound(host: RefObject<HTMLDivElement | null>, on: boolean, all = ".viewer-movie") {
-  const { volume, audio, loudness } = useSettings(), system = useSyncExternalStore(watchVolume, systemVolume);
+  const { volume, muted, audio, loudness } = useSettings(), system = useSyncExternalStore(watchVolume, systemVolume);
   useEffect(() => {
-    if (on) setLoudness(host.current!.closest(all) ?? host.current!);
-  }, [volume]);
+    setLoudness(host.current!.closest(all) ?? host.current!, on);
+  }, [volume, muted]);
   useEffect(() => {
     if (!on) return;
     tuneHall(host.current!.querySelectorAll<HTMLVideoElement>(".film.is-shown video"));

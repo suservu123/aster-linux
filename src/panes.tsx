@@ -6,12 +6,12 @@ import { hearSample, liftNow } from "./cinema";
 import { systemVolume, watchVolume } from "./loudness";
 import { loadInfo } from "./store";
 import type { Media } from "./storeInfo";
-import { Movie } from "./trailer";
+import { Movie, youtubeLimit } from "./trailer";
 import { cheer, Eye, feel } from "./Eye";
 import { readDrives, type Drive } from "./drives";
 import { diskSize } from "./format";
 import { coverOf, openHomeAt, useColours } from "./Home";
-import { locale } from "./i18n";
+import { locale, t } from "./i18n";
 import { replayIntro } from "./intro";
 import { callable } from "@decky/api";
 import { asking, lines, note, reason } from "./log";
@@ -20,14 +20,14 @@ import { PEOPLE, type MoodName, type Person } from "./moods";
 import { chargeColour, padsOf } from "./pads";
 import { kindOf, PadStage, type PadKind } from "./PadStage";
 import { INPUTS } from "./input";
-import { SCREENS } from "./machine";
+import { partsOf, SCREENS } from "./machine";
 import { levelNow, MODES } from "./quality";
 import { machineText } from "./screen";
 import type { Row } from "./rows";
 import { showText, updateNow, useUpdate } from "./notice";
 import { lookForUpdate } from "./update";
 import { version } from "./version";
-import { AUDIOS, LIFTS, change, defaults, FILTERS, RANGES, useSettings, type Settings } from "./settings";
+import { AUDIOS, LIFTS, change, defaults, EYES, FILTERS, RANGES, useSettings, type Settings } from "./settings";
 import { sound as play } from "./sounds";
 import { gameById, openNetworkSettings, readShelf } from "./steam";
 import { loadScene, type Scene } from "./scene";
@@ -173,7 +173,7 @@ function BigEye({ load, colours }: { load?: any; colours: string[] }) {
 }
 
 function Companion({ inArt, enterArt }: Shared): Pane {
-  const { settings, toggle, slider } = useRows(), host = useRef<HTMLDivElement>(null);
+  const { settings, toggle, slider, choice } = useRows(), host = useRef<HTMLDivElement>(null);
   const [game] = useState(() => readShelf()[0]), colours = useColours(game, host);
   const [face, setFace] = useState(0), [done, setDone] = useState<number | null>(null);
   useEffect(() => {
@@ -206,6 +206,7 @@ function Companion({ inArt, enterArt }: Shared): Pane {
       slider("mood", "mood", undefined, undefined, quiet), slider("blinks", "blinks"),
       toggle("idle", "idle", "idleNote"), toggle("loads", "loads", "loadsNote"),
       { kind: "press", id: "loadsTry", label: w("loadsTry"), off: !settings.loads || done !== null, run: () => setDone(0) },
+      choice("eye", "expressions", EYES, ["allMoods", "looksOnly", "quietEye"]),
       toggle("genres", "genres", undefined, quiet), toggle("mouse", "mouse"), toggle("sticks", "sticks"),
     ],
     steer: (step) => {
@@ -318,7 +319,7 @@ function Trailers({ inArt, enterArt }: Shared): Pane {
   };
   const off = !settings.trailers, dull = off || !settings.sharpen;
   const rows: Row[] = [
-    toggle("trailers", "trailersOn"), toggle("youtube", "youtube", undefined, off),
+    toggle("trailers", "trailersOn"), { ...toggle("youtube", "youtube", undefined, off), ...(youtubeLimit && { note: t(youtubeLimit) }) },
     choice("tallest", "quality", [0, 720, 1080, 2160], ["auto", "auto", "auto", "best"], undefined, off),
     toggle("sharpen", "sharpen", undefined, off), choice("filter", "filter", FILTERS, ["auto", "small", "medium"], undefined, dull),
     { kind: "slider", id: "split", label: w("compare"), note: w(failed ? "noCompare" : "compareNote"), off: !plain, min: 0, max: 100, step: 5, value: split, show: percent(split), set: setSplit },
@@ -407,7 +408,7 @@ function Audio(): Pane {
       choice("audio", "way", AUDIOS, ["original", "cinema", "headphones", "night"], "wayNote", off, { press: () => { if (!playing) void hear(); } }),
       { ...choice("loudness", "loudness", LIFTS, ["auto", "liftLow", "liftMid", "liftHigh", "off"], undefined, off), note: settings.loudness === "off" ? "" : `${w("liftNow")} ${decibels(lift.bass)} / ${decibels(lift.treble)}. ${w(settings.loudness === "auto" ? "loudnessNote" : "liftSet")}` } as Row,
       { kind: "press", id: "hear", label: w("tryTrailer"), note: w(movie ? "tryNote" : "tryNone"), off: off || !movie, value: playing ? w("on") : "", run: () => setPlaying(!playing) },
-      toggle("sound", "trailerSound", undefined, !settings.trailers), slider("volume", "volume", undefined, undefined, off),
+      toggle("muted", "mute"), toggle("sound", "trailerSound", undefined, !settings.trailers), toggle("music", "gameMusic", "gameMusicNote", !settings.trailers), slider("volume", "volume", undefined, undefined, off && !(settings.trailers && settings.music)),
       { ...slider("clicks", "clicks"), set: (clicks: number) => { change({ clicks }); play("move"); } } as Row,
       { kind: "press", id: "spatial", label: w("spatial"), note: w("spatialNote"), off: !settings.clicks, run: pan },
     ],
@@ -416,7 +417,7 @@ function Audio(): Pane {
 
 const PINS = [70, 95, 120, 145, 170, 195];
 function Performance(): Pane {
-  const { choice } = useRows(), host = useRef<HTMLDivElement>(null);
+  const { choice, toggle } = useRows(), host = useRef<HTMLDivElement>(null);
   const [hz, setHz] = useState(0);
   const measure = () => {
     setHz(0);
@@ -438,7 +439,7 @@ function Performance(): Pane {
           <Facts of={[[w("refresh"), hz ? `${hz} Hz` : "…"], ...(heap ? [[w("memory"), `${Math.round(heap / 1e6)} MB`] as [string, string]] : [])]} /></div>
       </div>
     ),
-    rows: [choice("mode", "mode", MODES, ["auto", "quality2", "balanced", "saver"], "modeNote"), { kind: "press", id: "measure", label: w("measure"), note: w("noChip"), run: measure }, { kind: "press", id: "machine", label: w("machine"), note: w("machineNote"), run: () => void machineText(host.current!.ownerDocument.defaultView!).then(showText) }],
+    rows: [choice("mode", "mode", MODES, ["auto", "quality2", "balanced", "saver"], "modeNote"), ...(partsOf(globalThis).battery ? [toggle("lowPower", "lowPower", "lowPowerNote")] : []), { kind: "press", id: "measure", label: w("measure"), note: w("noChip"), run: measure }, { kind: "press", id: "machine", label: w("machine"), note: w("machineNote"), run: () => void machineText(host.current!.ownerDocument.defaultView!).then(showText) }],
   };
 }
 

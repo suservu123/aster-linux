@@ -5,7 +5,7 @@ import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type 
 import { every } from "./front";
 import { gameColours } from "./colours";
 import { padsOf } from "./pads";
-import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, togglePercent, type CornerButton, type Going } from "./Corner";
+import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
 import { diskSize, lastPlayed, playedTime } from "./format";
 import { watchDownloads, type Download } from "./downloads";
 import { actsOf, MOODS, stillAt, verdict, type MoodName } from "./moods";
@@ -21,7 +21,7 @@ import { cardOf, libraryTabs, stepGrid, SORTS, findGames, sortGames, type Places
 import { cancelCurrent, isLaunching, launch } from "./Launch";
 import { loadScene, readyScene, type Scene } from "./scene";
 import { change, currentSettings, useSettings } from "./settings";
-import { dip, dive, fly, nudge, Presence, takeOff, useMood } from "./motion";
+import { dip, dive, fly, nudge, Presence, takeOff, useLowPower, useMood } from "./motion";
 import { canManageWifi, useWifi, WifiPanel } from "./Wifi";
 import { Tonight } from "./TonightReel";
 import { pickTonight, reelOf, STOP_AT } from "./tonight";
@@ -317,7 +317,8 @@ const clamp = (n: number, length: number) => Math.max(0, Math.min(length - 1, n)
 /** In the Library, among many games, the eye is the Steam Deck's own blue. */
 const NO_COLOURS: string[] = [];
 
-function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]; trailers: boolean; sound: boolean; youtube: boolean; library: boolean }) {
+function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games: Game[]; trailers: boolean; sound: boolean; youtube: boolean; library: boolean }) {
+  const trailers = !useLowPower() && chosen;
   const root = useRef<HTMLDivElement>(null), columns = useFit<number>(root, columnsOf, 8);
   useEffect(() => {
     const timer = setTimeout(warmSounds, 600);
@@ -708,7 +709,7 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
     play("ok");
     if (zone === "tonight") return answerTonight(answer);
     if (wifi !== null) return pickWifi(wifiAt);
-    if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : corner === "battery" ? togglePercent() : corner === "update" ? openUpdate() : goTo(corner);
+    if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : corner === "battery" ? togglePercent() : corner === "sound" ? toggleMute() : corner === "update" ? openUpdate() : goTo(corner);
     if (zone === "shelf") open(index);
     else if (zone === "library") openCard(cardAt);
     else if (zone === "tabs") setZone("library");
@@ -867,7 +868,7 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
   return (
     <div ref={root} onPointerDown={waking ? skipWaking : undefined} className={`aster-home${lively}${page ? " is-page" : ""}${browsing ? " is-library" : ""}${zone === "trophies" || zone === "tonight" ? " is-covered" : ""}${verdictOfSearch}`}>
       <style>{fontCss}</style>
-      <style>{css + barsCss}</style>
+      <style>{css + barsCss()}</style>
       <div className="bg">
         {scenes.map((scene) => (
           <div key={scene.serial} className={`bg-layer${scene.ready ? " is-ready" : ""}`}>

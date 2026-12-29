@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { heldOf } from "../src/buttons.ts";
+import { heldOf, watchFeed } from "../src/buttons.ts";
 import { drivesOf } from "../src/drives.ts";
 import { lookCss, THEMES } from "../src/look.ts";
 import { soften } from "../src/moods.ts";
@@ -47,4 +47,29 @@ test("a softer expression moves less far, and none not at all", () => {
 test("the version shown is the one that is packed", async () => {
   const { readFileSync } = await import("node:fs");
   assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, (await import("../src/version.ts")).version);
+});
+
+test("Steam's own service tells the state between Start and End, for controllers that come later too", async () => {
+  const heard = new Map<string, (message: any) => number>(), asked: string[] = [], told: any[] = [];
+  const hear = (name: string) => (f: any) => (heard.set(name, heard.get(name) ?? f), { unregister: () => heard.get(name) === f && heard.delete(name) });
+  const service = {
+    RegisterForNotifyButtonStateChanged: hear("buttons"), RegisterForNotifyAxesStateChanged: hear("axes"),
+    StartControllerStateFlow: async (one: any) => asked.push(`+${one.controller_index}${one.flow_mode}`), EndControllerStateFlow: async (one: any) => { asked.push(`-${one.controller_index}${one.flow_mode}`); throw new Error("gone"); },
+  };
+  const send = (name: string, body: any) => heard.get(name)!({ Body: () => ({ toObject: () => body }) });
+  let pads = [3];
+  const stop = watchFeed({ service, pads: () => pads }, (state) => told.push(state));
+  assert.deepEqual(asked, ["+30", "+31", "+32", "+33", "+34"]);
+  watchFeed({ service, pads: () => pads }, () => {})();
+  assert.equal(asked.length, 5, "a second listener neither starts nor ends what the first still uses");
+  send("buttons", { controller_index: 3, button_south: true, dpad_left: true });
+  send("axes", { controller_index: 3, joystick_left: { x: 1, y: 1 }, trigger_right: 0.5 });
+  const held = heldOf(told.at(-1));
+  assert.deepEqual([held.index, [...held.keys].sort(), held.left, held.r2], [3, ["a", "left"], [1, -1], 0.5]);
+  pads = [3, 0];
+  await new Promise((done) => setTimeout(done, 1100));
+  assert.ok(asked.includes("+01"));
+  stop();
+  assert.equal(heard.size, 0);
+  assert.equal(asked.filter((one) => one[0] === "-").length, 10);
 });

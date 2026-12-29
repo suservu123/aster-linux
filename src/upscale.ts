@@ -1,4 +1,5 @@
 // Enlarges trailers smaller than the screen on the graphics chip with Anime4K's networks (anime4k.ts).
+import { note } from "./log.ts";
 import { MEDIUM, SMALL } from "./anime4k.ts";
 
 const VERTEX = `#version 300 es
@@ -97,6 +98,21 @@ export function upscale(video: HTMLVideoElement, signal: AbortSignal, /** The li
   fit();
 }
 
+/** The middle colours of a picture, dark and light parts apart: a tint shows in the shadows first. */
+export function tones(pixels: ArrayLike<number>): number[] {
+  const sums = [0, 0, 0, 0, 0, 0], counts = [0, 0];
+  for (let i = 0; i < pixels.length; i += 4) {
+    const half = pixels[i] + pixels[i + 1] + pixels[i + 2] < 300 ? 0 : 1;
+    counts[half]++;
+    for (let c = 0; c < 3; c++) sums[half * 3 + c] += pixels[i + c];
+  }
+  return sums.map((sum, i) => Math.round(sum / Math.max(1, counts[i < 3 ? 0 : 1])));
+}
+export const isTinted = (before: number[], after: number[]) => before.some((tone, i) => Math.abs(tone - after[i]) > 4);
+
+/** Some drivers hand a video to WebGL in other colours than they show it in: then it goes there by way of a plain canvas. */
+let detour = false;
+
 /** Without WebGL, or on a chip too slow for it, the plain video stays. */
 function sharpen(video: HTMLVideoElement, signal: AbortSignal, { size: goal, passes }: Plan, hz: number, small = video.videoHeight > 900): void {
   const doc = video.ownerDocument;
@@ -145,6 +161,17 @@ function sharpen(video: HTMLVideoElement, signal: AbortSignal, { size: goal, pas
     return { program, buffer, inputs: inputs.map((name) => ({ name, from: textures.get(name)! })), size };
   }));
 
+  const plainCanvas = (across: number, down: number) => {
+    const made = doc.createElement("canvas");
+    [made.width, made.height] = [across, down];
+    return made.getContext("2d")!;
+  };
+  let copy = detour ? plainCanvas(width, height) : undefined;
+  const tonesOf = (from: CanvasImageSource) => {
+    const little = plainCanvas(64, 36);
+    little.drawImage(from, 0, 0, 64, 36);
+    return tones(little.getImageData(0, 0, 64, 36).data);
+  };
   let request = 0, drawn = 0, from = 0, since = 0;
   const stop = () => {
     signal.removeEventListener("abort", stop);
@@ -163,7 +190,7 @@ function sharpen(video: HTMLVideoElement, signal: AbortSignal, { size: goal, pas
     if (gl.isContextLost() || (!drawn && !setUp())) return stop();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, picture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, copy ? (copy.drawImage(video, 0, 0, width, height), copy.canvas) : video);
     for (const { program, buffer, inputs, size } of steps) {
       gl.useProgram(program);
       gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
@@ -176,6 +203,16 @@ function sharpen(video: HTMLVideoElement, signal: AbortSignal, { size: goal, pas
     }
     if (!drawn++) {
       if (gl.getError()) return stop();
+      const before = tonesOf(video), after = tonesOf(canvas);
+      if (isTinted(before, after)) {
+        note(`sharpening changed the colours${copy ? " again" : ""}: ${before} became ${after}`);
+        if (copy) return stop();
+        detour = true;
+        copy = plainCanvas(width, height);
+        drawn = 0;
+        request = video.requestVideoFrameCallback(draw);
+        return;
+      }
       canvas.className = "sharp";
       video.after(canvas);
     }

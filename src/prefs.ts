@@ -18,7 +18,7 @@ export type EyeLife = (typeof EYES)[number];
 export const FILTERS = ["auto", "s", "m"] as const;
 export type Filter = (typeof FILTERS)[number];
 
-export const defaults = { enabled: true, trailers: true, sound: true, launch: true, intro: true, wakings: [] as string[], youtube: true, sharpen: true, audio: "cinema" as Audio, loudness: "auto" as LiftWay, menus: true, downloads: true, settings: true, media: true, friends: true, store: true, mode: "auto" as Mode, calm: false, eye: "full" as EyeLife, percent: true, volume: 50, clicks: 60, sort: "recent" as Sort,
+export const defaults = { enabled: true, trailers: true, sound: true, music: true, launch: true, intro: true, wakings: [] as string[], youtube: true, sharpen: true, audio: "cinema" as Audio, loudness: "auto" as LiftWay, menus: true, downloads: true, settings: true, media: true, friends: true, store: true, mode: "auto" as Mode, lowPower: true, calm: false, eye: "full" as EyeLife, percent: true, muted: false, volume: 50, clicks: 60, sort: "recent" as Sort,
   // How it looks. An empty colour is the theme's own, or the game's.
   theme: "dynamic" as ThemeName, accent: "", dynamic: false, glass: 100, bright: 100, scale: 100, round: 100, focus: "glow" as FocusStyle, shade: 100, safe: 0, notch: 0, screen: "auto" as ScreenKind, input: "auto" as Input,
   // How it moves, and what helps to read it.

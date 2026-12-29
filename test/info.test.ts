@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseYouTube, persist, pickArticle, stillsOf } from "../src/storeInfo.ts";
+import { parseSongs, parseYouTube, persist, pickArticle, stillsOf } from "../src/storeInfo.ts";
 
 const page = (index: number, title: string, description?: string) => ({ index, title, description, extract: `${title} is a game.` });
 const body = (...pages: object[]) => ({ query: { pages: Object.fromEntries(pages.map((p, i) => [i, p])) } });
@@ -31,4 +31,11 @@ test("a search that fails while the network comes up is tried again, and a lasti
   tries = 0;
   await assert.rejects(persist(async () => { tries++; throw new Error("offline"); }, [1, 1]));
   assert.equal(tries, 3);
+});
+
+test("a game's main theme comes first, without covers, trailers and hours of music", () => {
+  const video = (id: string, title: string, length: string) => `"videoRenderer":{"videoId":"${id}","title":{"runs":[{"text":"${title}"}]},"lengthText":{"simpleText":"${length}"}}`;
+  const page = [["aaaaaaaaaaa", "Elden Ring OST - Limgrave", "4:00"], ["bbbbbbbbbbb", "Elden Ring - Trailer Music", "2:00"], ["ccccccccccc", "Elden Ring - Main Theme OST", "5:54"],
+    ["ddddddddddd", "Elden Ring Full Soundtrack", "2:01:21"], ["eeeeeeeeeee", "Hades Main Theme", "3:00"], ["fffffffffff", "Elden Ring Main Theme Piano Cover", "3:00"]].map(([a, b, c]) => video(a, b, c)).join();
+  assert.deepEqual(parseSongs(page, "ELDEN RING"), ["ccccccccccc", "aaaaaaaaaaa"]);
 });

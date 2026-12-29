@@ -12,8 +12,9 @@ test("one poor move changes nothing, several in a row do, and it does not swing"
   assert.equal(one.judge(0, 900_000), 1, "it has fallen twice: it stays");
 });
 
-test("a chosen mode wins; on its own, a low battery saves", () => {
-  assert.equal(levelOf("quality", 0, true), 2);
+test("low power wins over a chosen mode; else the choice does", () => {
+  assert.equal(levelOf("quality", 0, true), 0);
+  assert.equal(levelOf("quality", 0, false), 2);
   assert.equal(levelOf("auto", 2, true), 0);
   assert.equal(levelOf("auto", 2, false), 2);
   assert.equal(levelOf("auto", 1), 1);
@@ -28,8 +29,8 @@ test("late frames are measured against the screen's own pace", () => {
 
 test("a loose plug and a wavering figure do not swing the level", () => {
   const one = new Reserve(), at = (percent: number, charging: boolean, now: number) => one.judge({ percent, charging }, now);
-  assert.equal(at(21, false, 0), false);
-  assert.equal(at(20, false, 1000), true);
+  assert.equal(at(20, false, 0), false);
+  assert.equal(at(19, false, 1000), true);
   assert.equal(at(22, false, 90_000), true, "not at once above the limit");
   assert.equal(at(20, true, 3000), true, "a plug that touched for a moment");
   assert.equal(at(20, true, 95_000), false);

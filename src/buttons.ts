@@ -1,4 +1,4 @@
-// What the player holds down, from the two ways Steam tells it.
+// What the player holds down, from the ways Steam tells it.
 
 export type Key = "a" | "b" | "x" | "y" | "up" | "right" | "down" | "left" | "l1" | "r1" | "l2" | "r2" | "l3" | "r3" | "view" | "menu" | "steam" | "quick" | "pad" | "lpad" | "rpad" | "l4" | "r4" | "l5" | "r5";
 export interface Held { index: number; keys: Set<Key>; /** -1 to 1, right and down positive. */ left: [number, number]; right: [number, number]; /** 0 to 1. */ l2: number; r2: number }
@@ -14,24 +14,80 @@ const bits = (value: unknown, names: typeof LOWER) => Object.entries(names).flat
 
 export function heldOf(state: any): Held {
   return {
-    index: state.unControllerIndex ?? -1, keys: new Set([...bits(state.ulButtons, LOWER), ...bits(state.ulUpperButtons, UPPER)]),
+    index: state.unControllerIndex ?? -1, keys: new Set([...(state.keys ?? []), ...bits(state.ulButtons, LOWER), ...bits(state.ulUpperButtons, UPPER)]),
     left: [part(state.sLeftStickX), -part(state.sLeftStickY)], right: [part(state.sRightStickX), -part(state.sRightStickY)],
     l2: Math.max(0, part(state.sTriggerL)), r2: Math.max(0, part(state.sTriggerR)),
   };
 }
 
-/** Calls `told` at every change, with Steam's own state where there is one. Whole states say more; single messages fill in where Steam sends no states. */
-export function watchHeld(told: (held: Held, state?: any) => void): () => void {
-  const input = (globalThis as any).SteamClient?.Input;
-  let whole = false;
-  const pressed = new Map<number, Set<Key>>();
-  const states = input?.RegisterForControllerStateChanges?.((changes: any[]) => {
-    whole = true;
-    changes.forEach((one) => told(heldOf(one), one));
+/** Steam's own service for the state of controllers, the one its calibration screens use. It sends only between Start and End. */
+export interface Feed { service: any; /** Controllers that are there now. */ pads: () => number[] }
+const FED: Record<string, Key> = {
+  dpad_up: "up", dpad_right: "right", dpad_down: "down", dpad_left: "left", button_south: "a", button_east: "b", button_west: "x", button_north: "y",
+  button_back_view: "view", button_start_options: "menu", button_steam: "steam", button_quick_access: "quick", left_stick_click: "l3", right_stick_click: "r3",
+  left_bumper: "l1", right_bumper: "r1", left_trigger: "l2", right_trigger: "r2", l4: "l4", r4: "r4", l5: "l5", r5: "r5",
+  left_trackpad_click: "lpad", center_trackpad_click: "pad", right_trackpad_click: "rpad",
+};
+const whole = (value: any) => (Number(value) || 0) * 32767;
+/** Each message the service sends, by its place in Start's `flow_mode`, as the part of a state it tells. */
+const FLOWS: [mode: number, name: string, part: (body: any) => any][] = [
+  [0, "RegisterForNotifyButtonStateChanged", (body) => ({ keys: Object.keys(FED).filter((name) => body[name]).map((name) => FED[name]) })],
+  [1, "RegisterForNotifyAxesStateChanged", (body) => ({
+    sLeftStickX: whole(body.joystick_left?.x), sLeftStickY: whole(body.joystick_left?.y), sRightStickX: whole(body.joystick_right?.x), sRightStickY: whole(body.joystick_right?.y),
+    sTriggerL: whole(body.trigger_left), sTriggerR: whole(body.trigger_right),
+    ...Object.fromEntries(["left", "center", "right"].flatMap((side) => ["x", "y"].map((end) => [`s${side[0].toUpperCase()}${side.slice(1)}Pad${end.toUpperCase()}`, whole(body[`trackpad_${side}`]?.[end])]))),
+  })],
+  [2, "RegisterForNotifyGyroQuaternionStateChanged", ({ gyro_filtered_quaternion: q = {} }) => ({ flSoftwareQuatW: q.w, flSoftwareQuatX: q.x, flSoftwareQuatY: q.y, flSoftwareQuatZ: q.z })],
+  [3, "RegisterForNotifyGyroSpeedStateChanged", ({ gyro_filtered_speed: v = {} }) => ({ flSoftwareGyroDegreesPerSecondPitch: v.pitch, flSoftwareGyroDegreesPerSecondYaw: v.yaw, flSoftwareGyroDegreesPerSecondRoll: v.roll })],
+  [4, "RegisterForNotifyGyroAccelerometerStateChanged", ({ trusted_gravity_1g: g = {} }) => ({ flTrustedGravityVectorX: g.x, flTrustedGravityVectorY: g.y, flTrustedGravityVectorZ: g.z })],
+];
+
+const users = new Map<string, number>();
+/** Has Steam send the states of every controller there is, those that come later too, until the returned function is called. */
+export function watchFeed({ service, pads }: Feed, told: (state: any) => void): () => void {
+  const states = new Map<number, any>(), on = new Set<number>();
+  const heard = FLOWS.map(([, name, part]) => service[name]?.((message: any) => {
+    const body = message.Body().toObject(), index = body.controller_index ?? 0;
+    // A Joy-Con pair tells of both halves; 1 is the one that stands for the whole.
+    if ((body.imu_index ?? 1) !== 1) return 1;
+    const state = { ...states.get(index), ...part(body), unControllerIndex: index };
+    state.unPacketNum = (state.unPacketNum ?? 0) + 1;
+    states.set(index, state);
+    told(state);
+    return 1; // Steam's word for "handled".
+  }));
+  const ask = (what: "StartControllerStateFlow" | "EndControllerStateFlow", index: number) => FLOWS.forEach(([flow_mode]) => {
+    // Two parts of a page may listen at once: the first starts it, the last ends it.
+    const id = `${index}:${flow_mode}`, start = what[0] === "S", before = users.get(id) ?? 0;
+    users.set(id, before + (start ? 1 : -1));
+    if (before !== (start ? 0 : 1)) return;
+    Promise.resolve(service[what]({ controller_index: index, flow_mode })).catch(() => {});
   });
+  const follow = () => {
+    const now = pads();
+    on.forEach((index) => now.includes(index) || (on.delete(index), states.delete(index), ask("EndControllerStateFlow", index)));
+    now.forEach((index) => on.has(index) || (on.add(index), ask("StartControllerStateFlow", index)));
+  };
+  follow();
+  const timer = setInterval(follow, 1000);
+  return () => {
+    clearInterval(timer);
+    heard.forEach((one) => one?.unregister?.());
+    on.forEach((index) => ask("EndControllerStateFlow", index));
+  };
+}
+
+/** Calls `told` at every change, with Steam's own state where there is one. Whole states say more; single messages fill in where Steam sends no states. */
+export function watchHeld(told: (held: Held, state?: any) => void, feed?: Feed): () => void {
+  const input = (globalThis as any).SteamClient?.Input;
+  let stated = false;
+  const state = (one: any) => { stated = true; told(heldOf(one), one); };
+  const pressed = new Map<number, Set<Key>>();
+  const states = input?.RegisterForControllerStateChanges?.((changes: any[]) => changes.forEach(state));
+  const fed = feed && watchFeed(feed, state);
   const single = input?.RegisterForControllerInputMessages?.((index: number, button: number, down: boolean) => {
     const key = MESSAGES[button];
-    if (whole || !key) return;
+    if (stated || !key) return;
     const keys = pressed.get(index) ?? new Set<Key>();
     pressed.set(index, keys);
     if (down) keys.add(key);
@@ -39,6 +95,7 @@ export function watchHeld(told: (held: Held, state?: any) => void): () => void {
     told({ index, keys: new Set(keys), left: [0, 0], right: [0, 0], l2: +keys.has("l2"), r2: +keys.has("r2") });
   });
   return () => {
+    fed?.();
     states?.unregister?.();
     single?.unregister?.();
   };

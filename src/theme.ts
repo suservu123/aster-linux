@@ -13,7 +13,7 @@ const FOCUS = "background: #f4f4f1 !important; color: #0b0b0c !important; box-sh
 const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } = {}, title = "") => `
 /* Where even the smallest rows do not fit, it scrolls. */
 [data-aster-menu] [role="menu"] {
-  max-height: 100%; overflow: hidden auto !important; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scroll-padding: 8px; padding-block: 5px !important; box-sizing: border-box;
+  max-height: 100%; overflow: hidden auto !important; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; scroll-padding: 8px; padding-block: 5px !important; box-sizing: border-box;
   background: linear-gradient(165deg, rgb(var(--aster-m-panel) / .94), rgb(var(--aster-m-base) / .97)) !important; border-radius: 0 22px 22px 0;
   box-shadow: inset -1px 0 rgb(244 244 241 / .1), 18px 0 50px rgb(0 0 0 / .45) !important;
 }
@@ -36,12 +36,17 @@ const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } =
 ${Array.from({ length: 11 }, (_, i) => `[data-aster-menu] [role="menu"].gpfocuswithin > div:nth-child(${i + 2}) { animation-delay: ${(i + 1) * 28}ms; }`).join("\n")}
 @keyframes aster-menu-in { from { opacity: 0; transform: translateX(-26px); } }
 
-#QuickAccess-Menu { background: linear-gradient(200deg, rgb(var(--aster-m-panel)), rgb(var(--aster-m-base)) 70%) !important; border-radius: 22px 0 0 0; box-shadow: inset 1px 0 rgb(244 244 241 / .1); }
+#QuickAccess-Menu { background: linear-gradient(200deg, rgb(var(--aster-m-panel)), rgb(var(--aster-m-base)) 70%) !important; border-radius: 22px 0 0 22px; box-shadow: inset 1px 0 rgb(244 244 241 / .1); }
 ${title ? `#QuickAccess-Menu .${title} { background: rgb(var(--aster-m-panel)) !important; box-shadow: none !important; }` : ""}
 #QuickAccess-Menu [role="tablist"] { background: transparent !important; }
 #QuickAccess-Menu [role="tab"] { border-radius: 14px; transition: transform .28s cubic-bezier(.2, .8, .2, 1), background .16s, box-shadow .16s, color .16s; }
 #QuickAccess-Menu [role="tab"][aria-selected="true"] { color: var(--aster-m-accent); }
 #QuickAccess-Menu [role="tab"].gpfocus { ${FOCUS} }
+/* Steam's purple greys give way to the panel's own colour. */
+#QuickAccess-Menu [style*="--indent-level"] { border-radius: 14px; background: rgb(244 244 241 / .05); }
+#QuickAccess-Menu .DialogButton:not(.gpfocus) { background: rgb(244 244 241 / .09) !important; box-shadow: inset 0 0 0 1px rgb(244 244 241 / .08); }
+#QuickAccess-Menu .SliderTrack { --left-track-color: var(--aster-m-accent); }
+#QuickAccess-Menu [role="checkbox"][aria-checked="true"] > div:first-child { background: var(--aster-m-accent) !important; }
 #QuickAccess-Menu button { border-radius: 12px; transition: background .16s, box-shadow .16s, color .16s; }
 #QuickAccess-Menu button.gpfocus { ${FOCUS} }
 ${popup.contextMenuContents && popup.contextMenuItem ? `

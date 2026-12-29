@@ -2,6 +2,7 @@
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { watchHeld } from "./buttons";
+import { padFeed } from "./padFeed";
 import { feel, refuse } from "./Eye";
 import { ButtonLog, hasMotion, HEARS, readingOf, STEPS, STILL, triggerVerdict, type Step } from "./lab";
 import { Axes, Hub, Marks, Stage, useEvery, Waves } from "./labStage";
@@ -66,7 +67,7 @@ export function Lab({ onClose }: { onClose: () => void }) {
       if (index !== undefined && held.index >= 0 && held.index !== index) return;
       hub.take(state ? readingOf(state) : { ...STILL, ...held }, !!state);
       frame ||= page.requestAnimationFrame(() => { frame = 0; hub.frames.forEach((one) => one()); });
-    });
+    }, padFeed());
     return () => { stop(); page.cancelAnimationFrame(frame); hub.reading = STILL; };
   }, [index]);
 

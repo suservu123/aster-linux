@@ -2,7 +2,7 @@ import { note } from "./log.ts";
 import { fetchNoCors } from "@decky/api";
 import { locale } from "./i18n";
 import type { Game } from "./steam";
-import { cleanName, parseStore, parseYouTube, persist, pickArticle, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
+import { cleanName, parseStore, parseSongs, parseYouTube, persist, pickArticle, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
 
 export type SteamWindow = Window & typeof globalThis;
 
@@ -36,15 +36,27 @@ async function fromWikipedia(win: SteamWindow, game: Game) {
   return pickArticle(await (await get(win, `https://en.wikipedia.org/w/api.php?${query}`)).json(), game.name);
 }
 
-async function fromYouTube(game: Game): Promise<Media[]> {
+async function searchYouTube(game: Game, what: string): Promise<string> {
   // YouTube's pages may not be read by another site's, so this one goes through Decky at once.
-  const response = await fetchNoCors(`https://www.youtube.com/results?hl=en&search_query=${encodeURIComponent(`${cleanName(game.name)} official game trailer`)}`);
+  const response = await fetchNoCors(`https://www.youtube.com/results?hl=en&search_query=${encodeURIComponent(`${cleanName(game.name)} ${what}`)}`);
   const page = await response.text();
   // A page that asks for consent or says "too many requests" is no answer about the game.
   if (!response.ok || !page.includes('"videoRenderer"')) throw new Error(`YouTube gave no results (${response.status})`);
-  const found = parseYouTube(page, game.name);
+  return page;
+}
+
+async function fromYouTube(game: Game): Promise<Media[]> {
+  const found = parseYouTube(await searchYouTube(game, "official game trailer"), game.name);
   note(`${game.name}: ${found.length} trailers on YouTube`);
   return found;
+}
+
+const songs = new Map<number, string[]>();
+/** YouTube's videos of a game's music. */
+export async function findSongs(game: Game): Promise<string[]> {
+  if (!songs.has(game.id)) songs.set(game.id, parseSongs(await searchYouTube(game, "main theme music"), game.name));
+  note(`${game.name}: ${songs.get(game.id)!.length} songs on YouTube`);
+  return songs.get(game.id)!;
 }
 
 /** `missed` is called when YouTube never answered: what is returned is then not the last word. */

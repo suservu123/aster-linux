@@ -71,3 +71,17 @@ test("every trailer is played once before any comes again, and never the same tw
   assert.ok(played.every((one, i) => one !== played[i - 1]));
   assert.deepEqual(deal(["a"], new Set(["a"])), ["a"]);
 });
+
+test("one trip of the network does not end a trailer", async () => {
+  const { patiently } = await import("../src/trailers.ts"), { signal } = new AbortController();
+  let asked = 0;
+  const after = (fails: number, message = "Failed to fetch") => async () => { if (asked++ < fails) throw new Error(message); return "piece"; };
+  assert.equal(await patiently(after(2), signal, [1, 1, 1]), "piece");
+  asked = 0;
+  await assert.rejects(patiently(after(9), signal, [1, 1, 1]));
+  assert.equal(asked, 4);
+  asked = 0;
+  await assert.rejects(patiently(after(9, "404 https://x"), signal, [1, 1, 1]));
+  assert.equal(asked, 1, "what is not there is not asked for again");
+  await assert.rejects(patiently((one) => new Promise((_, no) => one.addEventListener("abort", () => no(one.reason))), signal, [1], 5), /too slow/);
+});
