@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { note } from "./log";
 import { defaults, mended, type Settings } from "./prefs";
 
 export * from "./prefs";
@@ -16,7 +17,6 @@ function load(): Settings {
 }
 
 let current = load();
-globalThis.addEventListener?.("pagehide", () => save());
 const listeners = new Set<() => void>();
 
 let saving: ReturnType<typeof setTimeout> | undefined;
@@ -25,7 +25,16 @@ export function save() {
   if (saving === undefined) return;
   clearTimeout(saving);
   saving = undefined;
-  localStorage.setItem(KEY, JSON.stringify(current));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(current));
+  } catch (error) {
+    note("settings not kept", error);
+  }
+}
+/** Also when Steam closes the page. */
+export function saveOnLeave() {
+  addEventListener("pagehide", save);
+  return () => { removeEventListener("pagehide", save); save(); };
 }
 
 /** Takes effect at once; a slider being dragged is written once, when it rests. */

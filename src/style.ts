@@ -2,7 +2,7 @@
 // one here, so --aster-r stands in for Aster's rem: unit.ts.
 // Every variable needs the prefix: Steam registers short names with a type, such as --r as an <angle>.
 import { fitCss } from "./fit";
-import { rem, round, txt, UNIT } from "./unit";
+import { low, narrow, rem, round, THIN, TINY, txt, UNIT } from "./unit";
 export { rem, round, txt };
 
 /** For the Home alone, not the launch effect, which is always mounted: Steam's bottom bar gives its room to the picture, and .corner stands in for its icons. */
@@ -52,6 +52,10 @@ export const css = `
 .aster-home .corner-place { display: flex; opacity: .78; transition: opacity var(--aster-t-focus) ease, transform var(--aster-t-focus) var(--aster-rail); }
 .aster-home .corner-place svg { width: ${rem(2.1)}; height: ${rem(2.1)}; }
 .aster-home .corner-place.is-here { opacity: 1; }
+.aster-home .corner-place.is-new { opacity: 1; }
+.aster-home .corner-place.is-new::after { content: ""; position: absolute; z-index: -1; inset: ${rem(-1.4)}; border-radius: 50%; background: radial-gradient(closest-side, var(--aster-accent), transparent); opacity: .55; animation: aster-new 1.6s ease-in-out 4; }
+@keyframes aster-new { 50% { opacity: .9; transform: scale(1.35); } }
+.aster-home.is-calm .corner-place.is-new::after { animation: none; }
 .aster-home .corner-place.is-focused { opacity: 1; transform: scale(1.15); }
 .aster-home .corner-date { font-size: ${txt(1.05)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--aster-ink-2); }
 .aster-home .corner-time { font-size: ${txt(1.9)}; font-weight: 420; letter-spacing: -.02em; }
@@ -554,4 +558,31 @@ ${[0, 1].map((i) => `@keyframes aster-no-${i} { 20% { translate: ${rem(-0.55)} 0
 .aster-home .tonight-answer > span { display: block; margin-top: ${rem(0.5)}; font-size: ${txt(1.35)}; color: var(--aster-ink-2); }
 .aster-home .tonight-buttons { display: flex; justify-content: center; gap: ${rem(1.2)}; margin-top: ${rem(2)}; }
 .aster-home .tonight-buttons .btn { min-width: ${rem(16)}; padding: 0 ${rem(2.4)}; }
+.aster-home { touch-action: none; user-select: none; -webkit-user-select: none; }
+.aster-home input { user-select: text; -webkit-user-select: text; }
+.aster-home :is(.dl-row, .lab) { touch-action: auto; }
+.aster-home { --aster-tap: 44px; }
+.aster-home .hand-keys { position: absolute; z-index: 8; right: max(${rem(4.2)}, var(--cut-r, 0px)); bottom: max(${rem(1.4)}, env(safe-area-inset-bottom, 0px)); display: flex; gap: ${rem(1)}; animation: aster-hand-rest .6s ease 4s forwards; }
+@keyframes aster-hand-rest { to { opacity: .55; } }
+/* Covers and rows reach the bottom there; beside the tabs and the title there is room. */
+.aster-home:is(.is-library, .is-covered) .hand-keys { right: auto; bottom: auto; left: 61%; top: ${rem(0.4)}; transform: translateX(-50%); }
+.aster-home.is-covered .hand-keys { left: ${rem(11.5)}; top: ${rem(0.5)}; transform: none; }
+.aster-home.is-downloads:has(.dl-next) .hand-keys { bottom: ${rem(15.2)}; }
+${low(TINY)} { .aster-home.is-downloads:has(.dl-next) .hand-keys { bottom: ${rem(9.6)}; } }
+${narrow(THIN)} { .aster-home:is(.is-library, .is-covered) .hand-keys { top: auto; left: 50%; bottom: ${rem(1.4)}; transform: translateX(-50%); } [data-hand].is-library :is(.corner-place:first-child, .corner-place.is-here) { display: none; } [data-hand].is-library .library, [data-hand].is-covered .pad { bottom: calc(var(--aster-tap) + var(--aster-r) * 2.4); } }
+.aster-home .hand-key { display: grid; place-items: center; min-width: max(${rem(9)}, var(--aster-tap)); height: max(${rem(4.6)}, var(--aster-tap)); padding: 0 ${rem(2)}; border-radius: 99px; background: linear-gradient(165deg, rgb(var(--aster-panel) / .9), rgb(var(--aster-base) / .94)); box-shadow: inset 0 0 0 1px rgb(244 244 241 / .16), 0 8px 24px rgb(0 0 0 / .4); color: var(--aster-ink); font-size: ${txt(1.6)}; cursor: pointer; }
+.aster-home .hand-key:is(:hover, :active) { background: var(--aster-ink); color: #0b0b0c; }
+.aster-home .lib-key.is-turn { cursor: pointer; }
+.aster-home .corner-quick { display: none; }
+/* For a hand: what is drawn small is pressed on as much as a fingertip covers, never on its neighbour. */
+.aster-home[data-hand] .corner-quick { display: flex; }
+.aster-home[data-hand] .corner-places { gap: 0; top: calc(100% - var(--aster-r) * .6); right: calc((max(var(--aster-tap), var(--aster-r) * 3.8) - var(--aster-r) * 2.1) / -2); }
+.aster-home[data-hand] .corner-place { width: max(var(--aster-tap), ${rem(3.8)}); height: var(--aster-tap); align-items: center; justify-content: center; }
+.aster-home[data-hand] .corner-place::before { inset: ${rem(0.2)}; }
+.aster-home[data-hand] :is(.corner-net, .corner-battery, .lib-key, .lib-sort, .btn, .eye-button, .lib-tab)::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--aster-tap)); height: max(100%, var(--aster-tap)); transform: translate(-50%, -50%); }
+.aster-home[data-hand] :is(.lib-key, .lib-sort, .btn) { position: relative; }
+.aster-home[data-hand].is-library .eye-button::after { width: calc(var(--aster-tap) / .75); height: calc(var(--aster-tap) / .75); }
+.aster-home[data-hand]:is(.is-page, .is-settings, .is-covered) .eye-button::after { width: calc(var(--aster-tap) / .65); height: calc(var(--aster-tap) / .65); }
+.aster-home[data-hand] .corner { gap: max(${rem(1.5)}, 14px); }
+.aster-home[data-hand] :is(.option, .set-row, .side-item) { min-height: var(--aster-tap); }
 ${fitCss}`;

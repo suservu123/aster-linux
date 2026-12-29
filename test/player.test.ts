@@ -11,7 +11,7 @@ test("the YouTube player obeys Steam's hidden window, which is not its parent, a
   const player = new Proxy(calls, { get: (all, name: string) => all[name] ?? (() => 0) });
   const world: any = {
     parent: { postMessage: (data: unknown) => told.push(data) }, location: { origin: "http://127.0.0.1:1337" }, performance,
-    setTimeout: (run: () => void) => later.push(run), setInterval: (run: () => void) => every.push(run), clearInterval: () => {},
+    setTimeout: (run: () => void) => later.push(run), setInterval: (run: () => void) => every.push(run), clearInterval: () => {}, clearTimeout: () => {},
     addEventListener: (_: string, listener: typeof hear) => { hear = listener; },
     document: { createElement: () => ({}), head: { append: () => {} } },
     YT: { PlayerState: { PLAYING: 1, BUFFERING: 3, ENDED: 0 }, Player: function (_: string, options: any) { events = options.events; return player; } },

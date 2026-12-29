@@ -1,13 +1,15 @@
+import { callable } from "@decky/api";
 import { every, isSeen, watchSeen } from "./front";
-import { note } from "./log";
-import { useEffect, useRef, type RefObject } from "react";
+import { asking, note } from "./log";
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import type { Game } from "./steam";
 import { get, isKnown, loadInfo, loadTrailers, type SteamWindow } from "./store";
 import type { Media } from "./storeInfo";
 import { isTooHeavy } from "./machine";
 import { LEVELS, levelNow, tooHeavy, videoLines } from "./quality";
 import { currentSettings, useSettings } from "./settings";
-import { enterHall, leaveHall, tuneHall } from "./cinema";
+import { systemVolume, watchVolume } from "./loudness";
+import { enterHall, leaveHall, tuneHall, liftNow } from "./cinema";
 import { deal, planClip } from "./trailers";
 import { upscale } from "./upscale";
 
@@ -158,7 +160,7 @@ export function useEarlyTrailer(stage: RefObject<HTMLElement | null>, current: G
   const ids = [current, ...next].map((game) => game?.id).join();
   useEffect(() => {
     const host = stage.current!, doc = host.ownerDocument;
-    let over = false, timer: ReturnType<typeof setTimeout>;
+    let over = false, tries = 0, timer: ReturnType<typeof setTimeout>;
     const wanted = ids.split(",");
     const run = async () => {
       for (const frame of playersIn(host)) {
@@ -179,6 +181,12 @@ export function useEarlyTrailer(stage: RefObject<HTMLElement | null>, current: G
         // A network that cannot keep up with one video is not given more.
         if (over || held || busy() || youtubeLimit === "network" || !isSeen(doc)) return;
         const videos = trailers.flatMap((item) => item.youtube ?? []);
+        // As the machine starts, the network may come later than we do.
+        if (!isKnown(game, true) && tries < 6) {
+          tries++;
+          timer = setTimeout(run, 1000);
+          return;
+        }
         if (!videos.length || trailers.some((item) => item.dash)) continue;
         kept.add(String(game.id));
         const frames = playersIn(host);
@@ -374,6 +382,7 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still }: Play
         if (held) return frame.contentWindow?.postMessage("pause", "*");
         frame.classList.add("is-shown");
         mark(data.id);
+        if (sound) shapeYouTube(doc);
         // Now the network is free for the games beside it.
         early.forEach(({ prepare }) => prepare());
         size = step;
@@ -462,6 +471,28 @@ export function tellTrailers(root: ParentNode, what: "mute" | "pause" | "play") 
   root.querySelectorAll<HTMLIFrameElement>("iframe.youtube").forEach((frame) => frame.contentWindow?.postMessage(what, "*"));
 }
 
+const reach = asking(callable<[string, number, number, number], string>("shape_youtube"));
+let reached = false, reaching: Promise<void> | undefined, next: Document | undefined;
+/** YouTube's frame is closed to this page, so its sound is lifted from outside. Where that fails it is heard as it is. */
+function shapeYouTube(doc: Document) {
+  if (!reached && !liftNow().bass) return;
+  next = doc;
+  reaching ??= (async () => {
+    while (next) {
+      const { bass, treble, level } = liftNow(), { title } = next;
+      next = undefined;
+      try {
+        const said = await reach(title, bass, treble, level);
+        reached ||= said.includes("shaped");
+        note(`YouTube sound: ${said}`);
+      } catch (error) {
+        note("YouTube sound left as it is", error);
+      }
+    }
+    reaching = undefined;
+  })();
+}
+
 /** The volume was changed: heard at once in whatever plays under `root`. */
 function setLoudness(root: ParentNode) {
   root.querySelectorAll<HTMLVideoElement>(".film.is-shown video").forEach((video) => fadeVolume(video, loudness(), 100));
@@ -478,19 +509,28 @@ export function Trailer({ game, sound, youtube, leaving, stage }: { game: Game; 
   useEffect(() => {
     if (leaving) tellTrailers(host.current!, "mute");
   }, [leaving]);
-  const { volume, audio } = useSettings();
+  useSound(host, sound && !leaving, ".aster-home");
+  return <div ref={host} className="bg-trailer" aria-hidden="true" />;
+}
+
+/** What is changed about the sound is heard at once in the videos now on. */
+function useSound(host: RefObject<HTMLDivElement | null>, on: boolean, all = ".viewer-movie") {
+  const { volume, audio, loudness } = useSettings(), system = useSyncExternalStore(watchVolume, systemVolume);
   useEffect(() => {
-    if (!leaving) setLoudness(host.current!.closest(".aster-home") ?? host.current!);
+    if (on) setLoudness(host.current!.closest(all) ?? host.current!);
   }, [volume]);
   useEffect(() => {
-    if (sound && !leaving) tuneHall(host.current!.querySelectorAll<HTMLVideoElement>(".film.is-shown video"));
-  }, [audio]);
-  return <div ref={host} className="bg-trailer" aria-hidden="true" />;
+    if (!on) return;
+    tuneHall(host.current!.querySelectorAll<HTMLVideoElement>(".film.is-shown video"));
+    const root = host.current!.closest(all) ?? host.current!;
+    if (root.querySelector("iframe.youtube.is-shown")) shapeYouTube(root.ownerDocument);
+  }, [audio, loudness, volume, system]);
 }
 
 /** One trailer from the game's page, in the viewer. */
 export function Movie({ item, sound }: { item: Media; sound: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => playIn(host.current!, { find: async () => [item], sound, wait: 0, still: 0 }), [item, sound]);
+  useSound(host, sound);
   return <div ref={host} className="viewer-movie" />;
 }

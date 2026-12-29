@@ -5,7 +5,7 @@ import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type 
 import { every } from "./front";
 import { gameColours } from "./colours";
 import { padsOf } from "./pads";
-import { besideCorner, Corner, cornerButtons, openSettings, PLACES, togglePercent, type CornerButton, type Going } from "./Corner";
+import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, togglePercent, type CornerButton, type Going } from "./Corner";
 import { diskSize, lastPlayed, playedTime } from "./format";
 import { watchDownloads, type Download } from "./downloads";
 import { actsOf, MOODS, stillAt, verdict, type MoodName } from "./moods";
@@ -35,6 +35,8 @@ import { pickFinale } from "./finales";
 import { onReplay, takeIntro } from "./intro";
 import { skipWaking, Waking } from "./Waking";
 import { sessionMinutes } from "./playtime";
+import { HandKeys, useHand } from "./hand";
+import { inputNow, watchInput } from "./input";
 import { sound as play, warmSounds } from "./sounds";
 import { barsCss, css } from "./style";
 import { menuOpen, Trailer, useEarlyTrailer, useFoundTrailers, warmYouTube } from "./trailer";
@@ -359,6 +361,14 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
   const [shot, setShot] = useState(0);
   const [option, setOption] = useState(0);
   const [armed, setArmed] = useState(false);
+  // "Press again" is forgotten when a controller comes or goes or the screen sleeps, so nothing confirms itself later.
+  useEffect(() => {
+    if (!armed) return;
+    const { pads } = inputNow(), doc = root.current!.ownerDocument, forget = () => setArmed(false);
+    const stop = watchInput(() => { if (inputNow().pads !== pads) forget(); });
+    doc.addEventListener("visibilitychange", forget);
+    return () => { stop(); doc.removeEventListener("visibilitychange", forget); };
+  }, [armed]);
   const lastIndex = useRef(0);
 
   // Focus follows a game, not a slot: the shelf reorders when something gets played.
@@ -464,7 +474,8 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
     return () => clearTimeout(timer);
   }, [game?.id, zone, acts]);
   const ahead = direction === "r" ? 1 : -1;
-  useEarlyTrailer(stage, game, trailers && youtube && !browsing && !guest ? [games[index + ahead], games[index - ahead], ...games.map((one, i) => [Math.abs(i - index), one] as const).filter(([far, one]) => far > 1 && one.shortcut).sort(([a], [b]) => a - b).slice(0, 2).map(([, one]) => one)] : []);
+  // While the eye wakes up, the network belongs to the first trailer alone.
+  useEarlyTrailer(stage, waking ? undefined : game, !trailers || !youtube || browsing || guest ? [] : waking ? [game] : [games[index + ahead], games[index - ahead], ...games.map((one, i) => [Math.abs(i - index), one] as const).filter(([far, one]) => far > 1 && one.shortcut).sort(([a], [b]) => a - b).slice(0, 2).map(([, one]) => one)]);
   useFoundTrailers(root, games, trailers && youtube);
   // A trailer rests under the Library and the viewer; each return starts it afresh.
   const quiet = !!waking || browsing || zone === "viewer" || zone === "tonight";
@@ -697,7 +708,7 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
     play("ok");
     if (zone === "tonight") return answerTonight(answer);
     if (wifi !== null) return pickWifi(wifiAt);
-    if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : corner === "battery" ? togglePercent() : goTo(corner);
+    if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : corner === "battery" ? togglePercent() : corner === "update" ? openUpdate() : goTo(corner);
     if (zone === "shelf") open(index);
     else if (zone === "library") openCard(cardAt);
     else if (zone === "tabs") setZone("library");
@@ -764,7 +775,7 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
       return true;
     }
     if (corner) {
-      const below: CornerButton[] = PLACES.map(([place]) => place), row: CornerButton[] = below.includes(corner) ? below : buttons;
+      const below: CornerButton[] = cornerPlaces().map(([place]) => place), row: CornerButton[] = below.includes(corner) ? below : buttons;
       const next = besideCorner(buttons, corner, step);
       // In the Library the tabs lie between the eye and the rest.
       const beside = zone === "tabs" || (zone === "library" && search === null);
@@ -844,8 +855,17 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
   };
 
   const xOf = (i: number) => (i - index) * (CARD_W + GAP) + (i > index ? CARD_W * (FOCUS_SCALE - 1) : 0);
+  const byHand = useHand(root, {
+    ways: wifi !== null || zone === "library" || zone === "tabs" ? "y" : zone === "shelf" ? "x" : "xy",
+    steer: waking ? skipWaking : onDirection, back: waking ? skipWaking : back,
+    reach: () => {
+      if (!corner || wifi !== null) return false;
+      setCorner(null);
+      return true;
+    },
+  });
   return (
-    <div ref={root} className={`aster-home${lively}${page ? " is-page" : ""}${browsing ? " is-library" : ""}${zone === "trophies" || zone === "tonight" ? " is-covered" : ""}${verdictOfSearch}`}>
+    <div ref={root} onPointerDown={waking ? skipWaking : undefined} className={`aster-home${lively}${page ? " is-page" : ""}${browsing ? " is-library" : ""}${zone === "trophies" || zone === "tonight" ? " is-covered" : ""}${verdictOfSearch}`}>
       <style>{fontCss}</style>
       <style>{css + barsCss}</style>
       <div className="bg">
@@ -939,6 +959,7 @@ function AsterHome({ games, trailers, sound, youtube, library }: { games: Game[]
         <Presence>{zone === "options" && <Options items={options} at={option} armed={armed} onPick={pick} />}</Presence>
         <Presence>{zone === "viewer" && media[shot] && <Viewer key={media[shot].thumb} item={media[shot]} sound={sound} />}</Presence>
       </Focusable>
+      {byHand && !waking && (zone !== "shelf" || wifi !== null) && <HandKeys keys={[{ label: t("back"), run: back }]} />}
       {waking && <Waking key={waking} finale={waking} onDone={() => setWaking("")} />}
     </div>
   );

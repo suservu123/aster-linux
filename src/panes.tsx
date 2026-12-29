@@ -1,25 +1,33 @@
 // What each page of our settings shows: a picture that answers, and its rows.
-import { ConfirmModal, Navigation, showModal } from "@decky/ui";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Navigation } from "@decky/ui";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { cableOf, networkOf } from "./status";
-import { hearSample } from "./cinema";
+import { hearSample, liftNow } from "./cinema";
+import { systemVolume, watchVolume } from "./loudness";
+import { loadInfo } from "./store";
+import type { Media } from "./storeInfo";
+import { Movie } from "./trailer";
 import { cheer, Eye, feel } from "./Eye";
 import { readDrives, type Drive } from "./drives";
 import { diskSize } from "./format";
 import { coverOf, openHomeAt, useColours } from "./Home";
 import { locale } from "./i18n";
 import { replayIntro } from "./intro";
-import { lines } from "./log";
+import { callable } from "@decky/api";
+import { asking, lines, note, reason } from "./log";
 import { accentOf, ACCENTS, FOCI, lookOf, lookVars, sameLook, THEME_NAMES, type Look } from "./look";
 import { PEOPLE, type MoodName, type Person } from "./moods";
 import { chargeColour, padsOf } from "./pads";
 import { kindOf, PadStage, type PadKind } from "./PadStage";
+import { INPUTS } from "./input";
 import { SCREENS } from "./machine";
 import { levelNow, MODES } from "./quality";
 import { machineText } from "./screen";
 import type { Row } from "./rows";
+import { showText, updateNow, useUpdate } from "./notice";
+import { lookForUpdate } from "./update";
 import { version } from "./version";
-import { AUDIOS, change, defaults, FILTERS, RANGES, useSettings, type Settings } from "./settings";
+import { AUDIOS, LIFTS, change, defaults, FILTERS, RANGES, useSettings, type Settings } from "./settings";
 import { sound as play } from "./sounds";
 import { gameById, openNetworkSettings, readShelf } from "./steam";
 import { loadScene, type Scene } from "./scene";
@@ -221,6 +229,7 @@ const openPadSettings = () => steam.SteamUIStore?.WindowStore?.GamepadUIMainWind
 
 export const padNames = (): Record<PadKind, string> => ({ dualsense: "DualSense", dualshock: "DualShock 4", xbox: "Xbox Controller", switch: "Switch Pro Controller", deck: "Steam Deck", generic: w("generic") });
 function Controller({ openLab }: Shared): Pane {
+  const inputRow = useRows().choice("input", "input", INPUTS, ["auto", "inputPad", "inputTouch", "inputMouse", "inputStream"], "inputNote");
   useTick(1000);
   const raw = padInUse(), pad = padsOf(steam.ControllerStore).find(({ index }) => index === raw?.nControllerIndex);
   const last = useRef(raw);
@@ -241,6 +250,7 @@ function Controller({ openLab }: Shared): Pane {
       </div>
     ),
     rows: [
+      inputRow,
       { kind: "press", id: "test", label: "Controller Lab", note: w("testNote"), run: openLab },
       ...(raw && rumble != null && steam.SteamClient?.Input?.SetControllerRumbleSetting ? [{ kind: "toggle", id: "rumble", label: w("vibration"), note: w("vibrationNote"), on: rumble === 1, set: (on: boolean) => steam.SteamClient.Input.SetControllerRumbleSetting(raw.nControllerIndex, on) } as Row] : []),
       { kind: "press", id: "prompts", label: w("prompts"), note: w("inSteam"), run: openPadSettings },
@@ -282,53 +292,78 @@ async function sharpenStill(host: HTMLElement, src: string, signal: AbortSignal,
   return plain.toDataURL("image/jpeg", 0.95);
 }
 
-function Trailers(): Pane {
+function Trailers({ inArt, enterArt }: Shared): Pane {
   const { settings, toggle, slider, choice } = useRows(), { scene } = useSample();
   const after = useRef<HTMLDivElement>(null), run = useRef<AbortController>(undefined);
   const [plain, setPlain] = useState<string | null>(null), [split, setSplit] = useState(50), [failed, setFailed] = useState(false);
-  const end = () => { run.current?.abort(); run.current = undefined; };
-  useEffect(() => end, []);
-  const compare = async () => {
-    end();
-    if (plain) return setPlain(null);
+  const hero = settings.trailers && settings.sharpen ? scene?.hero : undefined;
+  // The real filter, once for this picture: both halves are ready as the page opens.
+  useEffect(() => {
+    setPlain(null);
+    setFailed(false);
+    if (!hero) return;
     const mine = (run.current = new AbortController());
-    try {
-      setPlain(await sharpenStill(after.current!, scene!.hero!, mine.signal, settings.filter === "m"));
-      setFailed(false);
-      // One picture needs no second one: the filter rests on its last.
-    } catch {
+    sharpenStill(after.current!, hero, mine.signal, settings.filter === "m").then((still) => !mine.signal.aborted && setPlain(still), () => {
+      if (mine.signal.aborted) return;
       mine.abort();
       setFailed(true);
-    }
+    });
+    return () => mine.abort();
+  }, [hero, settings.filter]);
+  const drag = (event: PointerEvent<HTMLElement>) => {
+    if (!plain || !(event.buttons & 1)) return;
+    if (event.type === "pointerdown") { event.currentTarget.setPointerCapture(event.pointerId); enterArt(); }
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    setSplit(Math.max(0, Math.min(100, Math.round(((event.clientX - left) / width) * 100))));
   };
   const off = !settings.trailers, dull = off || !settings.sharpen;
   const rows: Row[] = [
     toggle("trailers", "trailersOn"), toggle("youtube", "youtube", undefined, off),
     choice("tallest", "quality", [0, 720, 1080, 2160], ["auto", "auto", "auto", "best"], undefined, off),
     toggle("sharpen", "sharpen", undefined, off), choice("filter", "filter", FILTERS, ["auto", "small", "medium"], undefined, dull),
-    { kind: "press", id: "compare", label: w("compare"), note: w(failed ? "noCompare" : "compareNote"), off: !scene?.hero, value: plain ? w("on") : "", run: () => void compare() },
-    ...(plain ? [{ kind: "slider", id: "split", label: `${w("before")} / ${w("after")}`, min: 0, max: 100, step: 5, value: split, show: percent(split), set: setSplit } as Row] : []),
+    { kind: "slider", id: "split", label: w("compare"), note: w(failed ? "noCompare" : "compareNote"), off: !plain, min: 0, max: 100, step: 5, value: split, show: percent(split), set: setSplit },
     slider("wait", "wait", (value) => `${value.toLocaleString(locale)} s`, undefined, off), slider("fade", "fade", (value) => `${(value / 1000).toLocaleString(locale)} s`, undefined, off),
     toggle("ahead", "ahead", "aheadNote", off),
   ];
   return {
     art: (
-      <div className={`film-view${plain ? " is-split" : ""}`} style={{ "--split": `${split}%` } as CSSProperties}>
+      <div className={`film-view${plain ? " is-split" : ""}${inArt ? " is-steered" : ""}`} onPointerDown={drag} onPointerMove={drag} style={{ "--split": `${split}%` } as CSSProperties}>
         {scene?.hero && <img src={scene.hero} alt="" />}
         <div className="film-after" ref={after} />
         {plain && <img className="film-before" src={plain} alt="" />}
-        {plain && <><i className="film-line" /><b className="film-tag">{w("before")}</b><b className="film-tag is-after">{w("after")}</b></>}
+        {plain && <><i className="film-line"><u /></i><b className="film-tag">{w("before")}</b><b className="film-tag is-after">{w("after")}</b></>}
         {!plain && scene?.logo && <img className="film-logo" src={scene.logo} alt="" />}
       </div>
     ),
     rows: rows.map((row) => (row.id === "tallest" ? { ...row, names: [w("auto"), "720p", "1080p", w("best")] } as Row : row)),
+    hint: "compareHint",
+    ...(plain && { steer: (step: number) => {
+      if (step < 0 ? split <= 0 : split >= 100) return false;
+      setSplit(Math.max(0, Math.min(100, split + step * 4)));
+      return true;
+    } }),
   };
 }
 
 const WAVES = 28;
 function Audio(): Pane {
   const { settings, toggle, slider, choice } = useRows(), bars = useRef<HTMLDivElement>(null), run = useRef(0);
+  const { games } = useSample(), [movie, setMovie] = useState<Media | null>(null), [playing, setPlaying] = useState(false);
+  useSyncExternalStore(watchVolume, systemVolume);
   useEffect(() => () => { run.current = -1; }, []);
+  // The first of the player's own games that has a trailer whose sound can be shaped.
+  useEffect(() => {
+    let over = false;
+    void (async () => {
+      for (const game of games.filter((one) => !one.shortcut).slice(0, 6)) {
+        const found = (await loadInfo(bars.current!.ownerDocument.defaultView!, game, false).catch(() => null))?.trailers.find((one) => one.dash);
+        if (over) return;
+        if (found) return setMovie(found);
+      }
+    })();
+    return () => { over = true; };
+  }, [games.length]);
+  const lift = liftNow(), decibels = (value: number) => `+${value.toLocaleString(locale, { maximumFractionDigits: 1 })} dB`;
   const hear = async (way = settings.audio) => {
     const mine = ++run.current, meter = await hearSample(way);
     if (!meter || run.current !== mine) return;
@@ -365,11 +400,13 @@ function Audio(): Pane {
           ))}
         </svg>
         <div className="stage-light" />
+        {playing && movie && !off && <div className="film-view"><Movie item={movie} sound /></div>}
       </div>
     ),
     rows: [
-      choice("audio", "way", AUDIOS, ["original", "cinema", "headphones", "night"], "wayNote", off, { press: () => void hear() }),
-      { kind: "press", id: "hear", label: w("hear"), run: () => void hear() },
+      choice("audio", "way", AUDIOS, ["original", "cinema", "headphones", "night"], "wayNote", off, { press: () => { if (!playing) void hear(); } }),
+      { ...choice("loudness", "loudness", LIFTS, ["auto", "liftLow", "liftMid", "liftHigh", "off"], undefined, off), note: settings.loudness === "off" ? "" : `${w("liftNow")} ${decibels(lift.bass)} / ${decibels(lift.treble)}. ${w(settings.loudness === "auto" ? "loudnessNote" : "liftSet")}` } as Row,
+      { kind: "press", id: "hear", label: w("tryTrailer"), note: w(movie ? "tryNote" : "tryNone"), off: off || !movie, value: playing ? w("on") : "", run: () => setPlaying(!playing) },
       toggle("sound", "trailerSound", undefined, !settings.trailers), slider("volume", "volume", undefined, undefined, off),
       { ...slider("clicks", "clicks"), set: (clicks: number) => { change({ clicks }); play("move"); } } as Row,
       { kind: "press", id: "spatial", label: w("spatial"), note: w("spatialNote"), off: !settings.clicks, run: pan },
@@ -473,16 +510,17 @@ function Accessibility(): Pane {
     art: <div className={`read-view${settings.contrast ? " is-strong" : ""}`}><span>Aa</span><div><h2>{w("sample")}</h2><p>{w("sampleNote")}</p><b>{w("apply")}</b></div></div>,
     rows: [
       slider("text", "text"), toggle("contrast", "contrast", "contrastNote"), slider("scale", "scale"), toggle("calm", "calm", "calmNote"),
+      choice("input", "input", INPUTS, ["auto", "inputPad", "inputTouch", "inputMouse", "inputStream"], "inputNote"),
       choice("screen", "screenKind", SCREENS, ["auto", "handheld", "tv"], "screenNote"),
       slider("safe", "safe", percent, "safeNote"), slider("notch", "notch", percent, "notchNote"),
     ],
   };
 }
 
-const showText = (text: string) => void showModal(
-  <ConfirmModal bAlertDialog strTitle="Aster" strOKButtonText="OK"
-    strDescription={<div style={{ whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: 13, lineHeight: 1.4 }}>{text || "-"}</div>} />);
 export const showLog = () => showText(lines.slice(0, 24).join("\n"));
+const saveLog = asking(callable<[string], string>("export_log"));
+export const exportLog = () => void saveLog([`Aster ${version}`, new Date().toLocaleString(), navigator.userAgent, "", ...lines].join("\n"))
+  .then((file) => showText(`${w("exported")}\n${file}`), (error) => { note("log export failed", error); showText(`${w("exportFailed")}\n${reason(error)}`); });
 
 const LAYERS = ["enabled", "downloads", "settings", "media", "friends", "store"] as const;
 function Advanced(): Pane {
@@ -491,16 +529,20 @@ function Advanced(): Pane {
     art: <div className="layers">{LAYERS.map((key, i) => <div key={key} className={`layer${settings[key] ? " is-on" : ""}`} style={{ "--i": i } as CSSProperties}>{scene?.hero && <img src={scene.hero} alt="" />}<b>{w(key === "enabled" ? "home" : key)}</b></div>)}</div>,
     rows: [
       toggle("enabled", "home", "homeOff"), ...(["downloads", "settings", "media", "friends", "store", "menus"] as const).map((key) => toggle(key, key, undefined, !settings.enabled)),
-      { kind: "press", id: "log", label: w("log"), run: showLog },
+      { kind: "press", id: "log", label: w("log"), run: showLog }, { kind: "press", id: "exportLog", label: w("exportLog"), note: w("exportNote"), run: exportLog },
     ],
   };
 }
 
 function About(): Pane {
+  const found = useUpdate();
   const host = useRef<HTMLDivElement>(null), colours = useColours(readShelf()[0], host);
   return {
     art: <div ref={host} className="about"><div className="stage" style={{ "--stage-eye": 0.82, "--aster-eye": 1 } as CSSProperties}><BigEye colours={colours} /></div><div className="view-side"><h1>Aster</h1><p>{w("version")} {version} · Linux</p><p>{w("by")}</p><small>{w("licence")}</small></div></div>,
-    rows: [{ kind: "press", id: "play", label: w("play"), run: () => feel((["cheer", "party", "curious", "startle", "smile"] as const)[(Math.random() * 5) | 0]) }, { kind: "press", id: "source", label: w("source"), value: "github.com/suservu123/aster-linux", run: () => Navigation.NavigateToExternalWeb("https://github.com/suservu123/aster-linux") }],
+    rows: [
+      found.at === "newer" ? { kind: "press", id: "update", label: `${w("update")} v${found.release.version}`, note: w("updateNote"), run: () => updateNow() }
+        : { kind: "press", id: "update", label: w("updateCheck"), value: found.at === "unknown" ? undefined : w(found.at), run: () => void lookForUpdate(true) },
+      { kind: "press", id: "play", label: w("play"), run: () => feel((["cheer", "party", "curious", "startle", "smile"] as const)[(Math.random() * 5) | 0]) }, { kind: "press", id: "source", label: w("source"), value: "github.com/suservu123/aster-linux", run: () => Navigation.NavigateToExternalWeb("https://github.com/suservu123/aster-linux") }],
   };
 }
 

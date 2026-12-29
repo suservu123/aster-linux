@@ -2,7 +2,7 @@
 import { useFit } from "./useFit";
 import { ConfirmModal, Focusable, GamepadButton, Navigation, showModal, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { besideCorner, Corner, cornerButtons, openSettings, PLACES, togglePercent, type CornerButton, type Going } from "./Corner";
+import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, togglePercent, type CornerButton, type Going } from "./Corner";
 import { canWatch, downloadNow, launchWhenDone, stopDownload, toggleDownload, watchSteam } from "./downloads";
 import { cheer, Eye, lookAt, refuse, sulk } from "./Eye";
 import { fontCss } from "./font";
@@ -12,6 +12,7 @@ import { locale, phase, t } from "./i18n";
 import { icon, PAUSE, PLAY, SQUARE, TRAY } from "./icons";
 import { dip, fly, nudge, Presence, takeOff, useMood } from "./motion";
 import { useSettings } from "./settings";
+import { HandKeys, useHand } from "./hand";
 import { sound as play } from "./sounds";
 import { gameById, openNetworkSettings, readShelf, type Game } from "./steam";
 import { launch } from "./Launch";
@@ -117,7 +118,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
     openHomeAt(going);
   };
   const pressCorner = (which: CornerButton) =>
-    which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : go(which);
+    which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : which === "update" ? openUpdate() : go(which);
   const press = () => {
     dip(root.current!);
     play("ok");
@@ -157,7 +158,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
       return true;
     };
     if (corner) {
-      const top = cornerButtons(), below: CornerButton[] = PLACES.map(([one]) => one), line = below.includes(corner) ? below : top;
+      const top = cornerButtons(), below: CornerButton[] = cornerPlaces().map(([one]) => one), line = below.includes(corner) ? below : top;
       const next = besideCorner(top, corner, step);
       if (down > 0) return moved(() => setCorner(line === top && corner !== "eye" ? "downloads" : null));
       if (down < 0) return line === below ? moved(() => setCorner(top[top.length - 1])) : stuck();
@@ -176,6 +177,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
     const card = row.current?.children[at] as HTMLElement | undefined;
     return card && Math.max(0, Math.min(card.offsetLeft - goalOf(row.current!, card), row.current!.clientWidth - card.offsetWidth));
   };
+  const byHand = useHand(root, { ways: "xy", steer, back });
   return (
     <div ref={root} className={`aster-home is-downloads${mood}${place === "menu" ? " is-menu" : ""}`}>
       <style>{fontCss}</style>
@@ -245,6 +247,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
           </div>
         )}</Presence>
       </Focusable>
+      {byHand && <HandKeys keys={[{ label: t("back"), run: back }]} />}
     </div>
   );
 }

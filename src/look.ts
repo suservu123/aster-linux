@@ -48,9 +48,10 @@ const TIMES = { focus: 0.15, cover: 0.23, pop: 0.2, tab: 0.25, page: 0.38 };
 
 export function lookCss(all: Settings, tv = false): string {
   // From a sofa: at least this large, and clear of what a TV cuts off.
-  const scale = tv ? Math.max(115, all.scale) : all.scale, safe = tv ? Math.max(4, all.safe) : all.safe;
+  // A stream is seen on a phone, whatever size it is drawn in here: its letters and buttons are a phone's, enlarged as much as this screen is larger.
+  const stream = all.input === "stream", scale = stream ? Math.max(160, all.scale) : tv ? Math.max(115, all.scale) : all.scale, safe = tv ? Math.max(4, all.safe) : all.safe;
   const { notch, focus, shade, bright, tempo, bounce, text, contrast, fade } = all, edge = safe / 100;
-  const vars: Record<string, string> = { ...lookVars(all), "--aster-t-film": `${fade}ms` };
+  const vars: Record<string, string> = { ...(stream && { "--aster-tap": "max(44px, 11.3vh)" }), ...lookVars(all), "--aster-t-film": `${fade}ms` };
   // One factor for everything keeps the layout's proportions; the edge a TV cuts off is taken from the same room.
   const size = (scale / 100) * (text / 100) ** 0.5 * (1 - 2 * edge);
   // A small window has no room to enlarge into: at least 62 by 44 units stay.

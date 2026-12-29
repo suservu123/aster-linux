@@ -1,7 +1,10 @@
+import { useUpdate } from "./notice";
+import { foundUpdate } from "./update";
+import { w } from "./words";
 // The top right corner in Aster's style: the eye, date, time, network and battery.
-import { GEAR, HOUSE, LENS, TRAY, TILES } from "./icons";
+import { GEAR, HOUSE, LENS, RISE, TRAY, TILES } from "./icons";
 import { findModuleExport, Navigation } from "@decky/ui";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { every } from "./front";
 import { activePad, feel, kick } from "./Eye";
 import { locale, t } from "./i18n";
@@ -40,19 +43,28 @@ function NetworkIcon({ network, focused, onPress }: { network: Network; focused:
   );
 }
 
-export type CornerButton = "eye" | "wifi" | "battery" | Going;
+export type CornerButton = "eye" | "wifi" | "battery" | "update" | Going;
 export type Going = "home" | "library" | "search" | "downloads" | "settings";
 /** Under the clock: the places to go. */
-export const PLACES = [["home", HOUSE], ["library", TILES], ["search", LENS], ["downloads", TRAY], ["settings", GEAR]] as const;
+const PLACES = [["home", HOUSE], ["library", TILES], ["search", LENS], ["downloads", TRAY], ["settings", GEAR]] as const;
+/** The same with the way to a new version before them, while there is one. */
+export const cornerPlaces = (): (readonly ["update" | Going, ReactNode])[] => foundUpdate().at === "newer" ? [["update", RISE], ...PLACES] : [...PLACES];
 export const cornerButtons = (): CornerButton[] => ["eye", "wifi", ...(batteryOf(steam.SystemPowerStore) ? ["battery" as const] : [])];
 /** Left and right go through `top` and then the places below it, as one line. */
 export const besideCorner = (top: CornerButton[], at: CornerButton, step: number): CornerButton | undefined => {
-  const line = [...top, ...PLACES.map(([one]) => one)];
+  const line = [...top, ...cornerPlaces().map(([one]) => one)];
   return line[line.indexOf(at) + step];
 };
 /** The address of our own settings. */
 export const SETTINGS = "/aster-settings";
 export const openSettings = () => Navigation.Navigate(SETTINGS);
+/** Where a new version is installed: a row of our settings, also when they are open already. */
+export const landing: { onUpdate: boolean; go?: () => void } = { onUpdate: false };
+export const openUpdate = () => {
+  if (landing.go) return landing.go();
+  landing.onUpdate = true;
+  openSettings();
+};
 export const togglePercent = () => change({ percent: !currentSettings().percent });
 
 function BatteryIcon({ percent, charging, focused }: Battery & { focused: boolean }) {
@@ -159,7 +171,8 @@ export function Corner({ at, onNetwork, place, onPlace }: { /** The focused butt
     if (before.current !== trouble) feel(trouble ?? "cheer");
     before.current = trouble;
   }, [trouble]);
-  const date = new Date(now.minute * 60_000);
+  const date = new Date(now.minute * 60_000), found = useUpdate();
+  const nameOf = (one: "update" | Going) => one === "update" ? `${w("update")} ${found.at === "newer" ? found.release.version : ""}` : t(one);
   return (
     <div className="corner">
       <Pads pads={now.pads} active={now.active} />
@@ -168,12 +181,15 @@ export function Corner({ at, onNetwork, place, onPlace }: { /** The focused butt
       <span className="corner-date">{date.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</span>
       <span className="corner-time">{date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</span>
       <div className="corner-places">
-        {PLACES.map(([one, icon]) => (
-          <span key={one} role="button" aria-label={t(one)} aria-current={one === place ? "page" : undefined} className={`corner-button corner-place${one === place ? " is-here" : ""}${at === one ? " is-focused" : ""}`} onClick={() => onPlace(one)}>
+        {cornerPlaces().map(([one, icon]) => (
+          <span key={one} role="button" aria-label={nameOf(one)} aria-current={one === place ? "page" : undefined} className={`corner-button corner-place${one === "update" ? " is-new" : ""}${one === place ? " is-here" : ""}${at === one ? " is-focused" : ""}`} onClick={() => one === "update" ? openUpdate() : onPlace(one)}>
             {icon}
-            {at === one && <span className="btn-tip">{t(one)}</span>}
+            {at === one && <span className="btn-tip">{nameOf(one)}</span>}
           </span>
         ))}
+        <span role="button" aria-label={w("quick")} className="corner-button corner-place corner-quick" onClick={() => Navigation.OpenQuickAccessMenu()}>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+        </span>
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ A Decky Loader plugin, made for the controller.
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[**Download v0.8.0**](https://github.com/suservu123/aster-linux/releases/download/v0.8.0/aster-linux.zip) · [What's new](https://github.com/suservu123/aster-linux/releases/tag/v0.8.0)
+[**Download**](https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip) · [What's new](https://github.com/suservu123/aster-linux/releases/latest)
 
 </div>
 
@@ -30,10 +30,11 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 
 - 7 startup animations, picked at random
 - Trailers for non-Steam games too, sharpened with Anime4K
-- Game launch animation, navigation sounds, several trailer sound styles
+- Game launch animation, navigation sounds, several trailer sound styles, loudness compensation
 - Wi-Fi panel, wired network, device and controller battery
 - Adapts from small screens to 4K and ultrawide
 - Rests while you play
+- Tells you about new versions and updates through Decky
 
 ## Compared with the original Aster
 
@@ -44,15 +45,16 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 | Launch animation, What to play tonight? | ✓ | ✓ |
 | Steam Deck-style eye, 7 startup animations | – | ✓ |
 | Controller Lab with a 3D controller | – | ✓ |
+| Touch buttons that appear when no controller is in use, and a Remote streaming size for phones | – | ✓ |
 | Spotify, Discord, films, emulation, more game stores | ✓ | – |
 
 ## Install
 
-1. Download [aster-linux.zip](https://github.com/suservu123/aster-linux/releases/download/v0.8.0/aster-linux.zip) on your Linux machine.
+1. Download [aster-linux.zip](https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip) on your Linux machine.
 2. In Game Mode, open the `…` menu → Decky → gear icon → turn on **Developer mode**.
 3. Open the **Developer** tab → **Install Plugin from ZIP File** → pick the file.
 
-Needs a recent Decky Loader. You can install over an older version. If something breaks, open Decky → Aster → **Show log**, take a screenshot and [report it here](https://github.com/suservu123/aster-linux/issues).
+Needs a recent Decky Loader. The same ZIP is made for Decky Reloaded too, but has not been tried on a device with it yet. You can install over an older version. If something breaks, open Decky → Aster → **Export log to desktop** and attach `aster-log.txt` when you [report it here](https://github.com/suservu123/aster-linux/issues).
 
 > [!NOTE]
 > This is an early version. To find trailers and descriptions for non-Steam games, the plugin sends the game's name to Steam, YouTube and Wikipedia; you can turn this off in the settings.
@@ -75,6 +77,7 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 - **FluxArc / punktfunk** (MIT or Apache-2.0): how direction is worked out from the gyro and how the DualSense model is cut, see [LICENSE-FluxArc](LICENSE-FluxArc).
 - 3D controller models (CC BY 4.0) by AHarmlessPotato, shaielwolf, umkhero and wffefefefesfrte4t4, see [CREDITS-models.txt](CREDITS-models.txt).
 - **Google Sans** (SIL Open Font License 1.1), the font Aster uses, see [LICENSE-GoogleSans](LICENSE-GoogleSans).
+- `@decky/api` (LGPL-2.1), by the Decky team, is part of the built file.
 - The eye is drawn after the Steam Deck icon, a trademark of Valve. Game artwork belongs to its owners.
 
 Not an official product of Aster, Valve or Decky.

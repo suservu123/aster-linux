@@ -26,5 +26,8 @@ export function noteRunning(ids: number[], byHand: number[], now = clock()) {
     changed = true;
   }
   games = Object.fromEntries(ids.map((id) => [id, games[id] ?? { start: now, written: byHand.includes(id) ? now : 0 }]));
-  if (changed) globalThis.localStorage?.setItem(KEY, JSON.stringify(seconds));
+  if (!changed) return;
+  try {
+    globalThis.localStorage?.setItem(KEY, JSON.stringify(seconds));
+  } catch { /* Steam's store is full: counted on in memory */ }
 }

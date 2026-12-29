@@ -4,7 +4,7 @@ import { useFit } from "./useFit";
 import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { auroraCss } from "./auroraStyle";
-import { besideCorner, Corner, cornerButtons, PLACES, togglePercent, type CornerButton, type Going } from "./Corner";
+import { landing, besideCorner, Corner, cornerButtons, cornerPlaces, openUpdate, togglePercent, type CornerButton, type Going } from "./Corner";
 import { Eye, lookAt, refuse } from "./Eye";
 import { fontCss } from "./font";
 import { Fallback, openHomeAt } from "./Home";
@@ -15,8 +15,9 @@ import { dip, nudge, useMood } from "./motion";
 import { padInUse, PANE_NAMES, PANES, type Pane, type PaneName, type Shared } from "./panes";
 import { kindOf } from "./PadStage";
 import { press as pressRow, RowView, turn, type Row } from "./rows";
-import { save, useSettings } from "./settings";
+import { change, save, useSettings } from "./settings";
 import { AURORA } from "./art";
+import { useHand } from "./hand";
 import { sound as play } from "./sounds";
 import { openNetworkSettings } from "./steam";
 import { barsCss, css } from "./style";
@@ -40,6 +41,7 @@ const clamp = (n: number, length: number) => Math.max(0, Math.min(n, length - 1)
 const PREVIEWED: PaneName[] = ["appearance", "companion", "trailers", "accessibility"];
 /** Where the player was, for as long as Steam runs. */
 const last = { page: 0 };
+const ABOUT = PANE_NAMES.indexOf("about");
 
 /** Keeps `at` in sight: smoothly, or at once when it is already far away. */
 function useSight(at: number, length: number) {
@@ -80,7 +82,7 @@ function Screen() {
   /** Too low for pictures beside the rows. */
   const low = useFit<boolean>(root, (_, high) => high <= LOW, false);
   const [focused, setFocused] = useState(true), [corner, setCorner] = useState<CornerButton | null>(null);
-  const [zone, setZone] = useState<"side" | "rows" | "art">("side"), [side, setSide] = useState(last.page), [page, setPage] = useState(last.page), [row, setRow] = useState(0);
+  const [zone, setZone] = useState<"side" | "rows" | "art">(landing.onUpdate ? "rows" : "side"), [side, setSide] = useState(landing.onUpdate ? ABOUT : last.page), [page, setPage] = useState(landing.onUpdate ? ABOUT : last.page), [row, setRow] = useState(0);
   const [opened] = useState(() => lookOf(settings)), [lab, setLab] = useState(false);
   const list = useSight(side, PANE_NAMES.length);
   const turned = useRef(0), name = PANE_NAMES[page], /** Its picture opens over the window. */ framed = low && PREVIEWED.includes(name);
@@ -100,6 +102,23 @@ function Screen() {
     return () => clearTimeout(timer);
   }, [side]);
   useEffect(() => save, []);
+  // A screen made for a phone may be hard to use here: it stays only if that is said.
+  const [asking, setAsking] = useState(0), before = useRef(settings.input);
+  useEffect(() => {
+    if (settings.input === "stream" && before.current !== "stream") return setAsking(15);
+    setAsking(0);
+    before.current = settings.input;
+  }, [settings.input]);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => (asking > 1 ? setAsking(asking - 1) : undo()), 1000);
+    return () => clearTimeout(timer);
+  }, [asking]);
+  useEffect(() => {
+    landing.onUpdate = false;
+    landing.go = () => { setLab(false); setCorner(null); setSide(ABOUT); setPage(ABOUT); setZone("rows"); setRow(0); };
+    return () => { landing.go = undefined; };
+  }, []);
 
   const go = (place: Going) => {
     if (place === "settings") return;
@@ -107,14 +126,16 @@ function Screen() {
     if (place === "downloads") Navigation.Navigate("/library/downloads");
     else openHomeAt(place);
   };
-  const pressCorner = (which: CornerButton) => which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : go(which);
+  const pressCorner = (which: CornerButton) => which === "eye" ? Navigation.OpenMainMenu() : which === "wifi" ? openNetworkSettings() : which === "battery" ? togglePercent() : which === "update" ? openUpdate() : go(which);
   const enter = () => {
     // The page the player chose may not be there yet.
     if (side !== page) { setPage(side); setRow(0); }
     play("into");
     setZone("rows");
   };
+  const keep = () => { before.current = "stream"; setAsking(0); }, undo = () => { setAsking(0); change({ input: before.current }); };
   const press = () => {
+    if (asking) return keep();
     dip(root.current!);
     if (corner) { play("ok"); return pressCorner(corner); }
     if (zone === "side") return enter();
@@ -125,11 +146,22 @@ function Screen() {
     pressRow(chosen);
   };
   const back = () => {
+    if (asking) { undo(); return true; }
     play(corner || zone !== "side" ? "hide" : "out");
     if (corner) setCorner(null);
     else if (zone !== "side") setZone(zone === "art" ? "rows" : "side");
     else Navigation.NavigateBack();
     return true;
+  };
+  /** By hand every row is within reach, so there is nothing to step back to but the page before. */
+  const leave = () => {
+    if (lab) return;
+    if (zone === "art" && framed) {
+      back();
+      return;
+    }
+    play("out");
+    Navigation.NavigateBack();
   };
   const steer = (event: GamepadEvent) => {
     const key = event.detail.button;
@@ -147,7 +179,7 @@ function Screen() {
       return true;
     };
     if (corner) {
-      const top = cornerButtons(), below: CornerButton[] = PLACES.map(([one]) => one), line = below.includes(corner) ? below : top, next = besideCorner(top, corner, step);
+      const top = cornerButtons(), below: CornerButton[] = cornerPlaces().map(([one]) => one), line = below.includes(corner) ? below : top, next = besideCorner(top, corner, step);
       if (down > 0) return moved(() => setCorner(line === top && corner !== "eye" ? "settings" : null));
       if (down < 0) return line === below ? moved(() => setCorner(top[top.length - 1])) : stuck();
       return next ? moved(() => setCorner(next)) : stuck();
@@ -180,6 +212,13 @@ function Screen() {
   const here = focused && !corner;
   const shared: Shared = { opened, openLab: () => setLab(true), inArt: here && zone === "art", enterArt: () => { setCorner(null); setZone("art"); } };
   const look = lookVars(settingsLook(settings)), kind = kindOf(padInUse()?.eControllerType), [a, b] = kind === "dualsense" || kind === "dualshock" ? ["✕", "○"] : kind === "switch" ? ["B", "A"] : ["A", "B"];
+  useHand(root, { ways: "y", steer, back: leave, reach: (on) => {
+    const to = on.closest(".side") ? "side" : "rows";
+    if (lab || zone === "art" || (zone === to && !corner)) return false;
+    setCorner(null);
+    setZone(to);
+    return true;
+  } });
   return (
     <div ref={root} className={`aster-home is-settings${mood}`} data-theme={settings.theme} style={{ ...look, "--aurora": `url("${AURORA}")` } as CSSProperties}>
       <style>{fontCss}</style>
@@ -207,7 +246,8 @@ function Screen() {
         </nav>
         <PaneView key={name} big={framed && here && zone === "art"} onBig={framed ? (open) => { setCorner(null); setZone(open ? "art" : "rows"); } : undefined} name={name} shared={shared} rows={rows} hand={hand} at={here && zone === "rows" ? row : null} onPick={(at) => { setCorner(null); setRow(at); setZone("rows"); }} />
       </Focusable>
-      <div className="set-keys" aria-hidden="true"><span><i>{a}</i>{t("select")}</span><span><i>{b}</i>{t("back")}</span></div></>}
+      <div className="set-keys"><span role="button" onClick={asking ? keep : press}><i>{a}</i>{asking ? w("keep") : zone === "side" && !corner ? w("enter") : t("select")}</span><span role="button" onClick={asking ? undo : leave}><i>{b}</i>{asking ? w("undo") : t("back")}</span></div></>}
+      {asking > 0 && <div className="keep" role="status">{w("keepStream")} <b>{asking}</b></div>}
       {settings.calm && <style>{".aster-home :is(.side-pill, .set-pill) { transition: none; }"}</style>}
     </div>
   );

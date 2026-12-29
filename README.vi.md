@@ -7,7 +7,7 @@ Plugin Decky Loader, điều khiển hoàn toàn bằng tay cầm.
 
 [English](README.md) · **Tiếng Việt**
 
-[**Tải v0.8.0**](https://github.com/suservu123/aster-linux/releases/download/v0.8.0/aster-linux.zip) · [Có gì mới](https://github.com/suservu123/aster-linux/releases/tag/v0.8.0)
+[**Tải về**](https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip) · [Có gì mới](https://github.com/suservu123/aster-linux/releases/latest)
 
 </div>
 
@@ -30,10 +30,11 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 
 - 7 kiểu khởi động, chạy ngẫu nhiên mỗi lần mở máy
 - Trailer cho cả game ngoài Steam, làm nét bằng Anime4K
-- Hiệu ứng mở game, âm thanh điều hướng, nhiều kiểu tiếng trailer
+- Hiệu ứng mở game, âm thanh điều hướng, nhiều kiểu tiếng trailer, bù âm lượng (Loudness)
 - Bảng Wi-Fi, mạng dây, pin máy và pin tay cầm
 - Tự co giãn từ màn nhỏ tới 4K và siêu rộng
 - Tự nghỉ khi bạn chơi game
+- Tự báo bản mới và cập nhật qua Decky
 
 ## Khác gì với Aster gốc
 
@@ -44,15 +45,16 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 | Hiệu ứng mở game, Tối nay chơi gì? | ✓ | ✓ |
 | Con mắt kiểu Steam Deck, 7 kiểu khởi động | – | ✓ |
 | Controller Lab với tay cầm 3D | – | ✓ |
+| Nút chạm hiện khi không dùng tay cầm, và cỡ Stream từ xa cho điện thoại | – | ✓ |
 | Spotify, Discord, phim, giả lập, nhiều cửa hàng game | ✓ | – |
 
 ## Cài đặt
 
-1. Tải [aster-linux.zip](https://github.com/suservu123/aster-linux/releases/download/v0.8.0/aster-linux.zip) về máy Linux.
+1. Tải [aster-linux.zip](https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip) về máy Linux.
 2. Trong Game Mode, mở menu `…` → Decky → bánh răng → bật **Developer mode**.
 3. Mở tab **Developer** → **Install Plugin from ZIP File** → chọn file vừa tải.
 
-Cần Decky Loader bản mới. Cài đè lên bản cũ được. Nếu có lỗi, vào Decky → Aster → **Xem log**, chụp lại rồi [báo ở đây](https://github.com/suservu123/aster-linux/issues).
+Cần Decky Loader bản mới. Cùng file ZIP này cũng làm cho Decky Reloaded, nhưng chưa thử trên máy thật với loader đó. Cài đè lên bản cũ được. Nếu có lỗi, vào Decky → Aster → **Xuất log ra Desktop**, rồi gửi `aster-log.txt` [ở đây](https://github.com/suservu123/aster-linux/issues).
 
 > [!NOTE]
 > Đây là bản thử nghiệm. Để tìm trailer và mô tả cho game ngoài Steam, plugin gửi tên game tới Steam, YouTube và Wikipedia; tắt được trong cài đặt.
@@ -81,5 +83,6 @@ GPL-3.0-or-later, xem [LICENSE](LICENSE).
 - Phông chữ **Google Sans** (SIL Open Font License 1.1), phông Aster dùng, xem
   [LICENSE-GoogleSans](LICENSE-GoogleSans).
 - Con mắt vẽ theo biểu tượng Steam Deck, nhãn hiệu của Valve.
+- `@decky/api` (LGPL-2.1) của nhóm Decky nằm trong file đã build.
 
 Đây không phải sản phẩm chính thức của Aster, Valve hay Decky.

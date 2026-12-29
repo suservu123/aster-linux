@@ -63,7 +63,7 @@ export function Library({ columns, tabs, tab, places, found, searching, focus, s
         </div>
       )}
       <div className="lib-head">
-        <span className="lib-key">LB</span>
+        <span className="lib-key is-turn" role="button" aria-label="LB" onClick={() => onTab(tab - 1)}>LB</span>
         <div className={`lib-tabs${focus === "tabs" ? " is-active" : ""}`} role="tablist">
           {/* One light slides from tab to tab. */}<div className="lib-blob" style={{ transform: `translateX(calc(var(--aster-r) * 3.4 * ${tab} + var(--aster-r) * .4 + var(--aster-between) * ${tab}))` }} />
           {tabs.map(({ id }, i) => (
@@ -72,7 +72,7 @@ export function Library({ columns, tabs, tab, places, found, searching, focus, s
             </div>
           ))}
         </div>
-        <span className="lib-key">RB</span>
+        <span className="lib-key is-turn" role="button" aria-label="RB" onClick={() => onTab(tab + 1)}>RB</span>
       </div>
       <div className="lib-name"><span>{name}</span>
         <div className="lib-sort" role="button" aria-label={`${t("sort")}: ${t(sort)}`} onClick={onSort}><span className="lib-key">Y</span>{t(sort)}</div>

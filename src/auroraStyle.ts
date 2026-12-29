@@ -21,8 +21,11 @@ ${S} .corner-battery { font-size: ${txt(1.45)}; font-weight: 450; }
 ${S} .corner-place:not(.is-here, .is-focused) { opacity: .8; }
 ${S} .corner-time { font-size: ${txt(2)}; }
 ${S} .pad { position: absolute; inset: ${rem(10.2)} ${WIDE_EDGE} ${rem(6.2)} max(${rem(2)}, 50cqw - ${rem(61)}); display: grid; grid-template-columns: ${rem(23.5)} minmax(0, 1fr); gap: ${rem(3)}; }
-${S} .set-keys { position: absolute; right: max(${rem(4.2)}, 50cqw - ${rem(58.8)}); bottom: ${rem(2)}; display: flex; gap: ${rem(3)}; font-size: ${txt(1.6)}; font-weight: 430; pointer-events: none; }
-${S} .set-keys span { display: flex; align-items: center; gap: ${rem(1)}; }
+${S} .set-keys { position: absolute; right: max(${rem(4.2)}, 50cqw - ${rem(58.8)}); bottom: ${rem(2)}; display: flex; gap: ${rem(3)}; font-size: ${txt(1.6)}; font-weight: 430; }
+${S} .set-keys span { display: flex; align-items: center; gap: ${rem(1)}; padding: ${rem(1)}; margin: ${rem(-1)}; border-radius: 99px; cursor: pointer; }
+${S} .keep { position: absolute; z-index: 9; left: 50%; bottom: calc(${rem(3)} + var(--aster-tap)); transform: translateX(-50%); max-width: 90cqw; padding: ${rem(1.2)} ${rem(2.4)}; border-radius: 99px; background: var(--aster-ink); color: #0b0b0c; font-size: ${txt(1.6)}; box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+${S} .set-keys span { min-height: var(--aster-tap); }
+${S} .set-keys span:hover { background: rgb(255 255 255 / .12); }
 ${S} .set-keys i { display: grid; place-items: center; width: ${rem(2.5)}; height: ${rem(2.5)}; border: ${rem(0.13)} solid var(--aster-ink); border-radius: 50%; font-style: normal; font-size: ${txt(1.25)}; font-weight: 600; line-height: 1; }
 
 ${S} .side { position: relative; overflow: hidden auto; scrollbar-width: none; padding: ${rem(0.6)}; margin: ${rem(-0.6)}; mask-image: linear-gradient(transparent, #000 ${rem(0.8)}, #000 calc(100% - var(--aster-r) * .8), transparent); }
@@ -172,6 +175,13 @@ ${S} .film-view > img:not(.film-logo), ${S} .film-after, ${S} .film-after video 
 ${S} .film-view .film-before { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
 ${S} .film-view .film-logo { position: absolute; left: 4%; bottom: 10%; max-width: 30%; max-height: 34%; filter: drop-shadow(0 2px 10px rgb(0 0 0 / .7)); }
 ${S} .film-line { position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px; background: #fff; box-shadow: 0 0 ${rem(1)} rgb(0 0 0 / .8); }
+${S} .phones .film-view { position: absolute; inset: 0; z-index: 2; }
+${S} .film-view.is-split { cursor: ew-resize; touch-action: none; }
+${S} .film-line { transform: translateX(-50%); }
+${S} .film-line u { position: absolute; left: 50%; top: 50%; width: ${rem(4.4)}; height: ${rem(4.4)}; border-radius: 50%; transform: translate(-50%, -50%); background: #fff; box-shadow: 0 0 ${rem(1.4)} rgb(0 0 0 / .6); transition: transform .2s; }
+${S} .film-line u::before, ${S} .film-line u::after { content: ""; position: absolute; top: 50%; border: ${rem(0.7)} solid transparent; transform: translateY(-50%); }
+${S} .film-line u::before { right: 58%; border-right-color: #0b1626; } ${S} .film-line u::after { left: 58%; border-left-color: #0b1626; }
+${S} .film-view.is-steered .film-line u { transform: translate(-50%, -50%) scale(1.18); box-shadow: 0 0 0 ${rem(0.35)} var(--aster-accent), 0 0 ${rem(2.4)} var(--aster-accent); }
 ${S} .film-tag { position: absolute; top: 5%; left: 4%; padding: ${rem(0.4)} ${rem(1)}; border-radius: 99px; font-size: ${txt(1.1)}; background: rgb(7 17 31 / .8); }
 ${S} .film-tag.is-after { left: auto; right: 4%; }
 

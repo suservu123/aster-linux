@@ -38,16 +38,25 @@ export function press(row: Row) {
 const ARROW = (flip: boolean, dim: boolean) => <svg className={`set-arrow${dim ? " is-dim" : ""}`} viewBox="0 0 12 20" aria-hidden="true"><path d={flip ? "M9 3L3 10l6 7" : "M3 3l6 7-6 7"} /></svg>;
 
 function Slide({ row }: { row: Extract<Row, { kind: "slider" }> }) {
-  const track = useRef<HTMLDivElement>(null);
-  const drag = (event: PointerEvent) => {
-    if (row.off || !event.buttons) return;
+  const track = useRef<HTMLDivElement>(null), from = useRef<{ x: number; y: number; held: boolean } | null>(null);
+  const slide = (event: { clientX: number }) => {
+    if (row.off) return;
     const box = track.current!.getBoundingClientRect(), to = limit(row.min + ((event.clientX - box.x) / box.width) * (row.max - row.min), row);
     if (to !== row.value) row.set(to);
+  };
+  // A finger going up or down the page over it changes nothing: held only once it goes sideways, or tapped.
+  const drag = (event: PointerEvent) => {
+    const start = from.current;
+    if (!start || !event.buttons) return;
+    const across = Math.abs(event.clientX - start.x);
+    if (!start.held && (across < 6 || across <= Math.abs(event.clientY - start.y))) return;
+    if (!start.held) { start.held = true; event.currentTarget.setPointerCapture(event.pointerId); }
+    slide(event);
   };
   const part = (row.value - row.min) / (row.max - row.min);
   return (
     <>
-      <div ref={track} className="set-track" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); drag(event); }} onPointerMove={drag}>
+      <div ref={track} className="set-track" onPointerDown={(event) => { from.current = { x: event.clientX, y: event.clientY, held: false }; }} onPointerMove={drag} onPointerLeave={() => { from.current = null; }} onClick={slide}>
         <div className="set-fill" style={{ transform: `scaleX(${part})` }} /><i style={{ left: `${part * 100}%` }} />
       </div>
       <span className="set-value">{row.show}</span>

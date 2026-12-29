@@ -205,17 +205,20 @@ export function Lab({ onClose }: { onClose: () => void }) {
     if (key === GamepadButton.DIR_UP || key === GamepadButton.DIR_DOWN || key === GamepadButton.DIR_LEFT || key === GamepadButton.DIR_RIGHT || key === GamepadButton.OK || key === GamepadButton.CANCEL) return;
     guard(event, () => { if (key === GamepadButton.BUMPER_LEFT) turnTo(TABS.indexOf(tab) - 1); if (key === GamepadButton.BUMPER_RIGHT) turnTo(TABS.indexOf(tab) + 1); });
   };
+  const turnBy = (by: number) => { const to = TABS.indexOf(tab) + by; if (!running && TABS[to]) { turnTo(to); setZone("tabs"); } };
+  const choose = () => (active ? press(acts[here]) : acts.length ? (play("move", 0, 1), setZone("acts")) : (play("edge"), refuse()));
+  const back = () => { if (buzz) quiet(); play(active ? "hide" : "out"); if (active) setZone("tabs"); else onClose(); };
   const nothing = (event: GamepadEvent) => guard(event, () => {});
   const step = run ? STEPS[run.step] : null, view: View = tab === "diagnostics" && report && !run ? REPORT : step ? { ...VIEWS.diagnostics, ...GUIDED[step] } : VIEWS[sheet];
   const tool: Tool = { hub, kind, raw }, [a, b] = [signOf(kind, "a"), signOf(kind, "b")], active = zone === "acts" && acts.length > 0;
   return (
     <Focusable className={`lab is-${sheet}${tab === "right" ? " is-right" : ""}${running ? " is-running" : ""}`} aria-label={l("title")} noFocusRing preferredFocus {...{ autoFocus: true, focusable: true }}
       onGamepadFocus={() => setFocused(true)} onGamepadBlur={() => setFocused(false)} onGamepadDirection={steer} onButtonDown={other}
-      onOKButton={(event) => guard(event, () => (active ? press(acts[here]) : acts.length ? (play("move", 0, 1), setZone("acts")) : (play("edge"), refuse())))}
-      onCancelButton={(event) => guard(event, () => { if (buzz) quiet(); play(active ? "hide" : "out"); if (active) setZone("tabs"); else onClose(); })}
+      onOKButton={(event) => guard(event, choose)}
+      onCancelButton={(event) => guard(event, back)}
       onSecondaryButton={nothing} onOptionsButton={nothing} onMenuButton={nothing}>
       <div className="lab-in" ref={root}>
-        <nav className="lab-tabs" role="tablist"><kbd>{signOf(kind, "l1")}</kbd>{TABS.map((one) => <span key={one} role="tab" aria-selected={one === tab} className={`${one === tab ? "is-here" : ""}${focused && !active && !running && one === tab ? " is-focused" : ""}`} onClick={() => { if (!running) { turnTo(TABS.indexOf(one)); setZone("tabs"); } }}>{l(one === "right" ? "rightStick" : thin && one === "analog" ? "leftStick" : one)}</span>)}<kbd>{signOf(kind, "r1")}</kbd></nav>
+        <nav className="lab-tabs" role="tablist"><kbd onClick={() => turnBy(-1)}>{signOf(kind, "l1")}</kbd>{TABS.map((one) => <span key={one} role="tab" aria-selected={one === tab} className={`${one === tab ? "is-here" : ""}${focused && !active && !running && one === tab ? " is-focused" : ""}`} onClick={() => { if (!running) { turnTo(TABS.indexOf(one)); setZone("tabs"); } }}>{l(one === "right" ? "rightStick" : thin && one === "analog" ? "leftStick" : one)}</span>)}<kbd onClick={() => turnBy(1)}>{signOf(kind, "r1")}</kbd></nav>
         <Stage hub={hub} kind={kind} index={index} view={view} turns={tab === "motion" || tab === "overview" || step === "motion"} away={!raw}>
           {tab === "buttons" || step === "buttons" || step === "ways" ? <Marks hub={hub} wanted={wantedOf(kind)} /> : tab === "motion" && hasMotion(hub.reading) ? <Axes hub={hub} /> : null}
           {buzz?.map((on, i) => on > 0 && <Waves key={i} hub={hub} side={i ? 1 : -1} force={strength / 100} />)}
@@ -230,7 +233,7 @@ export function Lab({ onClose }: { onClose: () => void }) {
             : acts.map((one, i) => <div key={one.id} role="button" aria-disabled={one.off} className={`lab-act${one.main ? " is-main" : ""}${one.off ? " is-off" : ""}${focused && active && i === here ? " is-focused" : ""}`} onClick={() => { setZone("acts"); setAt(i); press(one); }}>{one.label}</div>)}
         </footer>
         {running && <p className="lab-holds">{l("holds")}</p>}
-        {!running && <div className="set-keys" aria-hidden="true"><span><i>{a}</i>{t("select")}</span><span><i>{b}</i>{t("back")}</span></div>}
+        {!running && <div className="set-keys"><span role="button" onClick={choose}><i>{a}</i>{t("select")}</span><span role="button" onClick={back}><i>{b}</i>{t("back")}</span></div>}
       </div>
     </Focusable>
   );

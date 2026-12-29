@@ -1,4 +1,5 @@
 import { every } from "./front";
+import { dragScroll } from "./hand";
 import { note } from "./log";
 // Aster's look for Steam's own menus: the Steam menu, the "..." menu and every menu that pops up.
 // They may live in windows of their own. Their class names change with each client, so this holds on to roles and ids.
@@ -10,7 +11,9 @@ const ID = "aster-menus";
 const FOCUS = "background: #f4f4f1 !important; color: #0b0b0c !important; box-shadow: 0 0 0 2px var(--aster-m-accent), 0 6px 22px color-mix(in srgb, var(--aster-m-accent) 22%, transparent) !important;";
 
 const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } = {}, title = "") => `
+/* Where even the smallest rows do not fit, it scrolls. */
 [data-aster-menu] [role="menu"] {
+  max-height: 100%; overflow: hidden auto !important; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scroll-padding: 8px; padding-block: 5px !important; box-sizing: border-box;
   background: linear-gradient(165deg, rgb(var(--aster-m-panel) / .94), rgb(var(--aster-m-base) / .97)) !important; border-radius: 0 22px 22px 0;
   box-shadow: inset -1px 0 rgb(244 244 241 / .1), 18px 0 50px rgb(0 0 0 / .45) !important;
 }
@@ -18,7 +21,12 @@ const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } =
   width: calc(100% - 36px) !important; margin: 0 14px; padding: 0 14px !important; box-sizing: border-box; border-radius: 14px; background: transparent;
   transform-origin: 0 50% !important; animation: none !important; transition: transform .28s cubic-bezier(.2, .8, .2, 1), background .16s, box-shadow .16s, color .16s !important;
 }
-[data-aster-menu] [role="menu"] > div { overflow: visible !important; }
+/* On a low screen Steam lets its entries shrink until all fit, which a visible overflow alone would undo. */
+[data-aster-menu] [role="menu"] > div { overflow: visible !important; min-height: 0; }
+[data-aster-menu] [role="menu"] > div:has(> [role="menuitem"]) { flex: 0 1 48px; min-height: 38px !important; }
+[data-aster-menu] [role="menuitem"] { height: auto !important; min-height: 0 !important; align-self: stretch; }
+/* Steam's shadow at the end lies over the last entry once it scrolls. */
+[data-aster-menu] [role="menu"] > div:not(:has([role="menuitem"])) { pointer-events: none; }
 /* The bar beside the page that is open. */
 [data-aster-menu] [role="menuitem"] > :nth-last-child(3) { background: var(--aster-m-accent) !important; }
 [data-aster-menu] [role="menuitem"]:not(.gpfocus) { transform: none !important; }
@@ -51,13 +59,15 @@ ${popup.contextMenuContents && popup.contextMenuItem ? `
 export function styleSteamMenus(): () => void {
   const { getGamepadNavigationTrees, gamepadContextMenuClasses, staticClasses } = DFL as any;
   const sheet = css(gamepadContextMenuClasses, staticClasses?.Title);
-  const styled = new Set<Document>();
+  const styled = new Set<Document>(), dragged = new Map<HTMLElement, () => void>();
   const clear = () => {
     for (const doc of styled) {
       doc.getElementById(ID)?.remove();
       doc.querySelector("[data-aster-menu]")?.removeAttribute("data-aster-menu");
     }
     styled.clear();
+    dragged.forEach((stop) => stop());
+    dragged.clear();
   };
   const look = () => {
     if (!currentSettings().enabled || !currentSettings().menus) return clear();
@@ -65,7 +75,11 @@ export function styleSteamMenus(): () => void {
       const element: HTMLElement | undefined = tree?.m_Root?.m_element ?? tree?.Root?.Element;
       const doc = element?.ownerDocument;
       if (!element || !doc?.head) continue;
-      if (tree.m_ID === "MainNavMenuContainer") element.setAttribute("data-aster-menu", "");
+      if (tree.m_ID === "MainNavMenuContainer") {
+        element.setAttribute("data-aster-menu", "");
+        for (const [old, stop] of dragged) if (!old.isConnected) { stop(); dragged.delete(old); }
+        if (!dragged.has(element)) dragged.set(element, dragScroll(element));
+      }
       const vars = steamVars("aster-m", currentSettings()), old = doc.getElementById(ID);
       if (old?.dataset.look === vars) continue;
       const style = old ?? doc.createElement("style");

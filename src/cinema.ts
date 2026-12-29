@@ -1,9 +1,10 @@
 import { note } from "./log";
+import { liftAt, systemVolume, type Lift } from "./loudness";
 import { currentSettings, type Audio } from "./settings";
 import { noise, ring } from "./sounds";
 
-/** A trailer's sound as in a cinema: what compression took is made anew, then it is widened and given a hall. */
-export interface Hall { context: BaseAudioContext; input: GainNode; plain: GainNode; full: GainNode; /** What the ways to listen differ in. */ knobs: Record<Knob, AudioParam> }
+/** A trailer's sound as in a cinema: brightened, widened and given a hall. */
+export interface Hall { context: BaseAudioContext; input: GainNode; plain: GainNode; full: GainNode; /** What the ways to listen differ in. */ knobs: Record<Knob, AudioParam>; /** Loudness compensation, before all else. */ lift: Record<keyof Lift, AudioParam> }
 type Knob = "bass" | "deep" | "voice" | "wide" | "room" | "threshold" | "ratio" | "release" | "loud";
 /** Headphones have bass and width of their own: there the voice and a small room matter. At night bangs come down to the voices. */
 const WAYS: Record<Exclude<Audio, "original">, Record<Knob, number>> = {
@@ -23,12 +24,14 @@ export function openHall(context: BaseAudioContext): Hall {
   const low = filter("lowshelf", 95, { gain: 5 }), mid = filter("peaking", 2800, { gain: 1.2, Q: 0.7 }), deep = gain(0.5), room = gain(1.1);
   const press = new DynamicsCompressorNode(context, { threshold: -5, knee: 4, ratio: 20, attack: 0.003, release: 0.2 });
 
+  const door = new GainNode(context, { channelCount: 2, channelCountMode: "explicit" }), bass = filter("lowshelf", 120), treble = filter("highshelf", 7000), level = gain(1);
+  chain(door, bass, treble, level, input);
   chain(input, plain, context.destination);
   chain(input, low, mid, filter("highshelf", 9000, { gain: 1.5 }), mix);
   // Bass a small speaker cannot play is heard through its overtones.
   chain(input, new GainNode(context, { channelCount: 1, channelCountMode: "explicit" }), filter("lowpass", 110), new WaveShaperNode(context, { curve: FOLD }),
     filter("highpass", 60), filter("lowpass", 260), deep, mix);
-  // The top octave, thinned out by compression, is made from the one below it.
+  // More sparkle in the top octave, made from the one below it.
   chain(input, filter("highpass", 5500), filter("lowpass", 10000), new WaveShaperNode(context, { curve: FOLD, oversample: "2x" }),
     filter("highpass", 10500), filter("highpass", 10500), gain(0.45), mix);
 
@@ -48,12 +51,16 @@ export function openHall(context: BaseAudioContext): Hall {
   chain(send, filter("highpass", 220), hall, filter("lowpass", 6500), room, mix);
 
   chain(mix, press, full, context.destination);
-  return { context, input, plain, full, knobs: {
+  return { context, input: door, plain, full, lift: { bass: bass.gain, treble: treble.gain, level: level.gain }, knobs: {
     bass: low.gain, deep: deep.gain, voice: mid.gain, wide: wide.gain, room: room.gain, threshold: press.threshold, ratio: press.ratio, release: press.release, loud: mix.gain,
   } };
 }
 
-export function setHall({ context, plain, full, knobs }: Hall, way: Audio, seconds = 0.25) {
+/** What is lifted at the volume of now. */
+export const liftNow = () => liftAt(currentSettings().volume / 100, systemVolume(), currentSettings().loudness);
+
+export function setHall({ context, plain, full, knobs, lift }: Hall, way: Audio, seconds = 0.25, now = liftNow()) {
+  for (const [part, value] of Object.entries(now)) lift[part as keyof Lift].setTargetAtTime(part === "level" ? 10 ** (value / 20) : value, context.currentTime, seconds / 3);
   const on = way !== "original";
   if (on) for (const [knob, value] of Object.entries(WAYS[way])) knobs[knob as Knob].setTargetAtTime(value, context.currentTime, seconds / 3);
   plain.gain.setTargetAtTime(on ? 0 : 1, context.currentTime, seconds / 3);
@@ -64,9 +71,11 @@ interface Live extends Hall { context: AudioContext; heard: Set<HTMLVideoElement
 let live: Live | undefined;
 const sources = new WeakMap<HTMLVideoElement, MediaElementAudioSourceNode>();
 
+const isPlain = () => currentSettings().audio === "original" && currentSettings().loudness === "off";
+
 /** Sends the sound of `video` through the hall. Until the browser allows that, it is heard as it is. */
 export function enterHall(video: HTMLVideoElement) {
-  if (currentSettings().audio === "original" || live?.heard.has(video)) return;
+  if (isPlain() || live?.heard.has(video)) return;
   try {
     live ??= { ...openHall(new AudioContext()), heard: new Set() } as Live;
     const hall = live;
@@ -97,7 +106,7 @@ export function leaveHall(video: HTMLVideoElement) {
 /** The setting was changed: heard at once in `videos`. */
 export function tuneHall(videos: Iterable<HTMLVideoElement>) {
   const { audio } = currentSettings();
-  if (audio !== "original") for (const video of videos) enterHall(video);
+  if (!isPlain()) for (const video of videos) enterHall(video);
   if (live) setHall(live, audio);
 }
 
