@@ -1,7 +1,8 @@
 import { pickDashUrl } from "./trailers.ts";
 
-/** A picture, or a trailer: `dash` from Steam, `youtube` a video id. */
-export interface Media { title: string; thumb: string; full?: string; dash?: string; youtube?: string }
+export interface VideoFile { url: string; height: number }
+/** A picture, or a trailer: `dash` from Steam, `files` one video in several sizes, `youtube` a video id. */
+export interface Media { title: string; thumb: string; full?: string; dash?: string; files?: VideoFile[]; youtube?: string }
 export interface StoreInfo {
   /** Plain text that may hold HTML entities. */
   about: string;
@@ -74,8 +75,8 @@ export function pickArticle(body: any, name: string): { about: string; kind: str
 }
 
 /** YouTube keeps three pictures out of every video. */
-export const stillsOf = (trailers: Media[]): Media[] => trailers.flatMap(({ youtube }) =>
-  (youtube ? [1, 2, 3].map((n) => ({ title: "", thumb: `https://i.ytimg.com/vi/${youtube}/mq${n}.jpg`, full: `https://i.ytimg.com/vi/${youtube}/maxres${n}.jpg` })) : []));
+export const stillsOf = (trailers: Media[]): Media[] => trailers.flatMap(({ youtube, files, thumb }) =>
+  files && thumb ? [{ title: "", thumb, full: thumb }] : (youtube ? [1, 2, 3].map((n) => ({ title: "", thumb: `https://i.ytimg.com/vi/${youtube}/mq${n}.jpg`, full: `https://i.ytimg.com/vi/${youtube}/maxres${n}.jpg` })) : []));
 
 interface Video { id: string; title: string; seconds: number }
 /** Every video of a YouTube results page. */
@@ -98,6 +99,33 @@ export function parseSongs(html: string, name: string): string[] {
     return [{ id, rank: has(said, "main", "title", "menu") && has(said, "theme", "music") ? 0 : 1 }];
   }).sort((a, b) => a.rank - b.rank).slice(0, 5).map(({ id }) => id);
 }
+
+/** The name IGN has for this very game in its addresses. */
+export function pickIgnGame(body: any, name: string): string | null {
+  const wanted = words(cleanName(name)).join(" ");
+  return list(body?.data?.searchObjectsByName?.edges).map((edge) => edge?.node).find((game) => {
+    const { name, short, alt } = game?.metadata?.names ?? {};
+    return typeof game?.slug === "string" && [name, short, ...list(alt)].some((one) => typeof one === "string" && words(cleanName(one)).join(" ") === wanted);
+  })?.slug ?? null;
+}
+
+const NOT_THE_GAME = ["plus", "dlc", "expansion", "edition", "pass", "pack", "update", "patch", "amiibo", "dualsense", "controller", "movie", "commercial", "accolades"];
+/** Up to eight trailers of this game and nothing sold beside it. */
+export function parseIgn(body: any, slug: string, name: string): Media[] {
+  const wanted = words(cleanName(name));
+  return list(body?.data?.objectSelectByTypeAndSlug?.contentFeed?.feedItems).flatMap((item) => {
+    const { title, feedImage, primaryObject } = item?.content ?? {};
+    if (typeof title !== "string" || primaryObject?.slug !== slug) return [];
+    const said = words(title), rest = said.slice(wanted.length);
+    if (!wanted.every((word, i) => said[i] === word) || !rest.includes("trailer") || rest.some((word) => NOT_THE_GAME.includes(word))) return [];
+    const files = list(item.assets).filter(({ url, height }) => /^https:\/\/[a-z0-9-]+\.ign\.com\/[^#]+\.mp4(\?|$)/.test(url) && height >= 360).map(({ url, height }): VideoFile => ({ url, height }));
+    return files.length ? [{ title, thumb: feedImage?.url ?? "", files }] : [];
+  }).slice(0, 8);
+}
+
+/** The largest that is not taller than wanted, or the smallest there is. */
+export const pickFile = (files: VideoFile[], tallest: number): string =>
+  [...files].sort((a, b) => (Number(a.height > tallest) - Number(b.height > tallest)) || (a.height > tallest ? a.height - b.height : b.height - a.height))[0].url;
 
 /** Up to eight short videos called a trailer, and of this game, from a YouTube results page. */
 export function parseYouTube(html: string, name: string): Media[] {

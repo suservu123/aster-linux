@@ -97,7 +97,7 @@ export function GamePage({ actions, info, action, shot, onAction, onShot }: {
             <div key={i} role="option" aria-selected={i === shot} aria-label={item.title || `${t("picture")} ${i + 1}`}
               className={`shot${i === shot ? " is-focused" : ""}`} onClick={() => onShot(i)}>
               <img src={item.thumb} alt="" draggable={false} />
-              {(item.dash || item.youtube) && <><div className="shot-play">{PLAY}</div><div className="shot-title">{item.title}</div></>}
+              {(item.dash || item.files || item.youtube) && <><div className="shot-play">{PLAY}</div><div className="shot-title">{item.title}</div></>}
             </div>
           ))}
         </div>
@@ -112,7 +112,7 @@ export function Viewer({ item, sound }: { item: Media; sound: boolean }) {
   return (
     <div className="viewer">
       <img src={src} alt="" draggable={false} onError={() => setSrc(item.thumb)} onLoad={({ currentTarget }) => currentTarget.naturalWidth <= 120 && setSrc(item.thumb)} />
-      {(item.dash || item.youtube) && <Movie item={item} sound={sound} />}
+      {(item.dash || item.files || item.youtube) && <Movie item={item} sound={sound} />}
     </div>
   );
 }

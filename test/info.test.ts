@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSongs, parseYouTube, persist, pickArticle, stillsOf } from "../src/storeInfo.ts";
+import { parseIgn, parseSongs, parseYouTube, persist, pickArticle, pickFile, pickIgnGame, stillsOf } from "../src/storeInfo.ts";
 
 const page = (index: number, title: string, description?: string) => ({ index, title, description, extract: `${title} is a game.` });
 const body = (...pages: object[]) => ({ query: { pages: Object.fromEntries(pages.map((p, i) => [i, p])) } });
@@ -38,4 +38,23 @@ test("a game's main theme comes first, without covers, trailers and hours of mus
   const page = [["aaaaaaaaaaa", "Elden Ring OST - Limgrave", "4:00"], ["bbbbbbbbbbb", "Elden Ring - Trailer Music", "2:00"], ["ccccccccccc", "Elden Ring - Main Theme OST", "5:54"],
     ["ddddddddddd", "Elden Ring Full Soundtrack", "2:01:21"], ["eeeeeeeeeee", "Hades Main Theme", "3:00"], ["fffffffffff", "Elden Ring Main Theme Piano Cover", "3:00"]].map(([a, b, c]) => video(a, b, c)).join();
   assert.deepEqual(parseSongs(page, "ELDEN RING"), ["ccccccccccc", "aaaaaaaaaaa"]);
+});
+
+test("IGN's trailers are of this very game, and played in a size that fits", () => {
+  const game = (slug: string, name: string, alt: string[] | null = null) => ({ node: { slug, metadata: { names: { name, short: null, alt } } } });
+  const found = { data: { searchObjectsByName: { edges: [game("bloodborne-2", "Bloodborne 2"), game("bloodborne", "Bloodborne", ["Project Beast"])] } } };
+  assert.equal(pickIgnGame(found, "Bloodborne™ [v1.0].pkg"), "bloodborne");
+  assert.equal(pickIgnGame(found, "Blood"), null);
+  assert.equal(pickIgnGame({ errors: [] }, "Bloodborne"), null);
+  const files = [1080, 234, 720].map((height) => ({ url: `https://assets14.ign.com/v/${height}.mp4`, height }));
+  const video = (title: string, slug = "bloodborne", assets: object[] = files) => ({ content: { title, feedImage: null, primaryObject: { slug } }, assets });
+  const feed = (...feedItems: object[]) => ({ data: { objectSelectByTypeAndSlug: { contentFeed: { feedItems } } } });
+  const kept = parseIgn(feed(video("Bloodborne Story Trailer - IGN First"), video("PlayStation Plus: Bloodborne Trailer"), video("Bloodborne Accolades Trailer"), video("Bloodborne - Co-Op Gameplay Video"),
+    video("Bloodborne Trailer", "nioh"), video("Bloodborne Reveal Trailer", "bloodborne", [{ url: "https://evil.example/ign.com/a.mp4", height: 720 }]), {}), "bloodborne", "Bloodborne");
+  assert.deepEqual(kept.map(({ title }) => title), ["Bloodborne Story Trailer - IGN First"]);
+  assert.deepEqual(kept[0].files!.map(({ height }) => height), [1080, 720]);
+  assert.match(pickFile(kept[0].files!, 800), /720/);
+  assert.match(pickFile(kept[0].files!, 2160), /1080/);
+  assert.match(pickFile(kept[0].files!, 480), /720/);
+  assert.deepEqual(parseIgn({}, "bloodborne", "Bloodborne"), []);
 });

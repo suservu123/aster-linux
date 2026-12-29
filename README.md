@@ -60,7 +60,7 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 Needs a recent Decky Loader. The same ZIP works on Decky Reloaded, where it has been installed on a real machine. You can install over an older version. If something breaks, open Decky → Aster → **Export log** and attach `aster-log.txt` when you [report it here](https://github.com/suservu123/aster-linux/issues).
 
 > [!NOTE]
-> This is an early version. To find game music, and trailers and descriptions for non-Steam games, the plugin sends the game's name to Steam, YouTube and Wikipedia; you can turn this off in the settings.
+> This is an early version. To find game music, and trailers and descriptions for non-Steam games, the plugin sends the game's name to Steam, IGN, YouTube and Wikipedia; you can turn this off in the settings.
 
 ## Development
 
@@ -78,6 +78,7 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 - `src/trailers.ts` and its test come from **decky-trailer-hero** by [Ak4ai (Henrique)](https://github.com/Ak4ai/decky-trailer-hero), BSD-3-Clause, see [LICENSE-decky-trailer-hero](LICENSE-decky-trailer-hero). Sound was added.
 - `src/anime4k.ts` holds the upscaling networks of **[Anime4K](https://github.com/bloc97/Anime4K)** (bloc97), MIT, see [LICENSE-Anime4K](LICENSE-Anime4K). `src/upscale.ts` runs them with WebGL.
 - **FluxArc / punktfunk** (MIT or Apache-2.0): how direction is worked out from the gyro and how the DualSense model is cut, see [LICENSE-FluxArc](LICENSE-FluxArc).
+- How trailers are found on IGN comes from [Decky Metadata](https://github.com/beallio/Decky-Metadata) by beallio (GPL-3.0-or-later).
 - The idea of music after the trailers comes from [Game Theme Music](https://github.com/OMGDuke/SDH-GameThemeMusic) by OMGDuke; none of its code is used.
 - 3D controller models (CC BY 4.0) by AHarmlessPotato, shaielwolf, umkhero and wffefefefesfrte4t4, see [CREDITS-models.txt](CREDITS-models.txt).
 - **Google Sans** (SIL Open Font License 1.1), the font Aster uses, see [LICENSE-GoogleSans](LICENSE-GoogleSans).

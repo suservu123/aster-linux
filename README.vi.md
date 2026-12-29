@@ -60,7 +60,7 @@ https://github.com/user-attachments/assets/d25613cf-3df6-4561-90e3-c69564ef91ba
 Cần Decky Loader bản mới. Cùng file ZIP này dùng được trên Decky Reloaded và đã cài trên một máy thật. Cài đè lên bản cũ được. Nếu có lỗi, vào Decky → Aster → **Xuất log**, rồi gửi `aster-log.txt` [ở đây](https://github.com/suservu123/aster-linux/issues).
 
 > [!NOTE]
-> Đây là bản thử nghiệm. Để tìm nhạc của game, và trailer cùng mô tả cho game ngoài Steam, plugin gửi tên game tới Steam, YouTube và Wikipedia; tắt được trong cài đặt.
+> Đây là bản thử nghiệm. Để tìm nhạc của game, và trailer cùng mô tả cho game ngoài Steam, plugin gửi tên game tới Steam, IGN, YouTube và Wikipedia; tắt được trong cài đặt.
 
 ## Phát triển
 
@@ -82,6 +82,7 @@ GPL-3.0-or-later, xem [LICENSE](LICENSE).
 - `src/anime4k.ts` là mạng phóng ảnh của **[Anime4K](https://github.com/bloc97/Anime4K)** (bloc97), giấy phép MIT, xem
   [LICENSE-Anime4K](LICENSE-Anime4K). `src/upscale.ts` chạy chúng bằng WebGL.
 - **FluxArc / punktfunk** (MIT hoặc Apache-2.0): cách tính hướng từ con quay và cách cắt model DualSense, xem [LICENSE-FluxArc](LICENSE-FluxArc).
+- Cách tìm trailer trên IGN lấy từ [Decky Metadata](https://github.com/beallio/Decky-Metadata) của beallio (GPL-3.0-or-later).
 - Ý tưởng phát nhạc sau trailer lấy từ [Game Theme Music](https://github.com/OMGDuke/SDH-GameThemeMusic) của OMGDuke; không dùng mã của plugin này.
 - Model tay cầm 3D (CC BY 4.0) của AHarmlessPotato, shaielwolf, umkhero và wffefefefesfrte4t4, xem [CREDITS-models.txt](CREDITS-models.txt).
 - Phông chữ **Google Sans** (SIL Open Font License 1.1), phông Aster dùng, xem

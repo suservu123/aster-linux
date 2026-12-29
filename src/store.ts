@@ -2,7 +2,7 @@ import { note } from "./log.ts";
 import { fetchNoCors } from "@decky/api";
 import { locale } from "./i18n";
 import type { Game } from "./steam";
-import { cleanName, parseStore, parseSongs, parseYouTube, persist, pickArticle, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
+import { cleanName, parseStore, parseIgn, parseSongs, parseYouTube, persist, pickArticle, pickIgnGame, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
 
 export type SteamWindow = Window & typeof globalThis;
 
@@ -45,6 +45,19 @@ async function searchYouTube(game: Game, what: string): Promise<string> {
   return page;
 }
 
+async function askIgn(query: string, variables: object): Promise<any> {
+  const response = await fetchNoCors("https://mollusk.apis.ign.com/graphql", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, variables }) });
+  if (!response.ok) throw new Error(`IGN gave no results (${response.status})`);
+  return response.json();
+}
+/** The way to IGN's trailers is Decky Metadata's, by beallio. */
+async function fromIgn(game: Game): Promise<Media[]> {
+  const slug = pickIgnGame(await askIgn(`query($name:String!){searchObjectsByName(name:$name,count:5,type:Game){edges{node{slug metadata{names{name short alt}}}}}}`, { name: cleanName(game.name) }), game.name);
+  const found = slug ? parseIgn(await askIgn(`query($slug:String!){objectSelectByTypeAndSlug(type:Game,slug:$slug,state:Published){contentFeed(filter:Trailers,count:24){feedItems{... on ModernVideo{content{title feedImage{url} primaryObject{slug}} assets{url height}}}}}}`, { slug }), slug, game.name) : [];
+  note(`${game.name}: ${found.length} trailers on IGN`);
+  return found;
+}
+
 async function fromYouTube(game: Game): Promise<Media[]> {
   const found = parseYouTube(await searchYouTube(game, "official game trailer"), game.name);
   note(`${game.name}: ${found.length} trailers on YouTube`);
@@ -69,7 +82,11 @@ async function find(win: SteamWindow, game: Game, youtube: boolean, missed: () =
   if (!game.shortcut) note(`${game.name}: ${info ? `${info.trailers.length} trailers` : "nothing"} in the Steam store`);
   if (info?.trailers.length || !youtube) return info;
   const [trailers, article] = await Promise.all([
-    fromYouTube(game).catch((error): Media[] => {
+    // A file plays without YouTube's own signs, and can be sharpened.
+    fromIgn(game).catch((error): Media[] => {
+      note("no answer from IGN", error);
+      return [];
+    }).then((found) => found.length ? found : fromYouTube(game)).catch((error): Media[] => {
       note("no trailer search", error);
       missed();
       return [];

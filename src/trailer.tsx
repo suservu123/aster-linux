@@ -4,7 +4,7 @@ import { asking, note } from "./log";
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import type { Game } from "./steam";
 import { findSongs, get, isKnown, loadInfo, loadTrailers, type SteamWindow } from "./store";
-import type { Media } from "./storeInfo";
+import { pickFile, type Media } from "./storeInfo";
 import { isTooHeavy } from "./machine";
 import { LEVELS, levelNow, tooHeavy, videoLines } from "./quality";
 import { currentSettings, useSettings } from "./settings";
@@ -67,8 +67,30 @@ const once = (target: EventTarget, event: string, signal: AbortSignal) => new Pr
   }, { once: true });
 });
 
+/** A whole file: the browser loads it as it goes. Settles only when that fails. */
+function playFile(video: HTMLVideoElement, url: string, signal: AbortSignal): Promise<void> {
+  // Or neither the filter nor the sound may touch it.
+  video.crossOrigin = "anonymous";
+  video.src = url;
+  return new Promise((_, reject) => {
+    let spot = video.currentTime, still = 0;
+    const watch = setInterval(() => {
+      const waits = !held && video.readyState < 3 && video.currentTime === spot;
+      spot = video.currentTime;
+      still = waits ? still + 1 : 0;
+      if (still >= 15) reject(new Error("no more of the video came"));
+    }, 1000);
+    video.addEventListener("error", () => reject(video.error), { signal });
+    signal.addEventListener("abort", () => {
+      clearInterval(watch);
+      reject(signal.reason);
+    }, { once: true });
+  });
+}
+
 /** Feeds the whole trailer to `video` piece by piece, so it starts on the first one. */
 async function stream(win: SteamWindow, video: HTMLVideoElement, url: string, sound: boolean, signal: AbortSignal): Promise<void> {
+  if (/\.mp4(\?|$)/.test(url)) return playFile(video, url, signal);
   const manifest = await (await get(win, url, signal)).text();
   const picture = planClip(url, manifest, Infinity, "video", currentSettings().tallest || videoLines());
   if (!picture) return;
@@ -192,7 +214,7 @@ export function useEarlyTrailer(stage: RefObject<HTMLElement | null>, current: G
       }
       // The game now on comes first: until its own trailer is seen, nothing else is loaded beside it. "playing" calls this again.
       const own = current && (await loadInfo(doc.defaultView!, current, true).catch(() => null))?.trailers;
-      const waits = !!own?.length && !own.some((item) => item.dash);
+      const waits = !!own?.length && !own.some((item) => item.dash || item.files);
       const busy = () => waits && !playersIn(host).some((frame) => frame.dataset.turn && frame.classList.contains("is-shown"));
       const room = aheadRoom(), kept = new Set<string>();
       for (const game of next) {
@@ -208,7 +230,7 @@ export function useEarlyTrailer(stage: RefObject<HTMLElement | null>, current: G
           timer = setTimeout(run, 1000);
           return;
         }
-        if (!videos.length || trailers.some((item) => item.dash)) continue;
+        if (!videos.length || trailers.some((item) => item.dash || item.files)) continue;
         kept.add(String(game.id));
         const frames = playersIn(host);
         if (frames.some((frame) => frame.dataset.early === String(game.id))) continue;
@@ -271,6 +293,8 @@ export function useFoundTrailers(root: RefObject<HTMLElement | null>, games: Gam
   }, [ids, on]);
 }
 
+const keyOf = ({ dash, files }: Media) => dash ?? files![0].url;
+
 /** Plays trailers one after the other in a random order, in `host` until the returned function is called. */
 function playIn(host: HTMLElement, { stage, id, find, sound, wait, still, game }: Playlist): () => void {
   const doc = host.ownerDocument;
@@ -308,7 +332,8 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still, game }
     signal.addEventListener("abort", () => sleepers.delete(wake), { once: true });
   };
 
-  const playSteam = (urls: string[], signal: AbortSignal, from: number) => {
+  const playSteam = (trailers: Media[], signal: AbortSignal, from: number) => {
+    const urls = trailers.map(keyOf), sizes = new Map(trailers.map((one) => [keyOf(one), one.files]));
     let failed = 0, left = urls;
     const play = async (notBefore: number) => {
       const [url] = deal(left, seen);
@@ -409,7 +434,8 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still, game }
       };
       host.append(film);
       try {
-        await stream(win, video, url, sound, over.signal);
+        const files = sizes.get(url);
+        await stream(win, video, files ? pickFile(files, currentSettings().tallest || videoLines()) : url, sound, over.signal);
       } catch (error) {
         if (over.signal.aborted) return;
         note("trailer stopped", error);
@@ -505,9 +531,9 @@ function playIn(host: HTMLElement, { stage, id, find, sound, wait, still, game }
       try {
         const trailers = await find(abort.signal) ?? [];
         if (abort.signal.aborted) return;
-        const urls = trailers.flatMap((item) => item.dash ?? []);
+        const films = trailers.filter((item) => item.dash || item.files);
         const ids = trailers.flatMap((item) => item.youtube ?? []);
-        if (urls.length) playSteam(urls, abort.signal, from);
+        if (films.length) playSteam(films, abort.signal, from);
         else if (ids.length) {
           note(`YouTube ${ids[0]} asked to play, ${ids.length} found`);
           void playYouTube(ids, abort.signal);
