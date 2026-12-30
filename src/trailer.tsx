@@ -165,11 +165,15 @@ function openPlayer(host: HTMLElement): HTMLIFrameElement {
   frame.src = new URL("player.html", import.meta.url).href;
   // It says when it can be spoken to: its "load" also waits for all of YouTube, seconds later.
   const win = host.ownerDocument.defaultView!;
+  // Held weakly: a frame removed before it could speak would otherwise keep the whole page it stood on.
+  const held = new WeakRef(frame);
   const hear = ({ source, data }: MessageEvent) => {
-    if (source !== frame.contentWindow || data?.aster !== "here") return;
+    const one = held.deref();
+    if (!one?.isConnected) return win.removeEventListener("message", hear);
+    if (source !== one.contentWindow || data?.aster !== "here") return;
     win.removeEventListener("message", hear);
-    frame.dataset.ready = "1";
-    frame.dispatchEvent(new Event("aster-here"));
+    one.dataset.ready = "1";
+    one.dispatchEvent(new Event("aster-here"));
   };
   win.addEventListener("message", hear);
   host.append(frame);

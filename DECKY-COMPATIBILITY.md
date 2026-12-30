@@ -1,14 +1,14 @@
 # Aster trên Decky Loader và Decky Reloaded
 
-[Aster 0.8.5 đã phát hành](https://github.com/suservu123/aster-linux/releases/tag/v0.8.5). Cả hai loader dùng chung [một file ZIP](https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux.zip).
+[Aster 0.8.6 đã phát hành](https://github.com/suservu123/aster-linux/releases/tag/v0.8.6). Cả hai loader dùng chung [một file ZIP](https://github.com/suservu123/aster-linux/releases/download/v0.8.6/aster-linux.zip).
 
-**Phạm vi kiểm thử.** Bản 0.8.5 đã qua kiểm thử mô phỏng trên macOS, còn trên Linux thật thì mới có kết quả chung trên Bazzite ở đoạn dưới. Dấu PASS REAL trong bảng chỉ áp dụng cho Aster 0.8.1 với Decky Reloaded trên một máy (ảnh người dùng gửi ngày 29/12/2026).
+**Phạm vi kiểm thử.** Bản 0.8.6 đã qua kiểm thử mô phỏng trên macOS, còn trên Linux thật thì mới có kết quả chung trên Bazzite ở đoạn dưới. Dấu PASS REAL trong bảng chỉ áp dụng cho Aster 0.8.1 với Decky Reloaded trên một máy (ảnh người dùng gửi ngày 29/12/2026).
 
-**Bazzite.** Người duy trì dự án đã thử Aster trên máy thật chạy Bazzite, với cả Decky Loader và Decky Reloaded, và xác nhận chạy tốt. Bazzite và Aster là bản mới nhất tính đến ngày 30/12/2026; đã thử gần hết chức năng. Chưa ghi rõ: mẫu máy, số phiên bản cụ thể của Bazzite, Aster và hai loader, và những chức năng chưa thử. Kết quả này chỉ áp dụng cho Bazzite. Vì chưa có kết quả theo từng chức năng, các bảng dưới đây giữ nguyên.
+**Bazzite.** Người duy trì dự án đã thử Aster trên máy thật chạy Bazzite, với cả Decky Loader và Decky Reloaded, và xác nhận chạy tốt, gồm cả Aster 0.8.6. Bazzite là bản mới nhất tính đến ngày 30/12/2026; đã thử gần hết chức năng. Chưa ghi rõ: mẫu máy, số phiên bản cụ thể của Bazzite và hai loader, và những chức năng chưa thử. Kết quả này chỉ áp dụng cho Bazzite. Vì chưa có kết quả theo từng chức năng, các bảng dưới đây giữ nguyên.
 
 - Ngày kiểm tra: 30/12/2026
-- Kết quả: 115/115 phép thử chung và 25/25 phép thử tương thích đạt.
-- SHA-256 của ZIP 0.8.5: `f4cd62f9e27be96a47edf4679a97c8efd10ed23bd85c9791be5947fb014e4ff2`
+- Kết quả: 119/119 phép thử chung và 26/26 phép thử tương thích đạt.
+- SHA-256 của ZIP 0.8.6: `02936bbe6799f7602b83c8bedb66e00305d1cb3830fcb54d138dd659950afb4f`
 
 | Loader đối chiếu | Phiên bản | Commit |
 |---|---|---|
@@ -100,12 +100,22 @@ Cài đặt của Aster (theme, âm lượng, Companion...) nằm trong bộ nh�
 
 Theo tài liệu DRL, mỗi lúc chỉ một loader chạy, nên không có hai bản Aster cùng lúc.
 
+## Chip x86-64 và ARM64
+
+Aster chỉ gồm JavaScript, Python và dữ liệu, không có file nhị phân, nên hai loại chip dùng chung một ZIP. Loader mới là phần phải có bản riêng, và cả hai đều có:
+
+- Decky Loader: `PluginLoader-arm64`, có từ bản 3.3.1; trình cài đặt tự chọn theo `uname -m`.
+- Decky Reloaded: `decky-reloaded-arm64.tar.gz`, có từ bản 1.0.0-pre.1.
+
+Đây là kết quả đọc mã và danh sách file phát hành. **Chưa chạy trên máy SteamOS ARM nào.**
+
 ## Kiểm thử tự động
 
-`npm run test:compat` thử chính file ZIP đã đóng gói, và chạy trong `npm run package`. Dữ liệu của từng loader ở `test/compat/loaders.json`, lấy từ mã nguồn bằng `test/compat/facts.mjs`.
+`npm run test:compat` thử chính file ZIP đã đóng gói, và chạy trong `npm run package`. Muốn thử một ZIP khác, ví dụ bản tải về từ GitHub: `ASTER_ZIP=duong/dan/aster-linux.zip npm run test:compat`. Dữ liệu của từng loader ở `test/compat/loaders.json`, lấy từ mã nguồn bằng `test/compat/facts.mjs`.
 
 - Bản 0.8.4: 105 phép thử chung và 22 phép thử tương thích: đạt.
 - Bản 0.8.5: 115 phép thử chung và 25 phép thử tương thích: đạt. Thêm một phép thử cho Steam menu, và ba phép thử cho phiên bản API của từng loader.
+- Bản 0.8.6: 119 phép thử chung và 26 phép thử tương thích: đạt. Thêm một phép thử bảo đảm ZIP không có mã riêng cho một loại chip, và ba phép thử cho các cảnh Aster vs Claude.
 - **Cảnh báo "only supports version undefined"** là do bộ mô phỏng thiếu trường `_version`, không phải do Aster. Theo mã nguồn, Decky Loader 4.0.0 và Decky Reloaded cấp bản 3 nên không có cảnh báo. Decky Loader 3.3.1 chỉ có bản 2 nên cảnh báo thật sẽ hiện ("version 2"); nó vô hại, vì bản 3 chỉ thêm `tabsHook` mà Aster không dùng.
 - Bản ZIP trước đợt đối chiếu trượt 6 trong 19 phép thử lúc đó, đúng ở điểm 1 và 2 đã sửa.
 - `main.py` chạy bằng mã `sandboxed_plugin.py` thật của cả ba bản, trên Python 3.12, 3.13 và 3.14, với thư viện ngoài được thay bằng bản giả (chạy ngày 29/12/2026; phần Python không đổi từ đó). Chạy lại: `LOADER_SOURCE=<thư mục mã nguồn> python3 test/compat/host.py <plugin> '<một dòng của loaders.json>'`.

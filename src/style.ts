@@ -179,6 +179,8 @@ export const css = `
 .aster-home .is-asleep .eye-face { animation: aster-eye-breathe 4.5s ease-in-out infinite; }
 /* Whatever moves for ever keeps the screen from its lowest refresh rate, and that costs battery. */
 /* The crab beside the resting eye, once in 22 s: down on the drowsy eye, which wakes, a wave, four hops together, a slip and a bump, up again, and both asleep. */
+/* The eye and the crab in an act: the drawing takes the place of the eye, up to the bar. */
+.aster-home .duo { position: absolute; z-index: 2; left: 0; top: 0; overflow: hidden; pointer-events: none; } .aster-home .eye.is-duo > .eye-face { visibility: hidden; }
 .aster-home:has(.nap-crab) :is(.here-bar, .hero-eyebrow) { opacity: 0 !important; transition: opacity .6s ease; }
 ${narrow(84)} { .aster-home:has(.nap-crab) .corner-place { opacity: .12; transition: opacity .6s ease; } }
 /* Caught asleep: it sleeps on for a moment, gets up, sees you, jumps, hides behind the eye (the mask is the eye's disc, in a box three eyes wide), peeps over the lid, and ducks for good. */
@@ -265,11 +267,11 @@ ${narrow(84)} { .aster-home:has(.nap-crab) .corner-place { opacity: .12; transit
 }
 @keyframes aster-eye-load { from { opacity: 0; transform: rotate(-200deg) scale(.7); } }
 .aster-home .hero {
-  position: absolute; left: ${rem(4.5)}; top: ${rem(8)}; bottom: ${rem(24.5)}; width: ${rem(74)};
+  position: absolute; left: ${rem(4.5)}; top: ${rem(8)}; width: ${rem(74)};
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
 }
-/* Between the top and the covers it lies nearer to the covers, however high the screen is. */
-.aster-home:not(.is-page) .hero::before { content: ""; flex: 3; } .aster-home:not(.is-page) .hero::after { content: ""; flex: 1; }
+/* The box ends as far from the chosen cover as it starts from the eye, so its middle is the middle. */
+.aster-home:not(.is-page) .hero::before, .aster-home:not(.is-page) .hero::after { content: ""; flex: 1; }
 .aster-home .hero > * { flex-shrink: 0; }
 .aster-home .hero > * { animation: aster-item-in var(--aster-t-page) var(--aster-rail) both; }
 .aster-home .hero > :nth-child(2) { animation-delay: 45ms; }
@@ -286,10 +288,13 @@ ${narrow(84)} { .aster-home:has(.nap-crab) .corner-place { opacity: .12; transit
 /* A high screen has the room, so all of it grows. */
 @container aster (min-height: 78em) { .aster-home:not(.is-page) .hero > :is(.hero-title, .hero-stats) { ${smaller(1.2)} } }
 /* There the words lie on the film, which may be white. */
-@container aster (min-height: 78em) and (min-width: 71em) { .aster-home:not(.is-page) .bg-shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(78% 36% at 24% 60%, rgb(var(--aster-base) / .74) 30%, transparent); } }
+@container aster (min-height: 78em) and (min-width: 71em) { .aster-home:not(.is-page) .bg-shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(78% 36% at 24% 46%, rgb(var(--aster-base) / .74) 30%, transparent); } }
 @container aster (min-height: 95em) { .aster-home:not(.is-page) .hero > .hero-title { ${smaller(1.5)} } }
 .aster-home .hero-name { font-size: ${txt(5)}; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
-.aster-home .hero-stats { display: flex; }
+.aster-home .hero-stats { display: flex; position: relative; isolation: isolate; width: fit-content; }
+/* A bright trailer would swallow the numbers: a soft shade only behind them. A game's page scrolls and would cut it off, so there the letters carry it. */
+.aster-home.is-page .hero-stats { text-shadow: 0 0 .25em rgb(var(--aster-base)), 0 0 .7em rgb(var(--aster-base)), 0 0 1.4em rgb(var(--aster-base)); }
+.aster-home:not(.is-page) .hero-stats::before { content: ""; position: absolute; z-index: -1; inset: 0 ${rem(-0.4)} 0 ${rem(-1)}; border-radius: ${rem(1)}; background: rgb(var(--aster-base) / .72); box-shadow: 0 0 ${rem(3.4)} ${rem(1.3)} rgb(var(--aster-base) / .72); }
 .aster-home .stat { padding-right: ${rem(2.8)}; }
 .aster-home .stat + .stat { padding-left: ${rem(2.8)}; box-shadow: inset 1px 0 0 rgb(244 244 241 / .18); }
 .aster-home .stat-value { font-size: ${txt(2.5)}; font-weight: 380; letter-spacing: -.03em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }

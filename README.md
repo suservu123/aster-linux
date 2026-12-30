@@ -69,6 +69,7 @@ You need [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) or De
 - **Launch animation** and 7 startup animations with sounds made for Aster.
 - **Companion**: an eye that reacts to downloads, battery and what you do.
 - **Non-Steam games**: browse to a game file from the Library, or pick an installed app, then Accept.
+- **Aster vs Claude**: the eye and Claude Code's crab act out your game's genres together, in 36 short scenes. Turn it off under Settings → Companion.
 - **Genres from IGN**, each with its own icon and its own act of the eye, kept for when there is no network.
 - **Game music** once the trailers are over, and a mute button beside Home.
 - **What to play tonight?** picks a game for you.
@@ -124,10 +125,10 @@ Everything works with a controller, a mouse, a keyboard or touch; Aster follows 
 
 | | Status |
 |---|---|
-| Decky Reloaded | Aster 0.8.5 tested in simulation. Aster 0.8.1 ran on one PC. Also ran on Bazzite, see below. |
+| Decky Reloaded | Aster 0.8.6 tested in simulation. Aster 0.8.1 ran on one PC. Also ran on Bazzite, see below. |
 | Decky Loader | API verified, tested in simulation. Ran on Bazzite, see below. |
 | SteamOS | Not tested |
-| Bazzite | Tested on real hardware by the maintainer with both Decky Loader and Decky Reloaded; works well. Bazzite and Aster were the latest versions as of December 30, 2026, and nearly all features were tried. Device model, exact version numbers and the features not tried: unspecified. |
+| Bazzite | Tested on real hardware by the maintainer with both Decky Loader and Decky Reloaded; works well, Aster 0.8.6 included. Bazzite was the latest version as of December 30, 2026, and nearly all features were tried. Device model, exact Bazzite and loader versions and the features not tried: unspecified. |
 | CachyOS | Not tested |
 | x86_64 | Experimental |
 | ARM64 | Not tested |

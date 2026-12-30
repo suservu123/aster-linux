@@ -208,7 +208,7 @@ function Companion({ inArt, enterArt }: Shared): Pane {
       toggle("idle", "idle", "idleNote"), toggle("loads", "loads", "loadsNote"),
       { kind: "press", id: "loadsTry", label: w("loadsTry"), off: !settings.loads || done !== null, run: () => setDone(0) },
       choice("eye", "expressions", EYES, ["allMoods", "looksOnly", "quietEye"]),
-      toggle("genres", "genres", undefined, quiet), toggle("mouse", "mouse"), toggle("sticks", "sticks"),
+      toggle("genres", "genres", undefined, quiet), toggle("duo", "duo", "duoNote", quiet || !settings.genres), toggle("mouse", "mouse"), toggle("sticks", "sticks"),
     ],
     steer: (step) => {
       if (!FACES[face + step]) return false;

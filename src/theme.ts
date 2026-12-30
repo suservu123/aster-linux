@@ -1,5 +1,5 @@
 import { every } from "./front";
-import { closeOutside } from "./input";
+import { closeOutside, menuZoom } from "./input";
 import { dragScroll } from "./hand";
 import { note } from "./log";
 // Aster's look for Steam's own menus: the Steam menu, the "..." menu and every menu that pops up.
@@ -15,7 +15,7 @@ const FOCUS = "background: #f4f4f1 !important; color: #0b0b0c !important; box-sh
 const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } = {}, title = "") => `
 /* Where even the smallest rows do not fit, it scrolls. */
 [data-aster-menu] [role="menu"] {
-  max-height: 100%; overflow: hidden auto !important; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; scroll-padding: 8px; padding-block: 5px !important; box-sizing: border-box;
+  zoom: var(--aster-m-zoom, 1); max-height: 100%; overflow: hidden auto !important; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; scroll-padding: 8px; padding-block: 5px !important; box-sizing: border-box;
   background: linear-gradient(165deg, rgb(var(--aster-m-panel) / .94), rgb(var(--aster-m-base) / .97)) !important; border-radius: 0 22px 22px 0;
   box-shadow: inset -1px 0 rgb(244 244 241 / .1), 18px 0 50px rgb(0 0 0 / .45) !important;
 }
@@ -25,13 +25,19 @@ const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } =
 }
 /* On a low screen Steam lets its entries shrink until all fit, which a visible overflow alone would undo. */
 [data-aster-menu] [role="menu"] > div { overflow: visible !important; min-height: 0; }
-[data-aster-menu] [role="menu"] > div:has(> [role="menuitem"]) { flex: 0 1 48px; min-height: 38px !important; }
+[data-aster-menu] [role="menu"] > div:has(> [role="menuitem"]) { flex: 0 1 48px; min-height: 37px !important; }
 [data-aster-menu] [role="menuitem"] { height: auto !important; min-height: 0 !important; align-self: stretch; }
 /* Steam centres its entries, which puts the first ones out of reach above the top once they do not fit. These centre without that. */
 [data-aster-menu] [role="menu"] { justify-content: flex-start !important; }
 [data-aster-menu] [role="menu"]::before, [data-aster-menu] [role="menu"]::after { content: ""; flex: none; }
 [data-aster-menu] [role="menu"]::before { margin-bottom: auto; }
-[data-aster-menu] [role="menu"]::after { margin-top: auto; }
+/* While entries are left below, a shade with an arrow lies over the last ones; it goes as the end is reached, and never shows where all fit. */
+[data-aster-menu] [role="menu"]::after {
+  position: sticky; bottom: -5px; z-index: 2; height: 44px; margin: -44px 0 auto; opacity: 0; pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M4 3l8 6 8-6'/></svg>") 50% calc(100% - 7px) / 22px 11px no-repeat, linear-gradient(transparent, rgb(var(--aster-m-base) / .96) 72%);
+  animation: aster-menu-more 1ms linear both; animation-timeline: scroll(nearest);
+}
+@keyframes aster-menu-more { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 /* Steam's shadow below the end lies over the last entry and lets a list that fits scroll. */
 [data-aster-menu] [role="menu"] > div:last-child:not(:has([role="menuitem"])) { display: none !important; }
 /* The bar beside the page that is open. */
@@ -101,7 +107,8 @@ export function styleSteamMenus(): () => void {
         for (const [old, stop] of dragged) if (!old.isConnected) { stop(); dragged.delete(old); }
         if (!dragged.has(element)) dragged.set(element, dragScroll(element));
       }
-      const vars = steamVars("aster-m", currentSettings()), old = doc.getElementById(ID);
+      const { innerWidth = 0, innerHeight = 0 } = doc.defaultView ?? {}, zoom = menuZoom(currentSettings().input, innerWidth, innerHeight);
+      const vars = `${steamVars("aster-m", currentSettings())} --aster-m-zoom: ${zoom};`, old = doc.getElementById(ID);
       if (old?.dataset.look === vars) continue;
       const style = old ?? doc.createElement("style");
       style.id = ID;

@@ -9,7 +9,7 @@ import { diskSize, lastPlayed, playedTime } from "./format";
 import { watchDownloads, type Download } from "./downloads";
 import { actsOf, MOODS, stillAt, verdict, type MoodName } from "./moods";
 import { fontCss } from "./font";
-import { cheer, Eye, feel, lookAt, refuse, rest, stand, sulk } from "./Eye";
+import { cheer, duet, Eye, feel, leaveDuet, lookAt, refuse, rest, stand, sulk } from "./Eye";
 import { actionsFor, GamePage, Options, optionsFor, Viewer } from "./GamePage";
 import { locale, t } from "./i18n";
 import { CALENDAR, CLOCK, CLOUD, DISK, genreIcon, PAD, STAR, STEAM, THUMB, TROPHY } from "./icons";
@@ -491,10 +491,11 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     const all = [...(acts ? acts.split(",") as MoodName[] : []), last];
     let timer = setTimeout(function show(i: number) {
       const name = all[i % all.length], ends = (i + 1) % all.length === 0;
-      feel(name);
-      if (i + 1 < all.length * ROUNDS) timer = setTimeout(show, MOODS[name].ms * (ends ? 1 : stillAt(MOODS[name].ms)) + (ends ? PAUSE_MS : 0), i + 1);
+      const together = duet(name);
+      if (!together) feel(name);
+      if (i + 1 < all.length * ROUNDS) timer = setTimeout(show, (together ? together + 200 : MOODS[name].ms * (ends ? 1 : stillAt(MOODS[name].ms))) + (ends ? PAUSE_MS : 0), i + 1);
     }, 900, 0);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); leaveDuet(); };
   }, [game?.id, zone, acts]);
   const ahead = direction === "r" ? 1 : -1;
   // While the eye wakes up, the network belongs to the first trailer alone.

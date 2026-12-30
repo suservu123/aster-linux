@@ -69,6 +69,7 @@ Cần cài [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) ho�
 - **Hiệu ứng mở game** và 7 kiểu khởi động, với âm thanh làm riêng cho Aster.
 - **Con mắt**: phản ứng theo lượt tải, pin và thao tác của bạn.
 - **Game ngoài Steam**: duyệt tới file game ngay trong Library, hoặc chọn một ứng dụng đã cài, rồi bấm Đồng ý.
+- **Aster vs Claude**: con mắt và chú cua Claude Code cùng diễn thể loại của game, 36 cảnh ngắn. Tắt được trong Cài đặt → Con mắt.
 - **Thể loại từ IGN**, mỗi loại có icon và động tác con mắt riêng, được lưu lại để xem khi không có mạng.
 - **Nhạc của game** khi hết trailer, và nút tắt tiếng ngay cạnh Home.
 - **Tối nay chơi gì?** chọn game giúp bạn.
@@ -124,10 +125,10 @@ Dùng được bằng tay cầm, chuột, bàn phím hoặc cảm ứng; Aster t
 
 | | Trạng thái |
 |---|---|
-| Decky Reloaded | Aster 0.8.5 đã thử mô phỏng. Aster 0.8.1 đã chạy trên một máy thật. Cũng đã chạy trên Bazzite, xem bên dưới. |
+| Decky Reloaded | Aster 0.8.6 đã thử mô phỏng. Aster 0.8.1 đã chạy trên một máy thật. Cũng đã chạy trên Bazzite, xem bên dưới. |
 | Decky Loader | Đã đối chiếu API, đã thử mô phỏng. Đã chạy trên Bazzite, xem bên dưới. |
 | SteamOS | Chưa thử |
-| Bazzite | Người duy trì dự án đã thử trên máy thật với cả Decky Loader và Decky Reloaded; chạy tốt. Bazzite và Aster là bản mới nhất tính đến ngày 30/12/2026, đã thử gần hết chức năng. Chưa ghi rõ: mẫu máy, số phiên bản cụ thể và những chức năng chưa thử. |
+| Bazzite | Người duy trì dự án đã thử trên máy thật với cả Decky Loader và Decky Reloaded; chạy tốt, gồm cả Aster 0.8.6. Bazzite là bản mới nhất tính đến ngày 30/12/2026, đã thử gần hết chức năng. Chưa ghi rõ: mẫu máy, số phiên bản cụ thể của Bazzite và hai loader, những chức năng chưa thử. |
 | CachyOS | Chưa thử |
 | x86_64 | Thử nghiệm |
 | ARM64 | Chưa thử |

@@ -26,6 +26,6 @@ test("the panel's list leads to Cancel, or to Accept once a game is chosen, and 
 });
 
 test("a file gives its game a name without the ending", () => {
-  assert.deepEqual(["Hades II.exe", "My.Game.AppImage", "game.x86_64", ".sh", "native"].map(gameName), ["Hades II", "My.Game", "game", ".sh", "native"]);
+  assert.deepEqual(["Hades II.exe", "My.Game.AppImage", "game.x86_64", "game.aarch64", "game.arm64", ".sh", "native"].map(gameName), ["Hades II", "My.Game", "game", "game", "game", ".sh", "native"]);
   assert.deepEqual(["/a/b/", "/a/c.exe"].map(baseOf), ["b", "c.exe"]);
 });

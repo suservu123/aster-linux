@@ -9,11 +9,13 @@ import { colourLoop } from "./colours";
 import type { Download } from "./downloads";
 import { FORM_MS } from "./pads";
 import { HidingCrab, NapCrab, type Caught } from "./NapCrab";
+import { playDuet } from "./duo";
+import { DUETS, pose } from "./duoActs";
 import { SHAPES } from "./shapes";
 import { MOODS, PEOPLE, RANK, soften, stillAt, type Mood, type MoodName } from "./moods";
 
 type Thrown = (eye: DOMRect | null) => void;
-type Live = { look: (x: number, y: number) => void; feel: (mood: MoodName) => void; refuse: () => void; rest: () => void; stand: (name: MoodName | null) => void; kick: (thrown: Thrown) => void };
+type Live = { duet: (name: MoodName) => number; leave: () => void; look: (x: number, y: number) => void; feel: (mood: MoodName) => void; refuse: () => void; rest: () => void; stand: (name: MoodName | null) => void; kick: (thrown: Thrown) => void };
 /** The one that feels: with a large one on the screen, that. */
 let eyeNow: Live | null = null;
 const eyes: Live[] = [];
@@ -22,6 +24,10 @@ const person = () => PEOPLE[currentSettings().person] ?? PEOPLE.playful;
 export const lookAt = (x: number, y: number) => eyeNow?.look(x, y);
 /** What just happened moves the eye. */
 export const feel = (mood: MoodName) => void (currentSettings().eye === "full" && eyeNow?.feel(mood));
+/** Acts a genre out with the crab, and says how long that takes; 0 when it cannot be now. */
+export const duet = (mood: MoodName) => (currentSettings().duo && DUETS.includes(mood) && eyeNow?.duet(mood)) || 0;
+/** Whatever it acts out is broken off. */
+export const leaveDuet = () => eyeNow?.leave();
 /** There is nothing further that way: it shakes its head, and is annoyed when pushed on. */
 export const refuse = () => void (currentSettings().eye === "full" && eyeNow?.refuse());
 /** What the eye is here whenever it does nothing else: itself without a name. */
@@ -201,6 +207,9 @@ export function Eye({ load: loading, images, colours: given }: {
     const feelNow = (name: MoodName, settled = false) => {
       const now = performance.now();
       if (now < firmUntil || !isSeen(doc)) return;
+      // An act for two is not broken off for a small thing.
+      if (duo && (RANK[name] ?? 1) < 2) return;
+      leave();
       // The lid is what the crab hides behind; only bad news may change it now.
       if (now < hidingUntil && !settled && (RANK[name] ?? 1) < 3) return;
       if (held && (name === held || SMALL.has(name))) {
@@ -265,6 +274,12 @@ export function Eye({ load: loading, images, colours: given }: {
     let company: ReturnType<typeof setTimeout>[] = [], playingNow = false, seen = false, hidingUntil = 0;
     /** Only where there is room beside the eye, and never at the cost of a low battery. */
     const crabMayCome = () => !lowPower() && currentSettings().eye === "full" && !eye.classList.contains("is-loading") && !!eye.closest(".aster-home:not(.is-library, .is-covered, .is-visitor, .is-downloads, .is-settings, .is-calm)");
+    let duo: { stop: () => void } | null = null, entering: ReturnType<typeof setTimeout> | undefined;
+    const leave = () => {
+      clearTimeout(entering);
+      duo?.stop();
+    };
+    const mayPlay = () => crabMayCome() && currentSettings().duo && isSeen(doc) && !eye.closest(".eye-button.is-focused");
     const invite = () => {
       playingNow = seen = true;
       setCrab("here");
@@ -298,9 +313,25 @@ export function Eye({ load: loading, images, colours: given }: {
     };
     const recent = (times: number[], ms: number) => times.filter((time) => performance.now() - time < ms);
     const mine: Live = eyeNow = {
+      leave,
+      duet: (name) => {
+        const now = performance.now(), wait = now < busyUntil ? SETTLE_MS : 0;
+        if (held || sleep || playingNow || now < firmUntil || !mayPlay()) return 0;
+        const ms = pose(name, 0).T * 1000 + wait;
+        leave();
+        if (wait) toEye(SETTLE_MS);
+        clearTimeout(relaxing);
+        clearTimeout(holding);
+        busyUntil = now + ms;
+        entering = setTimeout(() => {
+          duo = playDuet(eye, name, mayPlay, () => { duo = null; busyUntil = performance.now(); });
+        }, wait);
+        return ms;
+      },
       kick: (thrown) => {
         const now = performance.now();
         if (now < firmUntil || held === "field" || eye.classList.contains("is-loading") || !isSeen(doc)) return thrown(null);
+        leave();
         touched = now;
         partCompany();
         doze(0);
@@ -435,6 +466,7 @@ export function Eye({ load: loading, images, colours: given }: {
       eyes.splice(eyes.indexOf(mine), 1);
       eyeNow = eyes[eyes.length - 1] ?? null;
       sleepTrailers(false);
+      leave();
       company.forEach(clearTimeout);
       clearTimeout(settling);
       clearTimeout(dizzying);

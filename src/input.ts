@@ -66,3 +66,7 @@ export function closeOutside(doc: Document, isOpen: () => boolean, close: () => 
   }, options);
   return () => stop.abort();
 }
+
+/** How much larger the Steam menu is drawn for a stream to a phone: its entries, 48 px here, get the height of Aster's own buttons, and it leaves some of the page to press beside it. */
+export const menuZoom = (input: Input, width: number, height: number): number =>
+  input === "stream" ? Math.max(1, Math.round(Math.min((height * 0.113) / 48, (width * 0.6) / 240) * 100) / 100) : 1;

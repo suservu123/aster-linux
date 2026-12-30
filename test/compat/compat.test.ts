@@ -5,16 +5,27 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const root = new URL("../../", import.meta.url).pathname.replaceAll("%20", " "), zip = join(root, "aster-linux.zip");
+const root = new URL("../../", import.meta.url).pathname.replaceAll("%20", " "), zip = process.env.ASTER_ZIP ? resolve(process.env.ASTER_ZIP) : join(root, "aster-linux.zip");
+if (!existsSync(zip)) throw new Error(`No ZIP at ${zip}. Run "npm run package", or name one: ASTER_ZIP=path/to/aster-linux.zip npm run test:compat`);
 const loaders: any[] = JSON.parse(readFileSync(join(root, "test/compat/loaders.json"), "utf8"));
 const home = mkdtempSync(join(tmpdir(), "aster-compat-"));
 execFileSync("unzip", ["-q", zip, "-d", home]);
 const plugin = join(home, "aster-linux"), read = (name: string) => readFileSync(join(plugin, name), "utf8");
 const bundle = read("dist/index.js"), manifest = JSON.parse(read("plugin.json")), pack = JSON.parse(read("package.json"));
-console.log(`aster-linux.zip sha256 ${createHash("sha256").update(readFileSync(zip)).digest("hex")}`);
+console.log(`${basename(zip)} sha256 ${createHash("sha256").update(readFileSync(zip)).digest("hex")}`);
+
+test("nothing in the ZIP is made for one kind of processor, so x86-64 and ARM64 get the same file", () => {
+  const files = readdirSync(plugin, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => join(one.parentPath, one.name));
+  assert.ok(files.length > 10);
+  for (const file of files) {
+    const head = readFileSync(file).subarray(0, 4).toString("latin1");
+    assert.ok(!["\x7fELF", "\0asm", "\xcf\xfa\xed\xfe"].includes(head) && !/\.(so|node|wasm|dylib|pyc)$/.test(file), file);
+  }
+  assert.doesNotMatch(read("main.py"), /ctypes|cffi|platform\.machine/);
+});
 
 test("the ZIP is one that both loaders accept", () => {
   const names = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).trim().split("\n");

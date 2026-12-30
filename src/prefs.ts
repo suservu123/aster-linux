@@ -24,7 +24,7 @@ export const defaults = { enabled: true, trailers: true, sound: true, music: tru
   // How it moves, and what helps to read it.
   tempo: 100, bounce: 0, text: 100, contrast: false,
   // The eye.
-  person: "playful" as Person, eyeSize: 100, eyeColour: "", lidColour: "", mood: 100, blinks: 100, idle: true, loads: true, genres: true, mouse: true, sticks: true,
+  person: "playful" as Person, eyeSize: 100, eyeColour: "", lidColour: "", mood: 100, blinks: 100, idle: true, loads: true, genres: true, duo: true, mouse: true, sticks: true,
   // Trailers.
   wait: 0, fade: 1100, ahead: true, filter: "auto" as Filter, tallest: 0,
 };

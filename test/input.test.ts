@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { closeOutside, followInput, handShown, inputNow, setPads, signFor, watchInput, type Used } from "../src/input.ts";
+import { closeOutside, followInput, handShown, inputNow, menuZoom, setPads, signFor, watchInput, type Used } from "../src/input.ts";
 
 const used = (more: Partial<Used>): Used => ({ way: null, pads: 1, tapped: false, ...more });
 test("without a controller the buttons are there from the start, and no choice takes them from a hand that taps", () => {
@@ -69,4 +69,13 @@ test("one controller for another is told, though their number stays", () => {
   assert.deepEqual([told, inputNow().type], [1, 32]);
   setPads(0);
   assert.equal(signFor(inputNow(), "y", () => "Y"), "");
+});
+
+test("the Steam menu grows for a stream only, to entries as high as Aster's buttons, and leaves the page some room", () => {
+  assert.equal(menuZoom("auto", 1920, 1080), 1);
+  assert.equal(menuZoom("stream", 1920, 1080), 2.54);
+  assert.equal(menuZoom("stream", 3840, 2160), 5.09);
+  assert.equal(menuZoom("stream", 640, 320), 1, "never smaller than Steam draws it");
+  assert.equal(menuZoom("stream", 390, 844), 1, "a narrow screen keeps its page in reach");
+  assert.equal(menuZoom("stream", 0, 0), 1);
 });

@@ -18,7 +18,7 @@ def desktop(home: Path) -> Path:
     return folder if folder.is_dir() else home
 
 
-GAME_FILES = {".exe", ".sh", ".appimage", ".desktop", ".x86_64", ".x86"}
+GAME_FILES = {".exe", ".sh", ".appimage", ".desktop", ".x86_64", ".x86", ".aarch64", ".arm64"}
 
 
 def places(home: Path) -> list[tuple[str, Path]]:

@@ -61,7 +61,7 @@ export function panelStep(at: number, step: number, down: number, list: number, 
 
 export const baseOf = (path: string) => path.replace(/\/+$/, "").split("/").pop()!;
 /** A file's name as a game's: IGN and the covers know no "Game.exe". */
-export const gameName = (file: string) => file.replace(/(.)\.(exe|sh|appimage|desktop|x86_64|x86)$/i, "$1").trim();
+export const gameName = (file: string) => file.replace(/(.)\.(exe|sh|appimage|desktop|x86_64|x86|aarch64|arm64)$/i, "$1").trim();
 
 /** A program as Steam describes it. */
 export interface Program { strAppName: string; strExePath: string; strArguments: string; strCmdline: string }
