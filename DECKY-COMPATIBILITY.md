@@ -4,6 +4,8 @@
 
 **Phạm vi kiểm thử.** Bản 0.8.5 đã qua kiểm thử mô phỏng trên macOS, chưa được xác nhận trên Linux thật với cả hai loader. Kết quả trên máy thật của Decky Reloaded chỉ áp dụng cho Aster 0.8.1 trên một máy (ảnh người dùng gửi ngày 29/12/2026).
 
+**Bazzite.** Người duy trì dự án đã thử Aster trên máy thật chạy Bazzite và xác nhận chạy tốt. Chưa ghi rõ: mẫu máy, phiên bản Bazzite, loader và phiên bản loader, phiên bản Aster, ngày thử, các tính năng đã thử. Kết quả này chỉ áp dụng cho Bazzite, và không đổi trạng thái của loader nào trong các bảng dưới đây.
+
 - Ngày kiểm tra: 30/12/2026
 - Kết quả: 115/115 phép thử chung và 25/25 phép thử tương thích đạt.
 - SHA-256 của ZIP 0.8.5: `f4cd62f9e27be96a47edf4679a97c8efd10ed23bd85c9791be5947fb014e4ff2`
@@ -187,7 +189,7 @@ Aster không sửa được trường hợp mất plugin trên Decky. Cách kh�
 
 ## Chưa kiểm chứng
 
-- Mọi thứ trên máy Linux thật: cài ZIP, vẽ Home, trailer, âm thanh YouTube, tay cầm, rung, thanh âm lượng và độ sáng, Wi-Fi, pin.
+- Từng chức năng trên máy Linux thật (kết quả trên Bazzite là nhận xét chung, chưa ghi theo từng chức năng): cài ZIP, vẽ Home, trailer, âm thanh YouTube, tay cầm, rung, thanh âm lượng và độ sáng, Wi-Fi, pin.
 - Cập nhật thật từ trong Aster, trên cả hai loader.
 - `aiohttp` thật, và Python 3.14 trên Linux.
 - Hiệu năng và rò bộ nhớ trong loader thật.
