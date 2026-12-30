@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Aster Linux: the eye cheek to cheek with the Claude Code crab">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16265c"/><stop offset=".55" stop-color="#0b1230"/><stop offset="1" stop-color="#2a1a4d"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".46" r=".5"><stop offset="0" stop-color="#29d3ee" stop-opacity=".42"/><stop offset="1" stop-color="#29d3ee" stop-opacity="0"/></radialGradient>
+<radialGradient id="iris" cx=".38" cy=".33" r=".78"><stop offset="0" stop-color="#8ff4ff"/><stop offset=".45" stop-color="#29d3ee"/><stop offset="1" stop-color="#0a7f9f"/></radialGradient>
+<linearGradient id="lid" x1="50" y1="0" x2="50" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eaf6ff"/><stop offset="1" stop-color="#c9b8ff"/></linearGradient>
+<clipPath id="ball"><circle cx="50" cy="50" r="25.4"/></clipPath>
+</defs><rect width="512" height="512" rx="116" fill="url(#bg)"/><rect width="512" height="512" rx="116" fill="url(#glow)"/>
+<g transform="translate(174 116) scale(2.8)">
+<g transform="translate(-42.5 33) rotate(7 41.85 18.6) scale(0.31)">
+<g fill="#d97757"><rect x="60" y="112" width="15" height="36"/><rect x="90" y="112" width="15" height="36"/><rect x="165" y="112" width="15" height="36"/><rect x="195" y="112" width="15" height="36"/>
+<rect x="14" y="48" width="38" height="30"/><rect x="217" y="48" width="38" height="30"/><rect x="45" y="0" width="180" height="120"/></g>
+<g fill="none" stroke="#14100f" stroke-width="13"><path d="M78 62L94 42L110 62"/><path d="M160 62L176 42L192 62"/></g></g>
+<path d="M50 0a50 50 0 0 1 0 100V82.5a32.5 32.5 0 0 0 0-65Z" fill="url(#lid)"/>
+<circle cx="50" cy="50" r="25" fill="url(#iris)"/>
+<circle cx="43.5" cy="42" r="5" fill="#fff" opacity=".95"/>
+<path transform="translate(22 13) scale(0.8)" d="M0 9C-14 0-11-11-4.5-11-1.5-11 0-8 0-6.5 0-8 1.5-11 4.5-11 11-11 14 0 0 9Z" fill="#ff7d9c"/>
+</g>
+</svg>

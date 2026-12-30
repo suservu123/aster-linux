@@ -2,7 +2,7 @@
 import { useFit } from "./useFit";
 import { ConfirmModal, Focusable, GamepadButton, Navigation, showModal, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
+import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, Here, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
 import { canWatch, downloadNow, launchWhenDone, stopDownload, toggleDownload, watchSteam } from "./downloads";
 import { cheer, Eye, lookAt, refuse, sulk } from "./Eye";
 import { fontCss } from "./font";
@@ -158,9 +158,9 @@ function Screen({ transfers }: { transfers: Transfers }) {
       return true;
     };
     if (corner) {
-      const top = cornerButtons(), below: CornerButton[] = cornerPlaces().map(([one]) => one), line = below.includes(corner) ? below : top;
-      const next = besideCorner(top, corner, step);
-      if (down > 0) return moved(() => setCorner(line === top && corner !== "eye" ? "downloads" : null));
+      const top = cornerButtons(), below: CornerButton[] = cornerPlaces("downloads").map(([one]) => one), line = below.includes(corner) ? below : top;
+      const next = besideCorner(top, corner, step, "downloads");
+      if (down > 0) return moved(() => setCorner(line === top && corner !== "eye" ? "home" : null));
       if (down < 0) return line === below ? moved(() => setCorner(top[top.length - 1])) : stuck();
       return next ? moved(() => setCorner(next)) : stuck();
     }
@@ -192,7 +192,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
         <Eye load={load} images={game?.covers ?? []} colours={colours} />
         {focused && corner === "eye" && <span className="btn-tip">{t("steamMenu")}</span>}
       </div>
-      <div className="dl-head"><i /><h1>{t("downloads")}</h1></div>
+      <div className="dl-head"><i /><Here place="downloads" /><h1>{t("downloads")}</h1></div>
       <Focusable className="pad" aria-label={t("downloads")} noFocusRing preferredFocus {...{ autoFocus: true, focusable: true }}
         onGamepadFocus={() => setFocused(true)} onGamepadBlur={() => setFocused(false)} onGamepadDirection={steer}
         onOKButton={press} onOKActionDescription={t("select")} onCancelButton={back} onCancelActionDescription={t("back")}

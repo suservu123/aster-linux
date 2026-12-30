@@ -1,4 +1,5 @@
 // What the player holds down, from the ways Steam tells it.
+import type { PadKind } from "./padPlans";
 
 export type Key = "a" | "b" | "x" | "y" | "up" | "right" | "down" | "left" | "l1" | "r1" | "l2" | "r2" | "l3" | "r3" | "view" | "menu" | "steam" | "quick" | "pad" | "lpad" | "rpad" | "l4" | "r4" | "l5" | "r5";
 export interface Held { index: number; keys: Set<Key>; /** -1 to 1, right and down positive. */ left: [number, number]; right: [number, number]; /** 0 to 1. */ l2: number; r2: number }
@@ -100,3 +101,10 @@ export function watchHeld(told: (held: Held, state?: any) => void, feed?: Feed):
     single?.unregister?.();
   };
 }
+
+/** What each maker writes on its buttons. */
+const SIGNS: Partial<Record<PadKind, Partial<Record<Key, string>>>> = {
+  dualsense: { a: "✕", b: "○", x: "□", y: "△", view: "Create", menu: "Options" }, dualshock: { a: "✕", b: "○", x: "□", y: "△", view: "Share", menu: "Options" }, xbox: { l1: "LB", r1: "RB", l2: "LT", r2: "RT", l3: "LS", r3: "RS" }, switch: { a: "B", b: "A", x: "Y", y: "X", view: "−", menu: "+", l1: "L", r1: "R", l2: "ZL", r2: "ZR" },
+};
+const PLAIN: Partial<Record<Key, string>> = { up: "↑", down: "↓", left: "←", right: "→", view: "View", menu: "Menu", steam: "Steam", quick: "…", pad: "Touchpad", lpad: "Pad L", rpad: "Pad R" };
+export const signOf = (kind: PadKind, key: Key) => SIGNS[kind]?.[key] ?? PLAIN[key] ?? key.toUpperCase();

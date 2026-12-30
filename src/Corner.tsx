@@ -1,10 +1,11 @@
 import { useUpdate } from "./notice";
 import { foundUpdate } from "./update";
+import { seatsFor } from "./tabs";
 import { w } from "./words";
 // The top right corner in Aster's style: the eye, date, time, network and battery.
 import { GEAR, HOUSE, LENS, MUTED, RISE, SPEAKER, TRAY, TILES } from "./icons";
 import { findModuleExport, Navigation } from "@decky/ui";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { every } from "./front";
 import { activePad, feel, kick } from "./Eye";
 import { locale, t } from "./i18n";
@@ -49,14 +50,35 @@ export type Going = "home" | "library" | "search" | "downloads" | "settings";
 /** Under the clock: the places to go. */
 const PLACES = [["home", HOUSE], ["library", TILES], ["search", LENS], ["downloads", TRAY], ["settings", GEAR]] as const;
 /** The same with the sound before them, and the way to a new version while there is one. */
-export const cornerPlaces = (): (readonly ["update" | "sound" | Going, ReactNode])[] =>
-  [...(foundUpdate().at === "newer" ? [["update", RISE] as const] : []), ["sound", currentSettings().muted ? MUTED : SPEAKER], ...PLACES];
+export const cornerPlaces = (here?: Going): (readonly ["update" | "sound" | Going, ReactNode])[] =>
+  [...(foundUpdate().at === "newer" ? [["update", RISE] as const] : []), ["sound", currentSettings().muted ? MUTED : SPEAKER], ...seatsFor<(typeof PLACES)[number]>(PLACES, here)];
 export const cornerButtons = (): CornerButton[] => ["eye", "wifi", ...(batteryOf(steam.SystemPowerStore) ? ["battery" as const] : [])];
 /** Left and right go through `top` and then the places below it, as one line. */
-export const besideCorner = (top: CornerButton[], at: CornerButton, step: number): CornerButton | undefined => {
-  const line = [...top, ...cornerPlaces().map(([one]) => one)];
+export const besideCorner = (top: CornerButton[], at: CornerButton, step: number, here?: Going): CornerButton | undefined => {
+  const line = [...top, ...cornerPlaces(here).map(([one]) => one)];
   return line[line.indexOf(at) + step];
 };
+/** The page before this one. */
+let before: Going | null = null;
+/** The page the player is on, large beside the eye. It comes from its seat in the corner, the page before goes back to its own, and the rest move up. */
+export function Here({ place }: { place: Exclude<Going, "search"> }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const big = box.current!.firstElementChild!, home = big.closest(".aster-home")!, last = before;
+    before = place;
+    if (!last || last === place || home.matches(".is-calm")) return;
+    const seats = seatsFor(PLACES, place).map(([one]) => home.querySelector(`[data-seat="${one}"] svg`));
+    if (seats.some((seat) => !seat)) return;
+    // Both rows have as many seats, in the same spots.
+    const spots = seats.map((seat) => seat!.getBoundingClientRect()), row = seatsFor(PLACES, last).map(([one]) => one), front = big.getBoundingClientRect();
+    const move = (el: Element, a: DOMRect, b: DOMRect) => a.width && b.width && a.left !== b.left && el.animate(
+      [{ transformOrigin: "0 0", transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` }, { transformOrigin: "0 0", transform: "none" }],
+      { duration: 520, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" });
+    move(big, spots[row.indexOf(place)], front);
+    seatsFor(PLACES, place).forEach(([one], i) => move(seats[i]!, one === last ? front : spots[row.indexOf(one)], spots[i]));
+  }, []);
+  return <span className="here" role="img" aria-label={t(place)} ref={box}>{PLACES.find(([one]) => one === place)![1]}</span>;
+}
 /** The address of our own settings. */
 export const SETTINGS = "/aster-settings";
 export const openSettings = () => Navigation.Navigate(SETTINGS);
@@ -206,8 +228,8 @@ export function Corner({ at, onNetwork, place, onPlace }: { /** The focused butt
       <span className="corner-date">{date.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</span>
       <span className="corner-time">{date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</span>
       <div className="corner-places">
-        {cornerPlaces().map(([one, icon]) => (
-          <span key={one} role="button" aria-label={nameOf(one)} aria-current={one === place ? "page" : undefined} className={`corner-button corner-place${one === "update" ? " is-new" : one === "sound" && muted ? " is-muted" : ""}${one === place ? " is-here" : ""}${at === one ? " is-focused" : ""}`} onClick={() => one === "sound" ? toggleMute() : one === "update" ? openUpdate() : onPlace(one)}>
+        {cornerPlaces(place).map(([one, icon]) => (
+          <span key={one} role="button" aria-label={nameOf(one)} data-seat={one} className={`corner-button corner-place${one === "update" ? " is-new" : one === "sound" && muted ? " is-muted" : ""}${at === one ? " is-focused" : ""}`} onClick={() => one === "sound" ? toggleMute() : one === "update" ? openUpdate() : onPlace(one)}>
             {icon}
             {at === one && <span className="btn-tip">{nameOf(one)}</span>}
           </span>

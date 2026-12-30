@@ -1,3 +1,4 @@
+import { GENRES as SIGNS, type Genre, type Sign } from "./shapes";
 import type { ReactNode } from "react";
 
 export const icon = (path: ReactNode) => (
@@ -28,9 +29,20 @@ const GENRES: Record<string, ReactNode> = {
   28: icon(<><circle cx="12" cy="12" r="3" /><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18" /></>),
   29: icon(<><circle cx="9" cy="9" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 6.3a3 3 0 0 1 0 5.4M17 14.3a5.5 5.5 0 0 1 3.5 4.7" /></>),
 };
+/** The same drawing the eye turns into, in lines. */
+const drawn = ({ dot: [x, y, r], points, lines = "" }: Sign) => icon(<g transform="translate(3.6 3.6) scale(.168)" strokeWidth={10.5}><path d={`M${points.map((point) => point.join(" ")).join("L")}Z${lines}`} /><circle cx={x} cy={y} r={Math.max(8, r * 0.8)} /></g>);
+for (const name of Object.keys(SIGNS) as Genre[]) GENRES[name] = drawn(SIGNS[name]);
+Object.assign(GENRES, {
+  // Rings: an outline alone would show where it is cut open.
+  shooter: icon(<><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="1.6" /><path d="M12 2.8v5M12 16.200v5M2.800 12h5M16.200 12h5" /></>),
+  mystery: icon(<><circle cx="10.5" cy="10.5" r="6.5" /><circle cx="10.5" cy="10.5" r="2.2" /><path d="M15.300 15.300L20.500 20.5" /></>),
+  view: icon(<><path d="M2.800 12c2.300-4 5.500-6 9.200-6s6.900 2 9.200 6c-2.300 4-5.500 6-9.200 6s-6.900-2-9.200-6z" /><circle cx="12" cy="12" r="2.8" /></>),
+  again: icon(<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 3.500v4.300h-4.3" />),
+});
 export const genreIcon = (id: string) => GENRES[id] ?? TAG;
 export const LENS = icon(<path d="M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12zM15 15l5 5" />);
 export const TILES = icon(<path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" />);
+export const FOLDER = icon(<path d="M3.5 6.5h6l2 2.4h9v9.6h-17z" />);
 export const HOUSE = icon(<path d="M4 11.2L12 4.5l8 6.7M6 9.8V19h4.2v-5h3.6v5H18V9.8" />);
 export const BOOKS = icon(<path d="M4.5 5h3.4v14H4.5zM10 5h3.4v14H10zM15.3 6.3l3-.9 3 12.7-3 .9z" />);
 export const PAUSE = icon(<path d="M9 6v12M15 6v12" strokeWidth="3" />);
@@ -39,5 +51,7 @@ export const PLAY = <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="tr
 export const TRAY = icon(<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" />);
 export const SPEAKER = icon(<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />);
 export const MUTED = icon(<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5" />);
+export const PLUS = icon(<path d="M12 5.5v13M5.500 12h13" />);
+export const TICK = icon(<path d="M5 12.500l4.500 4.500L19 7.500" />);
 export const RISE = icon(<path d="M12 16V5m0 0L7.5 9.500M12 5l4.500 4.500M5 20h14" />);
 export const GEAR = icon(<><path d="M18.8 10.4L21.3 10.5L21.3 13.5L18.8 13.6L17.9 15.7L19.6 17.5L17.5 19.6L15.7 17.9L13.6 18.8L13.5 21.3L10.5 21.3L10.4 18.8L8.3 17.9L6.5 19.6L4.4 17.5L6.1 15.7L5.2 13.6L2.7 13.5L2.7 10.5L5.2 10.4L6.1 8.3L4.4 6.5L6.5 4.4L8.3 6.1L10.4 5.2L10.5 2.7L13.5 2.7L13.6 5.2L15.7 6.1L17.5 4.4L19.6 6.5L17.9 8.3Z" /><circle cx="12" cy="12" r="2.9" /></>);

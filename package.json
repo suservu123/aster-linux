@@ -1,12 +1,12 @@
 {
   "name": "aster-linux",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "Aster's Home screen for Steam Game Mode, as a Decky Loader plugin.",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "tsc --noEmit && rollup -c",
-    "test": "node --test test/*.test.ts && python3 test/export_log.py && python3 test/shape_youtube.py",
+    "test": "node --test test/*.test.ts && python3 test/export_log.py && python3 test/shape_youtube.py && python3 test/game_names.py",
     "test:compat": "node --test test/compat/compat.test.ts",
     "package": "npm test && npm run build && sh package.sh && npm run test:compat"
   },

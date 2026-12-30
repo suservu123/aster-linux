@@ -1,9 +1,9 @@
 # Aster trên Decky Loader và Decky Reloaded
 
-Một mã nguồn, một file `aster-linux.zip`, dùng cho cả hai loader. Aster 0.8.1 đã được cài và chạy thật trên một máy Decky Reloaded (ảnh chụp của người dùng ngày 29/12/2026). Bản 0.8.2 dưới đây mới chỉ thử bằng bản giả lập trên macOS; Decky Loader chính thức chưa thử trên máy thật.
+Một mã nguồn, một file `aster-linux.zip`, dùng cho cả hai loader. Aster 0.8.1 đã được cài và chạy thật trên một máy Decky Reloaded (ảnh chụp của người dùng ngày 29/12/2026). Bản 0.8.4 đã phát hành và bản 0.8.5 dưới đây mới chỉ thử bằng bản giả lập trên macOS; Decky Loader chính thức chưa thử trên máy thật.
 
-- Ngày kiểm tra: 29/12/2026, Aster 0.8.4
-- SHA-256 của ZIP: `801da8a03571505ab012a1b39aa390891707e5662c3c8f31e986d7e2ed3da77b`
+- Ngày kiểm tra: 30/12/2026, Aster 0.8.5 (Release Candidate, chưa phát hành). Bản đang phát hành là 0.8.4, SHA-256 `801da8a03571505ab012a1b39aa390891707e5662c3c8f31e986d7e2ed3da77b`
+- SHA-256 của ZIP 0.8.5: `f4cd62f9e27be96a47edf4679a97c8efd10ed23bd85c9791be5947fb014e4ff2`
 
 | Loader đối chiếu | Phiên bản | Commit |
 |---|---|---|
@@ -41,7 +41,7 @@ Theo mã nguồn, bản Aster cũ đã gọi đúng API của cả hai loader; k
 | Cleanup | PASS MOCK | PASS MOCK |
 | Hiệu năng (RAM, CPU, thời gian mở) | BLOCKED | BLOCKED |
 
-Giao diện chạy riêng trong demo với Steam giả, không qua loader nào, nên không tính vào cột trên. Với bản này: 8 hành trình bằng cảm ứng (844×390) và bằng tay cầm (1280×800) đều không lỗi.
+Giao diện chạy riêng trong demo với Steam giả, không qua loader nào, nên không tính vào cột trên. Với bản 0.8.5: đi qua mọi trang bằng chuột (1280×800) và cảm ứng (844×390), tay cầm mô phỏng (640×320), Steam menu bằng cảm ứng và đổi cỡ cửa sổ (12 cỡ, từ 480×320 tới 4K); không có lỗi JavaScript.
 
 ## Audit từng thành phần
 
@@ -99,9 +99,11 @@ Theo tài liệu DRL, mỗi lúc chỉ một loader chạy, nên không có hai 
 
 `npm run test:compat` thử chính file ZIP đã đóng gói, và chạy trong `npm run package`. Dữ liệu của từng loader ở `test/compat/loaders.json`, lấy từ mã nguồn bằng `test/compat/facts.mjs`.
 
-- 97 phép thử chung và 22 phép thử tương thích: đạt.
+- Bản 0.8.4: 105 phép thử chung và 22 phép thử tương thích: đạt.
+- Bản 0.8.5: 115 phép thử chung và 25 phép thử tương thích: đạt. Thêm một phép thử cho Steam menu, và ba phép thử cho phiên bản API của từng loader.
+- **Cảnh báo "only supports version undefined"** là do bộ mô phỏng thiếu trường `_version`, không phải do Aster. Theo mã nguồn, Decky Loader 4.0.0 và Decky Reloaded cấp bản 3 nên không có cảnh báo. Decky Loader 3.3.1 chỉ có bản 2 nên cảnh báo thật sẽ hiện ("version 2"); nó vô hại, vì bản 3 chỉ thêm `tabsHook` mà Aster không dùng.
 - Bản ZIP trước đợt đối chiếu trượt 6 trong 19 phép thử lúc đó, đúng ở điểm 1 và 2 đã sửa.
-- `main.py` chạy bằng mã `sandboxed_plugin.py` thật của cả ba bản, trên Python 3.12, 3.13 và 3.14, với thư viện ngoài được thay bằng bản giả. Chạy lại: `LOADER_SOURCE=<thư mục mã nguồn> python3 test/compat/host.py <plugin> '<một dòng của loaders.json>'`.
+- `main.py` chạy bằng mã `sandboxed_plugin.py` thật của cả ba bản, trên Python 3.12, 3.13 và 3.14, với thư viện ngoài được thay bằng bản giả (chạy ngày 29/12/2026; phần Python không đổi từ đó). Chạy lại: `LOADER_SOURCE=<thư mục mã nguồn> python3 test/compat/host.py <plugin> '<một dòng của loaders.json>'`.
 
 Bộ thử không vẽ giao diện bên trong loader và không chạy phần lõi Rust của DRL.
 
@@ -162,7 +164,7 @@ Aster không sửa được trường hợp mất plugin trên Decky. Cách kh�
 | Bộ nhớ JavaScript (MB) | 12,5 | 11,7 | 13,2 |
 
 - Phần còn lại là của chính demo và tab Decky mà demo luôn mở. Phần tử video cuối cùng biến mất ở lần dọn bộ nhớ sau.
-- Trailer phát ở 10/10 lượt; Lab mở được ở 8/10 lượt, nên WebGL được thử 8 lần.
+- Trailer phát ở 10/10 lượt; Lab mở được ở 8/10 lượt. **Lỗi của bài đo, không thấy ở plugin:** bài đo bấm mù "xuống ba lần" để tới tab Controller, trong khi Settings nhớ tab đã mở lần trước, nên có lượt rơi vào tab khác rồi bỏ qua mà không báo. Hai lượt cũ không còn dấu vết để xem lại; chạy lại đúng cách bấm đó thì thấy tab bị lệch. Khi chờ đúng trạng thái: 30/30 lượt mở được, có model 3D và đúng một WebGL, trong đó 10 lượt trên bộ xử lý bị làm chậm 6 lần; rời Lab thì WebGL được trả lại.
 - Router patch, route, thành phần nền, timer và listener `pagehide` về 0 sau 50 lần tải lại với cả ba loader mô phỏng. **Đã sửa:** `pagehide` trước đây bị bỏ lại sau mỗi lần tải lại.
 - Trình phát YouTube thật chưa nằm trong phép đo này.
 

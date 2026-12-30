@@ -52,3 +52,26 @@ export function stepGrid(at: number, length: number, across: number, down: numbe
   // A last row that is not full is still reached from above its gap.
   return next < length ? next : row < Math.floor((length - 1) / columns) ? length - 1 : at;
 }
+
+/** One press in the panel that adds a game: a list, then Cancel and Accept side by side as its last two rows. */
+export function panelStep(at: number, step: number, down: number, list: number, chosen: boolean): number {
+  if (at < list) return down > 0 && at === list - 1 || step > 0 ? list + (chosen ? 1 : 0) : Math.max(0, at + Math.min(down, 1));
+  return down < 0 ? Math.max(0, list - 1) : Math.min(list + 1, Math.max(list, at + step));
+}
+
+export const baseOf = (path: string) => path.replace(/\/+$/, "").split("/").pop()!;
+/** A file's name as a game's: IGN and the covers know no "Game.exe". */
+export const gameName = (file: string) => file.replace(/(.)\.(exe|sh|appimage|desktop|x86_64|x86)$/i, "$1").trim();
+
+/** A program as Steam describes it. */
+export interface Program { strAppName: string; strExePath: string; strArguments: string; strCmdline: string }
+
+/** By name and each once; without a name or a command there is nothing to add. */
+export function programsOf(found: unknown): Program[] {
+  const each = new Map<string, Program>();
+  for (const one of Array.isArray(found) ? found as Program[] : []) if (one?.strAppName && one.strCmdline) each.set(one.strCmdline, one);
+  return [...each.values()].sort((a, b) => a.strAppName.localeCompare(b.strAppName));
+}
+
+/** The page the player is on stands large beside the eye, not in the corner; the rest keep their order, home first. */
+export const seatsFor = <P extends readonly [string, unknown]>(places: readonly P[], here?: string): readonly P[] => places.filter(([one]) => one !== here);

@@ -4,7 +4,7 @@ import { useFit } from "./useFit";
 import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { auroraCss } from "./auroraStyle";
-import { landing, besideCorner, Corner, cornerButtons, cornerPlaces, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
+import { landing, besideCorner, Corner, cornerButtons, cornerPlaces, Here, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
 import { Eye, lookAt, refuse } from "./Eye";
 import { fontCss } from "./font";
 import { Fallback, openHomeAt } from "./Home";
@@ -12,12 +12,11 @@ import { t } from "./i18n";
 import { icon } from "./icons";
 import { lookOf, lookVars, settingsLook } from "./look";
 import { dip, nudge, useMood } from "./motion";
-import { padInUse, PANE_NAMES, PANES, type Pane, type PaneName, type Shared } from "./panes";
-import { kindOf } from "./PadStage";
+import { PANE_NAMES, PANES, type Pane, type PaneName, type Shared } from "./panes";
 import { press as pressRow, RowView, turn, type Row } from "./rows";
 import { change, save, useSettings } from "./settings";
 import { AURORA } from "./art";
-import { useHand } from "./hand";
+import { useHand, useSigns } from "./hand";
 import { sound as play } from "./sounds";
 import { openNetworkSettings } from "./steam";
 import { barsCss, css } from "./style";
@@ -179,8 +178,8 @@ function Screen() {
       return true;
     };
     if (corner) {
-      const top = cornerButtons(), below: CornerButton[] = cornerPlaces().map(([one]) => one), line = below.includes(corner) ? below : top, next = besideCorner(top, corner, step);
-      if (down > 0) return moved(() => setCorner(line === top && corner !== "eye" ? "settings" : null));
+      const top = cornerButtons(), below: CornerButton[] = cornerPlaces("settings").map(([one]) => one), line = below.includes(corner) ? below : top, next = besideCorner(top, corner, step, "settings");
+      if (down > 0) return moved(() => setCorner(line === top && corner !== "eye" ? "home" : null));
       if (down < 0) return line === below ? moved(() => setCorner(top[top.length - 1])) : stuck();
       return next ? moved(() => setCorner(next)) : stuck();
     }
@@ -211,7 +210,7 @@ function Screen() {
 
   const here = focused && !corner;
   const shared: Shared = { opened, openLab: () => setLab(true), inArt: here && zone === "art", enterArt: () => { setCorner(null); setZone("art"); } };
-  const look = lookVars(settingsLook(settings)), kind = kindOf(padInUse()?.eControllerType), [a, b] = kind === "dualsense" || kind === "dualshock" ? ["✕", "○"] : kind === "switch" ? ["B", "A"] : ["A", "B"];
+  const look = lookVars(settingsLook(settings)), sign = useSigns(), [a, b] = [sign("a"), sign("b")];
   useHand(root, { ways: "y", steer, back: leave, reach: (on) => {
     const to = on.closest(".side") ? "side" : "rows";
     if (lab || zone === "art" || (zone === to && !corner)) return false;
@@ -229,7 +228,7 @@ function Screen() {
         <Eye images={[]} colours={[look["--aster-accent"]]} />
         {focused && corner === "eye" && <span className="btn-tip">{t("steamMenu")}</span>}
       </div>
-      <div className="set-title"><i /><h1>{lab ? "Controller Lab" : w("settingsOf")}</h1>{!lab && <b className="set-here" key={side}>{w(PANE_NAMES[side])}</b>}</div>
+      <div className="set-title"><i /><Here place="settings" /><h1>{lab ? "Controller Lab" : w("settingsOf")}</h1>{!lab && <b className="set-here" key={side}>{w(PANE_NAMES[side])}</b>}</div>
       {lab ? <Lab onClose={() => setLab(false)} /> : <>
       <Focusable className="pad" aria-label={w("title")} noFocusRing preferredFocus {...{ autoFocus: true, focusable: true }}
         onGamepadFocus={() => setFocused(true)} onGamepadBlur={() => setFocused(false)} onGamepadDirection={steer}
@@ -246,7 +245,7 @@ function Screen() {
         </nav>
         <PaneView key={name} big={framed && here && zone === "art"} onBig={framed ? (open) => { setCorner(null); setZone(open ? "art" : "rows"); } : undefined} name={name} shared={shared} rows={rows} hand={hand} at={here && zone === "rows" ? row : null} onPick={(at) => { setCorner(null); setRow(at); setZone("rows"); }} />
       </Focusable>
-      <div className="set-keys"><span role="button" onClick={asking ? keep : press}><i>{a}</i>{asking ? w("keep") : zone === "side" && !corner ? w("enter") : t("select")}</span><span role="button" onClick={asking ? undo : leave}><i>{b}</i>{asking ? w("undo") : t("back")}</span></div></>}
+      <div className="set-keys"><span role="button" onClick={asking ? keep : press}>{a && <i>{a}</i>}{asking ? w("keep") : zone === "side" && !corner ? w("enter") : t("select")}</span><span role="button" onClick={asking ? undo : leave}>{b && <i>{b}</i>}{asking ? w("undo") : t("back")}</span></div></>}
       {asking > 0 && <div className="keep" role="status">{w("keepStream")} <b>{asking}</b></div>}
       {settings.calm && <style>{".aster-home :is(.side-pill, .set-pill) { transition: none; }"}</style>}
     </div>

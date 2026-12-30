@@ -1,5 +1,5 @@
 import { FLY_MS, FORM_MS, KICK_MS } from "./pads.ts";
-import { EXTRAS, SHAPES } from "./shapes.ts";
+import { EXTRAS, SHAPES, GENRES, type Genre } from "./shapes.ts";
 
 // How the eye shows what it feels: the lid is an upper lid on top, a cheek pushed up by a smile below, and the pupil widens with interest.
 
@@ -41,6 +41,12 @@ function act(ms: number, shape: keyof typeof SHAPES, { dot = [], tool = [], arou
     ...(pupil && { ".eye-pupil": pupil }),
     ...(extra && { ".eye-extra": [{ d: EXTRAS[extra], opacity: 0 }, ...seen.map(([offset, opacity]) => ({ offset, opacity, d: EXTRAS[extra] })), { d: EXTRAS[extra], opacity: 0 }] as Keyframe[] }),
   } };
+}
+
+/** The act of a genre's own sign. The dot's steps are counted from its place in there: across, down, and its size. */
+function sign(name: Genre, ms: number, dot: [offset: number, x?: number, y?: number, wide?: number, high?: number][], more: Omit<Parameters<typeof act>[2], "dot">): Mood {
+  const [x, y, r] = GENRES[name].dot;
+  return act(ms, name, { ...more, dot: dot.map(([offset, dx = 0, dy = 0, wide = 1, high = wide]): Step => [offset, `translate(${x + dx - 50}px, ${y + dy - 50}px) scale(${(wide * r / 25).toFixed(3)}, ${(high * r / 25).toFixed(3)})`]) });
 }
 
 const KICKED = FORM_MS + KICK_MS, HIT = KICKED + FLY_MS, KICK_ALL = HIT + 700;
@@ -258,13 +264,133 @@ export const MOODS = {
     whole: [[0.42, "translateY(0%) rotate(0deg)"], [0.5, "translateY(-7%) rotate(-4deg)"], [0.6, "translateY(0%) rotate(3deg)"], [0.7, "translateY(0%) rotate(0deg)"]],
     extra: "rays", seen: [[0.26, 0], [0.28, 0.8], [0.32, 0], [0.42, 0], [0.48, 1], [0.8, 1], [0.87, 0]],
   }),
+  /** Takes aim, and three shots. */
+  shooter: sign("shooter", 3100, [[0.13], [0.3, -4, 3], [0.46, 4, -3], [0.55], [0.58, 0, 0, 1.25], [0.62], [0.66, 0, 0, 1.25], [0.7], [0.74, 0, 0, 1.25], [0.8], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%)"], [0.3, "translate(-14%, 9%)"], [0.46, "translate(12%, -8%)"], [0.55, "translate(0%, 0%) scale(1)"], [0.58, "translate(0%, 0%) scale(1.14)"], [0.62, "translate(0%, 0%) scale(1)"], [0.66, "translate(0%, 0%) scale(1.14)"], [0.7, "translate(0%, 0%) scale(1)"], [0.74, "translate(0%, 0%) scale(1.14)"], [0.8, "translate(0%, 0%) scale(1)"]],
+  }),
+  /** Two jabs and a straight. */
+  fighting: sign("fighting", 3000, [[0.13], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%) rotate(0deg)"], [0.22, "translate(-16%, 6%) rotate(40deg)"], [0.27, "translate(12%, 0%) rotate(66deg)"], [0.36, "translate(-14%, 6%) rotate(40deg)"], [0.41, "translate(12%, -4%) rotate(66deg)"], [0.58, "translate(-22%, 12%) rotate(24deg)"], [0.64, "translate(18%, -6%) rotate(74deg)"], [0.72, "translate(14%, -4%) rotate(66deg)"], [0.84, "translate(0%, 0%) rotate(0deg)"]],
+  }),
+  /** Up the steps, a jump for each, and down again. */
+  platformer: sign("platformer", 3300, [[0.13], [0.18, 0, 3, 1.1, 0.8], [0.26, 16, -40], [0.34, 32, -22], [0.38, 32, -19, 1.1, 0.8], [0.46, 48, -62], [0.54, 64, -44], [0.58, 64, -41, 1.1, 0.8], [0.66, 40, -70], [0.76], [0.79, 0, 3, 1.1, 0.8], [0.87]], {}),
+  /** Floats about, shivers, and: boo. */
+  horror: sign("horror", 3400, [[0.13], [0.4, -6, 0], [0.5, 6, 0], [0.6, 0, 0, 0.5], [0.66, 0, 2, 1.5], [0.78, 0, 0, 1.3], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%)"], [0.28, "translate(-7%, -7%) rotate(-5deg)"], [0.42, "translate(7%, 3%) rotate(5deg)"], [0.52, "translate(0%, 4%) scale(.9)"], [0.55, "translate(-2%, 4%) scale(.9)"], [0.58, "translate(2%, 4%) scale(.9)"], [0.66, "translate(0%, -6%) scale(1.2)"], [0.78, "translate(0%, -2%) scale(1.08)"], [0.87, "translate(0%, 0%) scale(1)"]],
+  }),
+  /** Looks out of the tent into the wind, and goes back in. */
+  survival: sign("survival", 3300, [[0.13], [0.26, -9, 0], [0.4, 9, 0], [0.5], [0.58, 0, 4, 0.3], [0.7, 0, 4, 0.3], [0.78, 0, -2, 1.1], [0.87]], {
+    around: "50px 94px", tool: [[0.13, "skewX(0deg)"], [0.24, "skewX(5deg)"], [0.32, "skewX(-3deg)"], [0.44, "skewX(6deg)"], [0.56, "skewX(-4deg)"], [0.68, "skewX(5deg)"], [0.8, "skewX(0deg)"]],
+  }),
+  /** Behind the mask: a look each way, and gone. */
+  stealth: sign("stealth", 3300, [[0.13], [0.22, -20, 0], [0.34, -20, 0], [0.4, 18, 0], [0.52, 18, 0], [0.6, 0, 0, 1, 0.3], [0.87, 0, 0]], {
+    whole: [[0.13, "translateX(0%)"], [0.52, "translateX(0%)"], [0.6, "translate(0%, 14%) scale(1, .8)"], [0.68, "translate(-10%, 14%) scale(1, .8)"], [0.76, "translate(0%, 0%) scale(1, 1)"]],
+  }),
+  /** Goes over the ground, and there it is. */
+  mystery: sign("mystery", 3400, [[0.13], [0.56], [0.64, 0, 0, 1.35], [0.8, 0, 0, 1.35], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%)"], [0.26, "translate(-12%, 8%) rotate(-8deg)"], [0.4, "translate(4%, 14%) rotate(4deg)"], [0.54, "translate(12%, -4%) rotate(8deg)"], [0.64, "translate(4%, 0%) scale(1.1)"], [0.8, "translate(4%, 0%) scale(1.1)"], [0.87, "translate(0%, 0%) scale(1)"]],
+    extra: "sparks", seen: [[0.6, 0], [0.66, 1], [0.8, 0]],
+  }),
+  /** Turned this way and that until it fits. */
+  puzzle: sign("puzzle", 3200, [[0.13], [0.6], [0.64, 0, 0, 1.2], [0.87]], {
+    whole: [[0.13, "rotate(0deg)"], [0.24, "translate(8%, -10%) rotate(90deg)"], [0.34, "translate(8%, -10%) rotate(90deg)"], [0.46, "translate(8%, -10%) rotate(-14deg)"], [0.56, "translate(8%, -10%) rotate(0deg)"], [0.62, "translate(0%, 0%) rotate(0deg) scale(.92)"], [0.7, "translate(0%, 0%) rotate(0deg) scale(1)"]],
+    extra: "rays", seen: [[0.6, 0], [0.64, 1], [0.76, 0]],
+  }),
+  /** Sways to four beats. */
+  music: sign("music", 3200, [[0.13], [0.22, 0, 3, 1.12, 0.86], [0.31], [0.4, 0, 3, 1.12, 0.86], [0.49], [0.58, 0, 3, 1.12, 0.86], [0.67], [0.76, 0, 3, 1.12, 0.86], [0.87]], {
+    whole: [[0.13, "rotate(0deg)"], [0.22, "rotate(-13deg)"], [0.31, "translateY(-8%) rotate(0deg)"], [0.4, "rotate(13deg)"], [0.49, "translateY(-8%) rotate(0deg)"], [0.58, "rotate(-13deg)"], [0.67, "translateY(-8%) rotate(0deg)"], [0.76, "rotate(13deg)"], [0.87, "rotate(0deg)"]],
+    extra: "sparks", seen: [[0.2, 0], [0.31, 1], [0.4, 0], [0.49, 1], [0.58, 0], [0.67, 1], [0.78, 0]],
+  }),
+  /** Dealt, turned over, and turned back. */
+  cards: sign("cards", 3100, [[0.13], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%) rotate(0deg)"], [0.24, "translate(-6%, -6%) rotate(-12deg)"], [0.36, "translate(0%, -8%) scaleX(.04)"], [0.46, "translate(0%, -8%) scaleX(1)"], [0.56, "translate(0%, -8%) scaleX(.04)"], [0.66, "translate(0%, 0%) scaleX(1)"], [0.74, "translate(5%, 2%) rotate(9deg)"], [0.87, "translate(0%, 0%) rotate(0deg)"]],
+  }),
+  /** A throw of the die. */
+  board: sign("board", 3000, [[0.13], [0.62], [0.68, 0, 0, 1.3], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%) rotate(0deg)"], [0.26, "translate(-12%, -20%) rotate(-110deg)"], [0.38, "translate(-4%, 6%) rotate(-200deg)"], [0.48, "translate(8%, -9%) rotate(-290deg)"], [0.58, "translate(3%, 3%) rotate(-350deg)"], [0.64, "translate(0%, 0%) rotate(-360deg)"], [0.86, "translate(0%, 0%) rotate(-360deg)"], [0.8601, "translate(0%, 0%) rotate(0deg)"]],
+  }),
+  /** Up on a string, and it bobs under the ceiling. */
+  balloon: sign("balloon", 3400, [[0.13], [0.36, 0, -3], [0.5, 3, -2], [0.64, -3, -3], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%)"], [0.36, "translate(-4%, -20%) rotate(-7deg)"], [0.42, "translate(-2%, -16%) rotate(-3deg)"], [0.54, "translate(5%, -20%) rotate(8deg)"], [0.68, "translate(-3%, -15%) rotate(-5deg)"], [0.87, "translate(0%, 0%) rotate(0deg)"]],
+    extra: "sparks", seen: [[0.3, 0], [0.38, 1], [0.48, 0.2], [0.56, 1], [0.7, 0]],
+  }),
+  /** Falls, lies there, and starts over. */
+  roguelike: sign("roguelike", 3400, [[0.13], [0.24, 0, 0, 1.15], [0.36, 0, 4, 0.1], [0.56, 0, 4, 0.1], [0.64, 0, 0, 1.3], [0.74], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%) rotate(0deg)"], [0.24, "translate(0%, -6%) rotate(-5deg)"], [0.38, "translate(14%, 14%) rotate(74deg)"], [0.56, "translate(14%, 14%) rotate(74deg)"], [0.66, "translate(0%, -10%) rotate(-8deg)"], [0.76, "translate(0%, 0%) rotate(0deg)"]],
+  }),
+  /** A bonfire: low, then it is lit. */
+  soulslike: sign("soulslike", 3400, [[0.13], [0.26, 0, 3, 0.6], [0.36, 0, 3, 0.6], [0.44, 0, 0, 1.25], [0.6, 0, 0, 1.05], [0.72, 0, 0, 1.18], [0.87]], {
+    around: "50px 98px", tool: [[0.13, "scale(1, 1)"], [0.26, "scale(.8, .55)"], [0.36, "scale(.8, .55)"], [0.44, "scale(1.08, 1.2) skewX(-4deg)"], [0.52, "scale(1, 1.02) skewX(5deg)"], [0.6, "scale(1.03, 1.12) skewX(-5deg)"], [0.68, "scale(.98, 1.02) skewX(4deg)"], [0.76, "scale(1.02, 1.1) skewX(-3deg)"], [0.87, "scale(1, 1) skewX(0deg)"]],
+    extra: "sparks", seen: [[0.38, 0], [0.46, 1], [0.56, 0.3], [0.64, 1], [0.8, 0]],
+  }),
+  /** The sun comes up, and goes the long way over the land. */
+  world: sign("world", 3450, [[0.13, -16, 62, 0.7], [0.36], [0.52, 32, -20], [0.7, 74, 0], [0.87, 74, 0]], {}),
+  /** Ten, nine, … and lift-off. */
+  scifi: sign("scifi", 3400, [[0.13], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%)"], [0.2, "translate(-1.5%, 2%)"], [0.23, "translate(1.5%, 3%)"], [0.26, "translate(-1.5%, 3%)"], [0.29, "translate(1.5%, 4%)"], [0.32, "translate(-1.5%, 4%)"], [0.36, "translate(0%, 5%) scale(1.04, .94)"], [0.5, "translate(0%, -26%) scale(.96, 1.05)"], [0.64, "translate(6%, -20%) rotate(10deg)"], [0.76, "translate(-2%, -4%) rotate(-3deg)"], [0.87, "translate(0%, 0%) rotate(0deg)"]],
+  }),
+  /** A dive, a climb, and it levels out. */
+  flight: sign("flight", 3300, [[0.13], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%) rotate(0deg)"], [0.28, "translate(-10%, 12%) rotate(26deg)"], [0.42, "translate(8%, 10%) rotate(6deg)"], [0.58, "translate(12%, -16%) rotate(-20deg)"], [0.74, "translate(-3%, -4%) rotate(6deg)"], [0.87, "translate(0%, 0%) rotate(0deg)"]],
+    extra: "speed", seen: [[0.3, 0], [0.4, 0.8], [0.56, 0.8], [0.68, 0]],
+  }),
+  /** Two heartbeats, and it is lost. */
+  romance: sign("romance", 3200, [[0.13], [0.5], [0.6, 0, -2, 1.2], [0.76, 0, -2, 1.2], [0.87]], {
+    whole: [[0.13, "scale(1)"], [0.22, "scale(1.12)"], [0.28, "scale(.98)"], [0.34, "scale(1.12)"], [0.42, "scale(1)"], [0.54, "scale(1.06) rotate(-9deg)"], [0.7, "scale(1.06) rotate(9deg)"], [0.87, "scale(1) rotate(0deg)"]],
+    extra: "hearts", seen: [[0.3, 0], [0.42, 1], [0.72, 1], [0.84, 0]],
+  }),
+  /** Reads two lines, on both pages. */
+  story: sign("story", 3450, [[0.13], [0.26, 14, 4], [0.3, 34, 4], [0.44, 50, 0], [0.5, 0, 16], [0.62, 14, 20], [0.66, 34, 20], [0.8, 50, 16], [0.87, 50, 16]], {}),
+  /** The seed is pressed in, and up it comes. */
+  farming: sign("farming", 3400, [[0.13], [0.24, 0, 4, 1.15, 0.7], [0.36], [0.87]], {
+    around: "50px 90px", tool: [[0.13, "scale(1)"], [0.22, "scale(.15)"], [0.32, "scale(.15)"], [0.5, "scale(.7, .8) rotate(-6deg)"], [0.64, "scale(1.08) rotate(5deg)"], [0.74, "scale(1) rotate(-3deg)"], [0.87, "scale(1) rotate(0deg)"]],
+  }),
+  /** Goes up floor by floor. */
+  city: sign("city", 3300, [[0.13], [0.24, 0, 8, 0.9], [0.8], [0.87]], {
+    around: "50px 98px", tool: [[0.13, "scaleY(1)"], [0.24, "scaleY(.3)"], [0.34, "scaleY(.3)"], [0.4, "scaleY(.56)"], [0.48, "scaleY(.54)"], [0.54, "scaleY(.82)"], [0.62, "scaleY(.8)"], [0.68, "scaleY(1.08)"], [0.76, "scaleY(1)"]],
+  }),
+  /** Keeps watch, and stands up to two blows. */
+  tower: sign("tower", 3300, [[0.13], [0.24, -13, 0], [0.34, 13, 0], [0.42, 0, 0], [0.46, 0, 0, 1.1, 0.4], [0.54], [0.6, 0, 0, 1.1, 0.4], [0.7, 0, 0, 1.15], [0.87]], {
+    around: "50px 98px", tool: [[0.13, "rotate(0deg)"], [0.42, "rotate(0deg)"], [0.46, "rotate(-8deg)"], [0.54, "rotate(0deg)"], [0.6, "rotate(9deg)"], [0.66, "rotate(-3deg)"], [0.72, "rotate(0deg)"]],
+  }),
+  /** Swims, bites, and leaps. */
+  fishing: sign("fishing", 3300, [[0.13], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%) rotate(0deg)"], [0.22, "translate(-6%, 2%) rotate(6deg)"], [0.31, "translate(-10%, 0%) rotate(-6deg)"], [0.4, "translate(-4%, 3%) rotate(6deg)"], [0.5, "translate(-10%, 8%) rotate(18deg)"], [0.62, "translate(0%, -24%) rotate(38deg)"], [0.74, "translate(6%, 4%) rotate(-14deg)"], [0.87, "translate(0%, 0%) rotate(0deg)"]],
+  }),
+  /** Down on one knee, and up into the air. */
+  hero: sign("hero", 3200, [[0.13], [0.3, 0, 4, 1, 0.7], [0.44, 0, -2, 1.15], [0.87]], {
+    whole: [[0.13, "translate(0%, 0%)"], [0.3, "translate(0%, 10%) scale(1.08, .84)"], [0.44, "translate(6%, -20%) rotate(14deg) scale(1.06)"], [0.68, "translate(8%, -17%) rotate(9deg) scale(1.06)"], [0.8, "translate(0%, 0%) rotate(0deg) scale(1)"]],
+    extra: "rays", seen: [[0.4, 0], [0.48, 1], [0.64, 1], [0.74, 0]],
+  }),
+  /** The sand runs down; then it is the other's turn. */
+  turns: sign("turns", 3400, [[0.13], [0.2], [0.3, 0, 28, 0.5], [0.4, 0, 56], [0.54, 0, 56], [0.66, 0, 28, 0.5], [0.76, 0, 0], [0.87]], {
+    whole: [[0.13, "rotate(0deg)"], [0.42, "rotate(0deg)"], [0.54, "rotate(180deg)"], [0.87, "rotate(180deg)"]],
+  }),
+  /** Left, right, left: as fast as the stick goes. */
+  arcade: sign("arcade", 3000, [[0.13], [0.22, -18, 5], [0.32, 18, 5], [0.42, -18, 5], [0.5, 18, 5], [0.58], [0.64, 0, 8], [0.7], [0.76, 0, 8], [0.87]], {
+    around: "50px 98px", tool: [[0.13, "skewX(0deg)"], [0.22, "skewX(12deg)"], [0.32, "skewX(-12deg)"], [0.42, "skewX(12deg)"], [0.5, "skewX(-12deg)"], [0.58, "skewX(0deg) scaleY(1)"], [0.64, "skewX(0deg) scaleY(.94)"], [0.7, "skewX(0deg) scaleY(1)"], [0.76, "skewX(0deg) scaleY(.94)"], [0.87, "skewX(0deg) scaleY(1)"]],
+  }),
+  /** Something is tossed in the pan. */
+  cooking: sign("cooking", 3200, [[0.13], [0.28, 0, 5, 1.1, 0.8], [0.4, 0, -80, 0.8], [0.52, 0, 0], [0.56, 0, 5, 1.1, 0.8], [0.68, 0, -84, 0.8], [0.8], [0.87]], {
+    around: "50px 98px", tool: [[0.13, "scale(1, 1)"], [0.28, "scale(1.05, .88)"], [0.36, "scale(.97, 1.05)"], [0.48, "scale(1, 1)"], [0.56, "scale(1.05, .88)"], [0.64, "scale(.97, 1.05)"], [0.76, "scale(1, 1)"]],
+  }),
+  /** Its head to one side, its head to the other, and a blink. */
+  pet: sign("pet", 3300, [[0.13], [0.26, -4, 2], [0.4, -4, 2], [0.5, 4, 2], [0.62, 4, 2], [0.7, 0, 0, 1.1, 0.12], [0.76], [0.87]], {
+    whole: [[0.13, "rotate(0deg)"], [0.26, "rotate(-17deg)"], [0.4, "rotate(-17deg)"], [0.5, "rotate(17deg)"], [0.62, "rotate(17deg)"], [0.72, "rotate(0deg)"]],
+  }),
 } satisfies Record<string, Mood>;
 export type MoodName = keyof typeof MOODS;
 
 /** The acts for a game, the most telling first: nearly everything is an action or an adventure as well. By Steam's numbers, or by an article's words. */
 const ACTS: [MoodName, string[], RegExp][] = [
+  ["horror", ["horror"], /horror/i], ["soulslike", ["soulslike"], /souls-?like/i], ["roguelike", ["roguelike"], /rogue-?li[kt]e/i], ["stealth", ["stealth"], /stealth/i], ["survival", ["survival"], /survival/i],
+  ["fighting", ["fighting"], /fighting|beat 'em up|boxing|wrestling/i], ["shooter", ["shooter"], /shooter|shoot 'em up/i], ["platformer", ["platformer"], /platform(er| game)|metroidvania/i],
+  ["music", ["music"], /rhythm|music video game/i], ["tower", ["tower"], /tower defen[cs]e/i], ["city", ["city"], /city-?building/i], ["farming", ["farming"], /farm/i], ["fishing", ["fishing"], /fishing/i],
+  ["flight", ["flight"], /flight/i], ["cooking", ["cooking"], /cooking/i], ["pet", ["pet"], /virtual pet/i], ["cards", ["cards"], /card game|deck-?building/i], ["board", ["board"], /board game|chess/i],
+  ["puzzle", ["puzzle"], /puzzle/i], ["mystery", ["mystery"], /mystery|detective/i], ["romance", ["romance"], /dating sim|romance/i], ["story", ["story"], /visual novel/i], ["balloon", ["balloon", "4"], /party video game/i],
+  ["arcade", ["arcade"], /arcade|pinball/i], ["hero", ["hero"], /superhero/i], ["scifi", ["scifi"], /science fiction/i], ["turns", ["turns"], /turn-based/i], ["world", ["world"], /open world/i],
   ["rpg", ["3", "29"], /role-playing|\brpg/i], ["racing", ["9"], /racing|driving/i], ["sports", ["18"], /sport|football|basketball/i], ["strategy", ["2"], /strateg|tactic/i],
-  ["simulation", ["28"], /simulat/i], ["action", ["1"], /action|shooter|fight|slash|platform/i], ["adventure", ["25"], /adventure/i], ["indie", ["23"], /indie/i],
+  ["simulation", ["28"], /simulat/i], ["action", ["1"], /action|slash/i], ["adventure", ["25"], /adventure/i], ["indie", ["23"], /indie/i],
 ];
 export const actsOf = (genres: { id: string }[], words = ""): MoodName[] =>
   ACTS.flatMap(([name, ids, said]) => (genres.length ? genres.some(({ id }) => ids.includes(id)) : said.test(words)) ? [name] : []);

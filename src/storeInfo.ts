@@ -1,3 +1,4 @@
+import { IGN_GENRES, SIGNS_ALONE } from "./genres.ts";
 import { pickDashUrl } from "./trailers.ts";
 
 export interface VideoFile { url: string; height: number }
@@ -121,6 +122,22 @@ export function parseIgn(body: any, slug: string, name: string): Media[] {
     const files = list(item.assets).filter(({ url, height }) => /^https:\/\/[a-z0-9-]+\.ign\.com\/[^#]+\.mp4(\?|$)/.test(url) && height >= 360).map(({ url, height }): VideoFile => ({ url, height }));
     return files.length ? [{ title, thumb: feedImage?.url ?? "", files }] : [];
   }).slice(0, 8);
+}
+
+/** What IGN knows of a game: genres, who made it, who sold it, the year it came out, and what it is about. */
+export function parseIgnFacts(body: any, vietnamese = false): Pick<StoreInfo, "genres" | "facts" | "about"> {
+  const game = body?.data?.objectSelectByTypeAndSlug, named = (value: any) => list(value).map((one) => one?.name?.trim?.()).find(Boolean);
+  const year = list(game?.objectRegions).flatMap((region) => list(region?.releases)).map((one) => /^\d{4}/.exec(one?.date)?.[0]).filter(Boolean).sort()[0];
+  const about = game?.metadata?.descriptions?.short;
+  return {
+    genres: list(game?.genres).flatMap((one): StoreInfo["genres"] => {
+      if (typeof one?.name !== "string" || !one.name) return [];
+      const [id, ours] = IGN_GENRES[one.slug] ?? [String(one.slug), one.name];
+      return [{ id, name: vietnamese ? ours : one.name }];
+    }).sort((a, b) => Number(SIGNS_ALONE.includes(a.id)) - Number(SIGNS_ALONE.includes(b.id))).slice(0, 3),
+    facts: [named(game?.producers), named(game?.publishers), year].filter((fact, i, all): fact is string => !!fact && all.indexOf(fact) === i),
+    about: typeof about === "string" ? about.replace(/\s+/g, " ").trim() : "",
+  };
 }
 
 /** The largest that is not taller than wanted, or the smallest there is. */

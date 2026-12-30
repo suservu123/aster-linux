@@ -13,12 +13,12 @@ ${S}[data-theme="oled"] .aurora { filter: contrast(1.25) brightness(.86); mask-i
 ${S}[data-theme="mono"] .aurora { filter: grayscale(1); }
 ${S} .eye-button { left: ${rem(4)}; top: ${rem(2)}; transform: scale(.92); }
 ${S} .set-title { position: absolute; left: ${rem(11.2)}; top: ${rem(2)}; height: ${rem(5)}; display: flex; align-items: center; gap: ${rem(2.4)}; }
-${S} .set-title i { width: 1px; height: ${rem(4)}; background: rgb(214 226 250 / .5); }
+${S} .set-title i { flex: none; width: 1px; height: ${rem(4)}; background: rgb(214 226 250 / .5); }
 ${S} .set-title h1 { margin: 0; font-size: ${txt(2.9)}; font-weight: 420; letter-spacing: -.01em; }
 ${S} .corner { transform: translateY(${rem(-0.9)}); }
 ${S} .corner-date { font-size: ${txt(1.45)}; font-weight: 450; letter-spacing: 0; text-transform: none; color: var(--aster-ink); }
 ${S} .corner-battery { font-size: ${txt(1.45)}; font-weight: 450; }
-${S} .corner-place:not(.is-here, .is-focused) { opacity: .8; }
+${S} .corner-place:not(.is-focused) { opacity: .8; }
 ${S} .corner-time { font-size: ${txt(2)}; }
 ${S} .pad { position: absolute; inset: ${rem(10.2)} ${WIDE_EDGE} ${rem(6.2)} max(${rem(2)}, 50cqw - ${rem(61)}); display: grid; grid-template-columns: ${rem(23.5)} minmax(0, 1fr); gap: ${rem(3)}; }
 ${S} .set-keys { position: absolute; right: max(${rem(4.2)}, 50cqw - ${rem(58.8)}); bottom: ${rem(2)}; display: flex; gap: ${rem(3)}; font-size: ${txt(1.6)}; font-weight: 430; }
@@ -237,6 +237,29 @@ ${S} .layer b { position: absolute; left: 6%; bottom: 7%; font-size: ${txt(1.25)
 @container aster (max-width: ${THIN}em) { ${S} .layer b { display: none; } }
 
 ${S} .about .stage { position: relative; flex: 0 0 38%; height: 100%; }
+${S} .crab { position: absolute; left: 50%; bottom: ${rem(-6)}; width: ${rem(9)}; margin-left: ${rem(-4.5)}; transform: translate(-125%, 0); animation: aster-crab-way 12s linear infinite; pointer-events: none; }
+${S} .crab svg { display: block; width: 100%; overflow: visible; fill: #d97757; }
+${S} .crab-eyes { fill: #0b1022; transform-box: fill-box; transform-origin: 50% 50%; animation: aster-crab-eyes 12s linear infinite; }
+${S} .crab-body { transform-origin: 135px 120px; animation: aster-crab-body 12s ease-in-out infinite; }
+${S} .crab-leg { animation: aster-crab-leg .26s ease-in-out infinite alternate; } ${S} .crab-leg.leg-1 { animation-delay: -.26s; }
+${S} .claw-0 { animation: aster-crab-claw-0 12s ease-in-out infinite; } ${S} .claw-1 { animation: aster-crab-claw-1 12s ease-in-out infinite; }
+/* In from the left, a greeting; under the eye, a jump against it; over to the right, a dance; and back. */
+@keyframes aster-crab-way {
+  0% { transform: translate(-160%, 0); } 12%, 26% { transform: translate(-125%, 0); } 34% { transform: translate(0, 0); } 36% { transform: translate(0, 0) scale(1.08, .84); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  39% { transform: translate(0, -62%) scale(.95, 1.08); animation-timing-function: cubic-bezier(.6, 0, .8, .3); } 42% { transform: translate(0, 0) scale(1.1, .84); } 44%, 48% { transform: translate(0, 0); }
+  58% { transform: translate(125%, 0); } 62% { transform: translate(125%, -26%); } 65% { transform: translate(125%, 0); } 68% { transform: translate(125%, -26%); } 71% { transform: translate(125%, 0); } 74% { transform: translate(125%, -26%); } 77%, 80% { transform: translate(125%, 0); } 100% { transform: translate(-160%, 0); }
+}
+@keyframes aster-crab-body {
+  0%, 12% { transform: rotate(4deg); } 14%, 26% { transform: none; } 28%, 33% { transform: rotate(4deg); } 35%, 48% { transform: none; } 50%, 57% { transform: rotate(4deg); } 59% { transform: none; }
+  62% { transform: rotate(-8deg); } 65% { transform: none; } 68% { transform: rotate(8deg); } 71% { transform: none; } 74% { transform: rotate(-8deg); } 77%, 80% { transform: none; } 82%, 99% { transform: rotate(-5deg); } 100% { transform: rotate(4deg); }
+}
+@keyframes aster-crab-leg { from { transform: translateY(0); } to { transform: translateY(-14px); } }
+@keyframes aster-crab-claw-0 { 0%, 36% { transform: none; } 39% { transform: translateY(-72px); } 42%, 60% { transform: none; } 62%, 74% { transform: translateY(-72px); } 77%, 100% { transform: none; } }
+@keyframes aster-crab-claw-1 { 0%, 13% { transform: none; } 15% { transform: translateY(-78px); } 17% { transform: translateY(-30px); } 19% { transform: translateY(-78px); } 21% { transform: translateY(-30px); } 23% { transform: translateY(-78px); } 26%, 36% { transform: none; } 39% { transform: translateY(-72px); } 42%, 60% { transform: none; } 62%, 74% { transform: translateY(-72px); } 77%, 100% { transform: none; } }
+@keyframes aster-crab-eyes {
+  0%, 12% { transform: translateX(8px); } 14%, 15.4% { transform: translateY(-10px); } 16% { transform: translateY(-10px) scaleY(.1); } 16.6%, 25% { transform: translateY(-10px); } 28%, 33% { transform: translateX(8px); } 35%, 46% { transform: translateY(-12px); } 46.6% { transform: translateY(-12px) scaleY(.1); } 47.2% { transform: none; }
+  50%, 57% { transform: translateX(8px); } 60%, 77% { transform: translate(-8px, -8px); } 78% { transform: scaleY(.1); } 79%, 80% { transform: none; } 82%, 100% { transform: translateX(-8px); }
+}
 ${S} .about .view-side { flex: 0 0 50%; }
 ${S} .about h1 { margin: 0; font-size: ${txt(5)}; font-weight: 640; letter-spacing: -.04em; line-height: 1; }
 ${S} .about small { display: block; margin-top: ${rem(1.4)}; font-size: ${txt(1.3)}; line-height: 1.5; color: var(--aster-ink-3); }

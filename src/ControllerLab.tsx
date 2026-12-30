@@ -6,10 +6,11 @@ import { padFeed } from "./padFeed";
 import { feel, refuse } from "./Eye";
 import { ButtonLog, hasMotion, HEARS, readingOf, STEPS, STILL, triggerVerdict, type Step } from "./lab";
 import { Axes, Hub, Marks, Stage, useEvery, Waves } from "./labStage";
-import { Advanced, Analog, Buttons, Diagnostics, findings, Motion, Overview, signOf, Triggers, Vibration, wantedOf, type Report, type Run, type Tool } from "./labTabs";
+import { Advanced, Analog, Buttons, Diagnostics, findings, Motion, Overview, Triggers, Vibration, wantedOf, type Report, type Run, type Tool } from "./labTabs";
 import { l } from "./labWords";
 import { inverse, multiply, type View } from "./pad3d";
 import { padInUse, padNames } from "./panes";
+import { useSigns } from "./hand";
 import { kindOf } from "./PadStage";
 import { LONGEST, motorsOf } from "./rumble";
 import { sound as play } from "./sounds";
@@ -211,7 +212,8 @@ export function Lab({ onClose }: { onClose: () => void }) {
   const back = () => { if (buzz) quiet(); play(active ? "hide" : "out"); if (active) setZone("tabs"); else onClose(); };
   const nothing = (event: GamepadEvent) => guard(event, () => {});
   const step = run ? STEPS[run.step] : null, view: View = tab === "diagnostics" && report && !run ? REPORT : step ? { ...VIEWS.diagnostics, ...GUIDED[step] } : VIEWS[sheet];
-  const tool: Tool = { hub, kind, raw }, [a, b] = [signOf(kind, "a"), signOf(kind, "b")], active = zone === "acts" && acts.length > 0;
+  const sign = useSigns();
+  const tool: Tool = { hub, kind, raw }, [a, b] = [sign("a"), sign("b")], active = zone === "acts" && acts.length > 0;
   return (
     <Focusable className={`lab is-${sheet}${tab === "right" ? " is-right" : ""}${running ? " is-running" : ""}`} aria-label={l("title")} noFocusRing preferredFocus {...{ autoFocus: true, focusable: true }}
       onGamepadFocus={() => setFocused(true)} onGamepadBlur={() => setFocused(false)} onGamepadDirection={steer} onButtonDown={other}
@@ -219,7 +221,7 @@ export function Lab({ onClose }: { onClose: () => void }) {
       onCancelButton={(event) => guard(event, back)}
       onSecondaryButton={nothing} onOptionsButton={nothing} onMenuButton={nothing}>
       <div className="lab-in" ref={root}>
-        <nav className="lab-tabs" role="tablist"><kbd onClick={() => turnBy(-1)}>{signOf(kind, "l1")}</kbd>{TABS.map((one) => <span key={one} role="tab" aria-selected={one === tab} className={`${one === tab ? "is-here" : ""}${focused && !active && !running && one === tab ? " is-focused" : ""}`} onClick={() => { if (!running) { turnTo(TABS.indexOf(one)); setZone("tabs"); } }}>{l(one === "right" ? "rightStick" : thin && one === "analog" ? "leftStick" : one)}</span>)}<kbd onClick={() => turnBy(1)}>{signOf(kind, "r1")}</kbd></nav>
+        <nav className="lab-tabs" role="tablist">{sign("l1") && <kbd onClick={() => turnBy(-1)}>{sign("l1")}</kbd>}{TABS.map((one) => <span key={one} role="tab" aria-selected={one === tab} className={`${one === tab ? "is-here" : ""}${focused && !active && !running && one === tab ? " is-focused" : ""}`} onClick={() => { if (!running) { turnTo(TABS.indexOf(one)); setZone("tabs"); } }}>{l(one === "right" ? "rightStick" : thin && one === "analog" ? "leftStick" : one)}</span>)}{sign("r1") && <kbd onClick={() => turnBy(1)}>{sign("r1")}</kbd>}</nav>
         <Stage hub={hub} kind={kind} index={index} view={view} turns={tab === "motion" || tab === "overview" || step === "motion"} away={!raw}>
           {tab === "buttons" || step === "buttons" || step === "ways" ? <Marks hub={hub} wanted={wantedOf(kind)} /> : tab === "motion" && hasMotion(hub.reading) ? <Axes hub={hub} /> : null}
           {buzz?.map((on, i) => on > 0 && <Waves key={i} hub={hub} side={i ? 1 : -1} force={strength / 100} />)}
@@ -234,7 +236,7 @@ export function Lab({ onClose }: { onClose: () => void }) {
             : acts.map((one, i) => <div key={one.id} role="button" aria-disabled={one.off} className={`lab-act${one.main ? " is-main" : ""}${one.off ? " is-off" : ""}${focused && active && i === here ? " is-focused" : ""}`} onClick={() => { setZone("acts"); setAt(i); press(one); }}>{one.label}</div>)}
         </footer>
         {running && <p className="lab-holds">{l("holds")}</p>}
-        {!running && <div className="set-keys"><span role="button" onClick={choose}><i>{a}</i>{t("select")}</span><span role="button" onClick={back}><i>{b}</i>{t("back")}</span></div>}
+        {!running && <div className="set-keys"><span role="button" onClick={choose}>{a && <i>{a}</i>}{t("select")}</span><span role="button" onClick={back}>{b && <i>{b}</i>}{t("back")}</span></div>}
       </div>
     </Focusable>
   );

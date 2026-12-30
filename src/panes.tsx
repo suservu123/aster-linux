@@ -16,6 +16,7 @@ import { replayIntro } from "./intro";
 import { callable } from "@decky/api";
 import { asking, lines, note, reason } from "./log";
 import { accentOf, ACCENTS, FOCI, lookOf, lookVars, sameLook, THEME_NAMES, type Look } from "./look";
+import { Crab } from "./Crab";
 import { PEOPLE, type MoodName, type Person } from "./moods";
 import { chargeColour, padsOf } from "./pads";
 import { kindOf, PadStage, type PadKind } from "./PadStage";
@@ -167,9 +168,9 @@ const NATURES: [Person, Word][] = [["calm", "calmOne"], ["playful", "playful"], 
 const EYE_COLOURS = ["", "#7d95f4", "#38e8ff", "#63e6af", "#ffcf12", "#ff9f5a", "#ff6878", "#ff7ac6", "#b48cff"], LID_COLOURS = ["", "#ffffff", ...EYE_COLOURS.slice(1)];
 
 /** The eye, large, on a ground that takes its light. */
-function BigEye({ load, colours }: { load?: any; colours: string[] }) {
+function BigEye({ load, colours, children }: { load?: any; colours: string[]; children?: ReactNode }) {
   const [game] = readShelf();
-  return <div className="stage-eye"><Eye load={load} images={game?.covers ?? []} colours={colours} /><div className="stage-light" /></div>;
+  return <div className="stage-eye"><Eye load={load} images={game?.covers ?? []} colours={colours} /><div className="stage-light" />{children}</div>;
 }
 
 function Companion({ inArt, enterArt }: Shared): Pane {
@@ -539,7 +540,7 @@ function About(): Pane {
   const found = useUpdate();
   const host = useRef<HTMLDivElement>(null), colours = useColours(readShelf()[0], host);
   return {
-    art: <div ref={host} className="about"><div className="stage" style={{ "--stage-eye": 0.82, "--aster-eye": 1 } as CSSProperties}><BigEye colours={colours} /></div><div className="view-side"><h1>Aster</h1><p>{w("version")} {version} · Linux</p><p>{w("by")}</p><small>{w("licence")}</small></div></div>,
+    art: <div ref={host} className="about"><div className="stage" style={{ "--stage-eye": 0.82, "--aster-eye": 1 } as CSSProperties}><BigEye colours={colours}><Crab /></BigEye></div><div className="view-side"><h1>Aster</h1><p>{w("version")} {version} · Linux</p><p>{w("by")}</p><p>{w("builtWith")}</p><small>{w("licence")}</small></div></div>,
     rows: [
       found.at === "newer" ? { kind: "press", id: "update", label: `${w("update")} v${found.release.version}`, note: w("updateNote"), run: () => updateNow() }
         : { kind: "press", id: "update", label: w("updateCheck"), value: found.at === "unknown" ? undefined : w(found.at), run: () => void lookForUpdate(true) },

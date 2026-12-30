@@ -1,6 +1,7 @@
-# The only part of Aster outside Steam's interface: puts the log on the desktop, and shapes the sound of YouTube's player.
+# The only part of Aster outside Steam's interface: puts the log on the desktop, lists folders and tells games from other programs, and shapes the sound of YouTube's player.
 import asyncio
 import json
+import os
 import re
 from pathlib import Path
 
@@ -15,6 +16,53 @@ def desktop(home: Path) -> Path:
         said = None
     folder = Path(said[1].replace("$HOME", str(home))) if said else home / "Desktop"
     return folder if folder.is_dir() else home
+
+
+GAME_FILES = {".exe", ".sh", ".appimage", ".desktop", ".x86_64", ".x86"}
+
+
+def places(home: Path) -> list[tuple[str, Path]]:
+    """Where games may lie: the player's folder, the drives that are plugged in, and the whole disk."""
+    drives = [one for top in ("/run/media", "/media", "/mnt") for depth in ("*", "*/*") for one in sorted(Path(top).glob(depth)) if os.path.ismount(one)]
+    return [("home", home), *((one.name, one) for one in drives), ("/", Path("/"))]
+
+
+def listing(home: Path, path: str) -> dict:
+    """The folders and game files in `path`; without a path, in the player's Games folder or else their own."""
+    folder = Path(path) if path else next((one for one in (home / "Games", home / "games") if one.is_dir()), home)
+    folders, files = [], []
+    for one in folder.iterdir():
+        try:
+            if one.name.startswith("."):
+                continue
+            if one.is_dir():
+                folders.append(one.name)
+            # Linux games often have no ending, only leave to run.
+            elif one.suffix.lower() in GAME_FILES or not one.suffix and one.is_file() and os.access(one, os.X_OK):
+                files.append(one.name)
+        except OSError:
+            continue
+    tops = places(home)
+    # shortcut: the first 500 of each; page them if a player has a longer folder.
+    return {
+        "path": str(folder), "up": "" if folder in [top for _, top in tops] else str(folder.parent),
+        "folders": sorted(folders, key=str.casefold)[:500], "files": sorted(files, key=str.casefold)[:500],
+        "places": [[name, str(top)] for name, top in tops],
+    }
+
+
+def games(folders: list[Path]) -> list[str]:
+    """The names, in every language, of the programs whose .desktop file calls them a game."""
+    names = set()
+    for file in (one for folder in folders for one in folder.rglob("*.desktop")):
+        try:
+            # Its other sections are about the program's actions.
+            entry = file.read_text(encoding="utf-8", errors="replace").split("\n[Desktop Action", 1)[0]
+        except OSError:
+            continue
+        if re.search(r"^Categories\s*=(?:.*;)?\s*Game\s*(?:;|$)", entry, re.M):
+            names.update(name.strip() for name in re.findall(r"^Name(?:\[[^\]]+\])?\s*=(.+)$", entry, re.M))
+    return sorted(names)
 
 
 STEAM = "http://localhost:8080"  # where Decky, too, speaks to Steam's browser
@@ -95,6 +143,14 @@ class Plugin:
                 return ", ".join(said) or "no frame"
 
         return await asyncio.wait_for(work(), 5)
+
+    async def game_names(self) -> list[str]:
+        own = Path(decky.DECKY_USER_HOME) / ".local/share"
+        shares = [own, own / "flatpak/exports/share", Path("/var/lib/flatpak/exports/share"), Path("/usr/local/share"), Path("/usr/share")]
+        return await asyncio.to_thread(games, [share / "applications" for share in shares])
+
+    async def list_folder(self, path: str) -> dict:
+        return await asyncio.to_thread(listing, Path(decky.DECKY_USER_HOME), path)
 
     async def export_log(self, text: str) -> str:
         file = desktop(Path(decky.DECKY_USER_HOME)) / "aster-log.txt"

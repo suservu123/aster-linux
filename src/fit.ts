@@ -1,5 +1,5 @@
 // How Home, a game's page, the Library and the downloads give way in small windows: first what only decorates, then what is said twice.
-import { LOW, low, narrow, rem, smaller, THIN, TINY, txt } from "./unit";
+import { LOW, low, narrow, rem, smaller, THIN, TINY, txt, upright } from "./unit";
 
 const H = ".aster-home";
 export const fitCss = `
@@ -55,7 +55,10 @@ ${narrow(THIN)} {
   ${H} .trophies-count em { display: none; }
   ${H} .tonight-buttons .btn { min-width: ${rem(11)}; padding: 0 ${rem(1.4)}; }
 }
+${upright(THIN)} { ${H} .lib-head { height: ${rem(16)}; padding-top: ${rem(10.2)}; } ${H} .lib-grid { top: ${rem(16)}; } ${H} .lib-none { top: ${rem(17)}; } }
+@container aster (min-width: ${THIN}em) and (max-width: 84em) { ${H} .lib-head .lib-key { display: none; } ${H} .lib-tabs { --aster-between: ${rem(0.5)}; } ${H} .lib-head { padding-left: ${rem(15)}; } }
 ${narrow(50)} {
+  ${H} :is(.dl-head, .set-title) .here { display: none; }
   ${H} .lib-head .lib-key { display: none; } ${H} .lib-tabs { --aster-between: ${rem(0.6)}; } ${H} .corner-places { gap: ${rem(0.9)}; }
   ${H}:has(.search-bar) :is(.eye-button, .search-bar) { ${smaller(0.84)} }
   ${H} .btn-play { min-width: ${rem(10)}; } ${H} .btn-round { width: ${rem(4)}; }
@@ -113,6 +116,9 @@ ${low(TINY)} {
   ${H} .trophies { padding-top: ${rem(5.6)}; --aster-trophy: clamp(${rem(2.8)}, (100cqh - ${rem(14.9)}) / 6, ${rem(4.7)}); } ${H} .trophies .trophies-window { height: calc(var(--aster-trophy) * 6); mask-image: none; -webkit-mask-image: none; } ${H} .trophy-picture { width: ${rem(2.6)}; height: ${rem(2.6)}; }
 }
 @container aster (max-width: ${THIN}em) and (max-height: ${TINY}em) {
+  ${H}:is(.is-settings, .is-downloads) :is(.here, .corner-net, .corner-battery) { display: none; } ${H}:is(.is-settings, .is-downloads) .corner-places { gap: ${rem(0.9)}; }
+  ${H}:not(.is-library) .here-bar { display: none; } ${H}:not(.is-library) .corner-time { display: none; }
+  ${H} .lib-head .lib-key { display: none; } ${H} .lib-tabs { --aster-between: ${rem(0.1)}; } ${H}.is-library .corner-places { gap: ${rem(0.9)}; }
   ${H}:not(.is-library) .corner { top: ${rem(0.4)}; height: ${rem(4.6)}; right: ${rem(2)}; transform: none; } ${H}:not(.is-library) .corner-places { position: static; gap: ${rem(1)}; }
   ${H} .hero, ${H}.is-page .hero { top: ${rem(6)}; } ${H} .hero-eyebrow { margin-bottom: ${rem(0.8)}; } ${H}.is-page .hero-eyebrow { display: none; } ${H} .hero-title, ${H}.is-page .hero-title { margin-bottom: ${rem(0.8)}; }
   ${H} .dl-main { top: calc(var(--aster-u) * 5.4); }

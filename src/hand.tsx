@@ -2,7 +2,9 @@
 // and what only a button could do is on the screen.
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
-import { handShown, inputNow, watchInput } from "./input";
+import { signOf } from "./buttons";
+import { handShown, inputNow, signFor, watchInput, type Named } from "./input";
+import { kindOf } from "./PadStage";
 import { useSettings } from "./settings";
 
 export interface Hand {
@@ -11,6 +13,8 @@ export interface Hand {
   back(): unknown;
   /** Brings the selection to what the hand is on; true if it was elsewhere. */
   reach?(on: Element): boolean;
+  /** Closes what lies open when the press is beside it; true if the press should do nothing else. */
+  beside?(on: Element): boolean;
 }
 /** These follow the pointer themselves. */
 const OWN = ".is-split, .dl-row, .lab, input";
@@ -20,6 +24,13 @@ const WHEEL = 90;
 export function useHandShown(): boolean {
   const { input } = useSettings();
   return handShown(input, useSyncExternalStore(watchInput, inputNow));
+}
+
+const onPad = (type: number | undefined, name: Named) => signOf(kindOf(type), name);
+/** Names buttons after what the player holds now; empty for a hand. */
+export function useSigns(): (name: Named) => string {
+  const used = useSyncExternalStore(watchInput, inputNow);
+  return (name) => signFor(used, name, onPad);
 }
 
 /** Listens under `root`; tells whether to show the buttons. */
@@ -59,7 +70,12 @@ export function useHand(root: RefObject<HTMLElement | null>, hand: Hand): boolea
     });
     for (const name of ["pointerup", "pointercancel", "pointerleave"] as const) on(name, () => { from = null; });
     // The end of a drag is not a press on what it ended on.
-    on("click", (event) => { if (dragged) { event.stopPropagation(); event.preventDefault(); dragged = false; } }, { capture: true });
+    on("click", (event) => {
+      if (!dragged && !now.current.beside?.(event.target as Element)) return;
+      event.stopPropagation();
+      event.preventDefault();
+      dragged = false;
+    }, { capture: true });
     on("wheel", (event) => {
       if (own(event.target)) return;
       const axis = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? "x" : "y", much = axis === "x" ? event.deltaX : event.deltaY;

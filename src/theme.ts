@@ -1,4 +1,5 @@
 import { every } from "./front";
+import { closeOutside } from "./input";
 import { dragScroll } from "./hand";
 import { note } from "./log";
 // Aster's look for Steam's own menus: the Steam menu, the "..." menu and every menu that pops up.
@@ -6,6 +7,7 @@ import { note } from "./log";
 import * as DFL from "@decky/ui";
 import { steamVars } from "./look";
 import { currentSettings } from "./settings";
+import { isMainMenuOpen, mainDocument } from "./steam";
 
 const ID = "aster-menus";
 const FOCUS = "background: #f4f4f1 !important; color: #0b0b0c !important; box-shadow: 0 0 0 2px var(--aster-m-accent), 0 6px 22px color-mix(in srgb, var(--aster-m-accent) 22%, transparent) !important;";
@@ -25,8 +27,13 @@ const css = (popup: { contextMenuItem?: string; contextMenuContents?: string } =
 [data-aster-menu] [role="menu"] > div { overflow: visible !important; min-height: 0; }
 [data-aster-menu] [role="menu"] > div:has(> [role="menuitem"]) { flex: 0 1 48px; min-height: 38px !important; }
 [data-aster-menu] [role="menuitem"] { height: auto !important; min-height: 0 !important; align-self: stretch; }
-/* Steam's shadow at the end lies over the last entry once it scrolls. */
-[data-aster-menu] [role="menu"] > div:not(:has([role="menuitem"])) { pointer-events: none; }
+/* Steam centres its entries, which puts the first ones out of reach above the top once they do not fit. These centre without that. */
+[data-aster-menu] [role="menu"] { justify-content: flex-start !important; }
+[data-aster-menu] [role="menu"]::before, [data-aster-menu] [role="menu"]::after { content: ""; flex: none; }
+[data-aster-menu] [role="menu"]::before { margin-bottom: auto; }
+[data-aster-menu] [role="menu"]::after { margin-top: auto; }
+/* Steam's shadow below the end lies over the last entry and lets a list that fits scroll. */
+[data-aster-menu] [role="menu"] > div:last-child:not(:has([role="menuitem"])) { display: none !important; }
 /* The bar beside the page that is open. */
 [data-aster-menu] [role="menuitem"] > :nth-last-child(3) { background: var(--aster-m-accent) !important; }
 [data-aster-menu] [role="menuitem"]:not(.gpfocus) { transform: none !important; }
@@ -65,6 +72,7 @@ export function styleSteamMenus(): () => void {
   const { getGamepadNavigationTrees, gamepadContextMenuClasses, staticClasses } = DFL as any;
   const sheet = css(gamepadContextMenuClasses, staticClasses?.Title);
   const styled = new Set<Document>(), dragged = new Map<HTMLElement, () => void>();
+  let page: Document | undefined, stopOutside: (() => void) | undefined;
   const clear = () => {
     for (const doc of styled) {
       doc.getElementById(ID)?.remove();
@@ -73,9 +81,17 @@ export function styleSteamMenus(): () => void {
     styled.clear();
     dragged.forEach((stop) => stop());
     dragged.clear();
+    stopOutside?.();
+    page = stopOutside = undefined;
   };
   const look = () => {
     if (!currentSettings().enabled || !currentSettings().menus) return clear();
+    const main = mainDocument();
+    if (main && main !== page) {
+      stopOutside?.();
+      page = main;
+      stopOutside = closeOutside(main, () => dragged.size > 0 && isMainMenuOpen(), () => DFL.Navigation.CloseSideMenus());
+    }
     for (const tree of getGamepadNavigationTrees?.() ?? []) {
       const element: HTMLElement | undefined = tree?.m_Root?.m_element ?? tree?.Root?.Element;
       const doc = element?.ownerDocument;

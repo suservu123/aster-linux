@@ -1,6 +1,6 @@
 // What each task of Controller Lab shows around the pad.
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Key } from "./buttons";
+import { signOf, type Key } from "./buttons";
 import { buttonsVerdict, circleVerdict, driftVerdict, hasMotion, judged, STEPS, STILL, TRACES, triggerVerdict, WAYS, wayOf, type BeatLog, type Ended, type Reading, type Step, type Verdict } from "./lab";
 import { useChanges, useEvery, useFrame, type Hub } from "./labStage";
 import { l, type LabWord } from "./labWords";
@@ -13,11 +13,6 @@ import { w, type Word } from "./words";
 const steam = globalThis as any;
 const COMMON: Key[] = ["a", "b", "x", "y", "up", "down", "left", "right", "l1", "r1", "l2", "r2", "l3", "r3", "view", "menu"];
 export const wantedOf = (kind: PadKind): Key[] => [...COMMON, ...(kind === "deck" ? (["l4", "r4", "l5", "r5"] as Key[]) : [])];
-const SIGNS: Partial<Record<PadKind, Partial<Record<Key, string>>>> = {
-  dualsense: { a: "✕", b: "○", x: "□", y: "△", view: "Create", menu: "Options" }, dualshock: { a: "✕", b: "○", x: "□", y: "△", view: "Share", menu: "Options" }, xbox: { l1: "LB", r1: "RB", l2: "LT", r2: "RT", l3: "LS", r3: "RS" }, switch: { a: "B", b: "A", x: "Y", y: "X", view: "−", menu: "+", l1: "L", r1: "R", l2: "ZL", r2: "ZR" },
-};
-const PLAIN: Partial<Record<Key, string>> = { up: "↑", down: "↓", left: "←", right: "→", view: "View", menu: "Menu", steam: "Steam", quick: "…", pad: "Touchpad", lpad: "Pad L", rpad: "Pad R" };
-export const signOf = (kind: PadKind, key: Key) => SIGNS[kind]?.[key] ?? PLAIN[key] ?? key.toUpperCase();
 const sgn = (v: number, digits = 2) => { const text = Math.abs(v).toFixed(digits); return (v < 0 && +text ? "−" : "+") + text; };
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 

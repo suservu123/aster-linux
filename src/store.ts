@@ -1,8 +1,9 @@
 import { note } from "./log.ts";
 import { fetchNoCors } from "@decky/api";
+import { recall, remember } from "./facts";
 import { locale } from "./i18n";
 import type { Game } from "./steam";
-import { cleanName, parseStore, parseIgn, parseSongs, parseYouTube, persist, pickArticle, pickIgnGame, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
+import { cleanName, parseStore, parseIgn, parseIgnFacts, parseSongs, parseYouTube, persist, pickArticle, pickIgnGame, pickStoreId, stillsOf, type Media, type StoreInfo } from "./storeInfo";
 
 export type SteamWindow = Window & typeof globalThis;
 
@@ -50,11 +51,13 @@ async function askIgn(query: string, variables: object): Promise<any> {
   if (!response.ok) throw new Error(`IGN gave no results (${response.status})`);
   return response.json();
 }
-/** The way to IGN's trailers is Decky Metadata's, by beallio. */
-async function fromIgn(game: Game): Promise<Media[]> {
+type FromIgn = Pick<StoreInfo, "trailers" | "genres" | "facts" | "about">;
+/** The way to IGN's trailers and genres is Decky Metadata's, by beallio. */
+async function fromIgn(game: Game): Promise<FromIgn> {
   const slug = pickIgnGame(await askIgn(`query($name:String!){searchObjectsByName(name:$name,count:5,type:Game){edges{node{slug metadata{names{name short alt}}}}}}`, { name: cleanName(game.name) }), game.name);
-  const found = slug ? parseIgn(await askIgn(`query($slug:String!){objectSelectByTypeAndSlug(type:Game,slug:$slug,state:Published){contentFeed(filter:Trailers,count:24){feedItems{... on ModernVideo{content{title feedImage{url} primaryObject{slug}} assets{url height}}}}}}`, { slug }), slug, game.name) : [];
-  note(`${game.name}: ${found.length} trailers on IGN`);
+  const body = slug && await askIgn(`query($slug:String!){objectSelectByTypeAndSlug(type:Game,slug:$slug,state:Published){genres{name slug} producers{name} publishers{name} objectRegions{releases{date}} metadata{descriptions{short}} contentFeed(filter:Trailers,count:24){feedItems{... on ModernVideo{content{title feedImage{url} primaryObject{slug}} assets{url height}}}}}}`, { slug });
+  const found = { trailers: slug ? parseIgn(body, slug, game.name) : [], ...parseIgnFacts(body, locale.startsWith("vi")) };
+  note(`${game.name}: ${found.trailers.length} trailers and ${found.genres.length} genres on IGN`);
   return found;
 }
 
@@ -72,32 +75,51 @@ export async function findSongs(game: Game): Promise<string[]> {
   return songs.get(game.id)!;
 }
 
-/** `missed` is called when YouTube never answered: what is returned is then not the last word. */
+/** How long a game that has its trailers waits for IGN's genres; later ones are for the next time. */
+const GENRES_MS = 1500;
+
+/** IGN's genres come first, for it has more of them; then those of last time, then the store's. `missed` is called when an answer never came: what is returned is then not the last word. */
 async function find(win: SteamWindow, game: Game, youtube: boolean, missed: () => void): Promise<StoreInfo | null> {
-  // The store may be blocked where YouTube is not.
-  const info = await fromSteam(win, game).catch((error) => {
-    if (!youtube) throw error;
+  const kept = recall(game, locale);
+  let asked: Promise<FromIgn | null> | undefined;
+  const ask = () => asked ??= fromIgn(game).catch((error) => {
+    note("no answer from IGN", error);
     return null;
   });
-  if (!game.shortcut) note(`${game.name}: ${info ? `${info.trailers.length} trailers` : "nothing"} in the Steam store`);
-  if (info?.trailers.length || !youtube) return info;
-  const [trailers, article] = await Promise.all([
+  if (youtube && !kept?.ign) void ask();
+  // The store may be blocked where YouTube is not.
+  const steam = await fromSteam(win, game).catch((error) => {
+    if (!youtube && !kept) throw error;
+    if (!youtube) missed();
+    return null;
+  });
+  if (!game.shortcut) note(`${game.name}: ${steam ? `${steam.trailers.length} trailers` : "nothing"} in the Steam store`);
+  const enough = !!steam?.trailers.length || !youtube;
+  // A page without a word about the game is worth the wait.
+  const told = !youtube || !!(steam?.about || kept?.about);
+  const ign = await (enough && told ? asked && Promise.race([asked, new Promise<null>((done) => setTimeout(done, GENRES_MS, null))]) : ask());
+  const about = steam?.about || ign?.about || kept?.about;
+  const [found, article] = await Promise.all([
     // A file plays without YouTube's own signs, and can be sharpened.
-    fromIgn(game).catch((error): Media[] => {
-      note("no answer from IGN", error);
-      return [];
-    }).then((found) => found.length ? found : fromYouTube(game)).catch((error): Media[] => {
+    enough ? [] : ign?.trailers.length ? ign.trailers : fromYouTube(game).catch((error): Media[] => {
       note("no trailer search", error);
       missed();
       return [];
     }),
-    info?.about ? null : fromWikipedia(win, game).catch(() => null),
+    about || !youtube ? null : fromWikipedia(win, game).catch(() => null),
   ]);
-  if (!trailers.length && !article) return info;
-  return {
-    features: [], genres: [], ...info, about: info?.about || article?.about || "", facts: info?.facts ?? (article ? [article.kind, "Wikipedia"] : []),
-    trailers, media: [...trailers.slice(0, 3), ...(info?.media.length ? info.media : stillsOf(trailers.slice(0, 3))), ...trailers.slice(3, 5)],
+  const first = (...lists: (string[] | undefined)[]) => lists.find((one) => one?.length) ?? [];
+  const facts = {
+    about: about || article?.about || "", features: steam?.features ?? kept?.features ?? [], ign: !!ign?.genres.length || !!kept?.ign,
+    genres: [ign?.genres, kept?.ign ? kept.genres : undefined, steam?.genres, kept?.genres].find((one) => one?.length) ?? [],
+    facts: first(steam?.facts, ign?.facts, kept?.facts, article ? [article.kind, "Wikipedia"] : undefined),
   };
+  if (facts.genres.length || facts.about) remember(game, locale, facts);
+  if (enough && !ign) void asked?.then((late) => { if (late?.genres.length) remember(game, locale, { ...facts, genres: late.genres, ign: true }); });
+  const { ign: _, ...info } = facts;
+  if (enough) return steam ? { ...steam, ...info } : kept ? { ...info, media: [], trailers: [] } : null;
+  if (!steam && !found.length && !info.about && !info.genres.length && !info.facts.length) return null;
+  return { ...info, trailers: found, media: [...found.slice(0, 3), ...(steam?.media.length ? steam.media : stillsOf(found.slice(0, 3))), ...found.slice(3, 5)] };
 }
 
 const KEPT = 30;

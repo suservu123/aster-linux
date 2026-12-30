@@ -84,7 +84,7 @@ async function start(loader: any, broken: Record<string, unknown> = {}, kept = n
   set("removeEventListener", (name: string, tell: unknown) => { if (heard.get(name) === tell) live.heard.delete(name); });
   set("sessionStorage", (globalThis as any).localStorage);
   set("fetch", async () => { throw new Error("offline"); });
-  set("__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit", { connect: () => api });
+  set("__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit", { connect: (version: number) => Object.assign(api, { _version: Math.min(version, loader.apiVersion) }) });
   const { setInterval: every, clearInterval: end } = globalThis;
   set("setInterval", (...all: any[]) => { const id = (every as any)(...all); id.unref(); live.timers.add(id); return id; });
   set("clearInterval", (id: any) => { live.timers.delete(id); end(id); });
@@ -101,6 +101,17 @@ for (const loader of loaders) {
     for (const [, one] of bundle.matchAll(/\brouterHook\.(\w+)/g)) assert.ok(loader.router.includes(one), `routerHook.${one}`);
     for (const one of ["callable", "fetchNoCors", "routerHook", "toaster"]) assert.ok(loader.api.includes(one), one);
     for (const [, one] of read("main.py").matchAll(/\bdecky\.(\w+)/g)) assert.ok(loader.python.includes(one), `decky.${one}`);
+  });
+
+  // Decky 3.3.1 knows version 2. Version 3 adds only tabsHook, which Aster does not use, so there the warning is true and harmless.
+  test(`${name}: the API's own version warning comes only where the loader is older`, async () => {
+    const said: string[] = [], warn = console.warn;
+    console.warn = (...words: unknown[]) => void said.push(words.join(" "));
+    try { (await start(loader)).stop(); } finally { console.warn = warn; }
+    const about = said.filter((line) => line.includes("API version"));
+    assert.equal(about.length, loader.apiVersion < 3 ? 1 : 0, about.join());
+    if (about.length) assert.match(about[0], /only supports version 2/);
+    assert.doesNotMatch(bundle, /\bapi\.(tabsHook|useQuickAccessVisible)\s*\(|\btabsHook\.\w+\(/);
   });
 
   test(`${name}: starts, stops and starts again 50 times with nothing left or doubled`, async () => {

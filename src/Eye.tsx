@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { colourLoop } from "./colours";
 import type { Download } from "./downloads";
 import { FORM_MS } from "./pads";
+import { HidingCrab, NapCrab, type Caught } from "./NapCrab";
 import { SHAPES } from "./shapes";
 import { MOODS, PEOPLE, RANK, soften, stillAt, type Mood, type MoodName } from "./moods";
 
@@ -63,6 +64,15 @@ const TIRED = 3, SPENT = 6;
 const onBattery = () => batteryOf((globalThis as any).SystemPowerStore)?.charging === false;
 const ASLEEP_MS = 150_000;
 
+/** Where the crab is, and what the eye makes of it. The crab's own part is `aster-nap-*` in `style.ts`. */
+const PLAY: [ms: number, x: number, y: number, mood?: MoodName][] = [
+  [650, 0, 0.6], [1050, -0.9, 0], [1350, 0.9, 0], [1700, 0, -1], [7850, 0.7, -0.4], [8350, 0, 0], [8600, 0, 0, "startle"], [10_400, 0.9, 0.6], [11_400, 1, 0.4],
+];
+/** How long the crab hides, and how much of that is getting up. */
+const HIDE_MS = 4200, CAUGHT_MS = 900;
+/** The eye nods for `CRAB_MS`, and the crab takes `LAND_MS` to fall on it. */
+const CRAB_MS = 2200, LAND_MS = 600, PLAY_DROWSY_MS = 13_000, PLAY_ASLEEP_MS = 16_400;
+
 /** From here on a download is almost there, and the eye dances. */
 const NEAR = 90;
 const NOTES = ["M8 18a3 2.400 0 1 1-1-2V5l9-2v3L9 8", "M7 18a2.600 2.200 0 1 1-1-1.800V6l12-3v12.500a2.600 2.200 0 1 1-1-1.800V7L7 9.500"];
@@ -79,6 +89,7 @@ export function Eye({ load: loading, images, colours: given }: {
   const mark = `aster${useId().replace(/\W/g, "")}`, url = (part: string) => `url(#${mark}${part})`;
   const [attempt, setAttempt] = useState(0);
   const [asleep, setAsleep] = useState(false);
+  const [crab, setCrab] = useState<"here" | "wakes" | Caught | null>(null);
   const near = load?.status === "running" && load.percent >= NEAR;
   useEffect(() => setAttempt(0), [load?.id]);
   const flow = useRef<Animation[]>([]);
@@ -190,6 +201,8 @@ export function Eye({ load: loading, images, colours: given }: {
     const feelNow = (name: MoodName, settled = false) => {
       const now = performance.now();
       if (now < firmUntil || !isSeen(doc)) return;
+      // The lid is what the crab hides behind; only bad news may change it now.
+      if (now < hidingUntil && !settled && (RANK[name] ?? 1) < 3) return;
       if (held && (name === held || SMALL.has(name))) {
         // Still the same thing: it only stirs, and shakes when there is nothing further.
         clearTimeout(relaxing);
@@ -249,14 +262,38 @@ export function Eye({ load: loading, images, colours: given }: {
       eye.classList.remove("is-still");
       sleepTrailers(depth > 1);
     };
+    let company: ReturnType<typeof setTimeout>[] = [], playingNow = false, seen = false, hidingUntil = 0;
+    /** Only where there is room beside the eye, and never at the cost of a low battery. */
+    const crabMayCome = () => !lowPower() && currentSettings().eye === "full" && !eye.classList.contains("is-loading") && !!eye.closest(".aster-home:not(.is-library, .is-covered, .is-visitor, .is-downloads, .is-settings, .is-calm)");
+    const invite = () => {
+      playingNow = seen = true;
+      setCrab("here");
+      company = PLAY.map(([ms, x, y, mood]) => setTimeout(() => { look(x, y); if (mood) feelNow(mood); }, ms));
+      company.push(setTimeout(() => { doze(0); blink(); }, LAND_MS), setTimeout(() => doze(1), PLAY_DROWSY_MS), setTimeout(() => { playingNow = false; doze(2); }, PLAY_ASLEEP_MS));
+    };
+    /** Seen by the player, the crab hides behind the eye and peeps out before it is gone; true when it was there. */
+    const partCompany = () => {
+      if (!seen) return false;
+      const lid = eye.querySelector(".eye-lid")!, [from, turn, held] = [".nap-way", ".nap-fall", ".eye-lid"].map((part) => { const it = eye.querySelector(part); return it ? getComputedStyle(it).transform : "none"; });
+      const asleep = sleep > 1, late = asleep ? 0 : CAUGHT_MS, lasts = HIDE_MS - late;
+      company.forEach(clearTimeout);
+      playingNow = seen = false;
+      setCrab(asleep ? "wakes" : { from, turn });
+      // It sat on the lid, which now has to glide back by itself.
+      if (!sleep && performance.now() > busyUntil) lid.animate([{ transform: held }, {}], { duration: 340, delay: 180, fill: "backwards", easing: "ease-out" });
+      hidingUntil = performance.now() + lasts;
+      company = [setTimeout(() => setCrab(null), lasts), ...([[550, 1, 0.3], [2500, 0.7, -0.7], [3700, 0, 0]] as const).map(([ms, x, y]) => setTimeout(() => look(x, y), Math.max(0, ms - late)))];
+      return true;
+    };
     /** The player is here: caught sleeping, it starts. */
     const wake = () => {
       touched = performance.now();
+      const hides = partCompany();
       stir.current();
       if (!sleep) return;
       const deep = sleep > 1;
       doze(0);
-      if (deep) feelNow("startle");
+      if (deep && !hides) feelNow("startle");
       else blink();
     };
     const recent = (times: number[], ms: number) => times.filter((time) => performance.now() - time < ms);
@@ -265,6 +302,7 @@ export function Eye({ load: loading, images, colours: given }: {
         const now = performance.now();
         if (now < firmUntil || held === "field" || eye.classList.contains("is-loading") || !isSeen(doc)) return thrown(null);
         touched = now;
+        partCompany();
         doze(0);
         clearTimeout(dizzying);
         const wait = now < busyUntil ? SETTLE_MS : 0;
@@ -333,6 +371,8 @@ export function Eye({ load: loading, images, colours: given }: {
     };
     doc.addEventListener("pointermove", onMouse);
     doc.addEventListener("click", onClick, true);
+    // A press wakes it too, also by touch or with the mouse not followed.
+    doc.addEventListener("pointerdown", wake, true);
 
     let moved = false;
     // Behind a game every push of a stick would call this.
@@ -357,10 +397,17 @@ export function Eye({ load: loading, images, colours: given }: {
 
     let sticks: ReturnType<typeof hearSticks>;
     let timer: ReturnType<typeof setTimeout>;
+    let noddingUntil = 0;
     const idle = () => {
       const now = performance.now(), quiet = (now - touched) * (lowPower() ? SPENT : onBattery() ? TIRED : 1);
       if (held && held !== "field" && quiet > DROWSY_MS) toEye(BLEND_MS);
-      if (now > busyUntil) doze(quiet > ASLEEP_MS ? 2 : quiet > DROWSY_MS ? 1 : 0);
+      if (now > busyUntil && !playingNow) {
+        if (quiet > DROWSY_MS && !sleep && crabMayCome()) {
+          doze(1);
+          noddingUntil = now + CRAB_MS;
+          setTimeout(() => { if (sleep === 1 && !seen && crabMayCome()) invite(); }, CRAB_MS);
+        } else if (now > noddingUntil) doze(seen || quiet > ASLEEP_MS ? 2 : quiet > DROWSY_MS ? 1 : 0);
+      }
       // With the last trailer over all stays as it is, a picture: only then may the screen go down to its lowest refresh rate.
       if (sleep > 1 && quiet > ASLEEP_MS + STILL_MS) eye.classList.toggle("is-still", !doc.querySelector(".film.is-shown, .youtube.is-shown"));
       const { blinks, idle: lively } = currentSettings(), { wait, far: wide, often } = person();
@@ -368,7 +415,7 @@ export function Eye({ load: loading, images, colours: given }: {
       // Now and then twice, as people do.
       if (blinks && Math.random() < 0.2) setTimeout(blink, 320);
       // An eye never stands quite still: mostly it trembles, sometimes it looks away.
-      if (lively && !sleep && now > busyUntil && now - last > 1500) {
+      if (lively && !sleep && !playingNow && now > busyUntil && now - last > 1500) {
         const far = now - last > 6000 && Math.random() < often ? wide : 0.14;
         glance((Math.random() - 0.5) * 1.6 * far, (Math.random() - 0.5) * far, 700);
       }
@@ -388,6 +435,7 @@ export function Eye({ load: loading, images, colours: given }: {
       eyes.splice(eyes.indexOf(mine), 1);
       eyeNow = eyes[eyes.length - 1] ?? null;
       sleepTrailers(false);
+      company.forEach(clearTimeout);
       clearTimeout(settling);
       clearTimeout(dizzying);
       clearTimeout(hello);
@@ -397,6 +445,7 @@ export function Eye({ load: loading, images, colours: given }: {
       unwatch();
       unwatchLive();
       doc.removeEventListener("pointermove", onMouse);
+      doc.removeEventListener("pointerdown", wake, true);
       doc.removeEventListener("click", onClick, true);
       sticks?.unregister?.();
       clearTimeout(timer);
@@ -437,6 +486,7 @@ export function Eye({ load: loading, images, colours: given }: {
       </svg>
       {asleep && !load && [0, 1, 2].map((i) => <svg key={i} className={`eye-note eye-snore note-${i}`} viewBox="0 0 24 24"><path d="M7 7h10L7 17h10" /></svg>)}
       {near && [0, 1, 2, 3].map((i) => <svg key={i} className={`eye-note note-${i}`} viewBox="0 0 24 24"><path d={NOTES[i % 2]} /></svg>)}
+      {crab && !load && (crab === "here" ? <NapCrab /> : <HidingCrab caught={crab === "wakes" ? undefined : crab} />)}
     </div>
   );
 }

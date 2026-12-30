@@ -4,7 +4,7 @@
 import { fitCss } from "./fit";
 import { fullHeightMenu } from "./screens";
 import { mainDocument } from "./steam";
-import { low, narrow, rem, round, THIN, TINY, txt, UNIT } from "./unit";
+import { low, narrow, rem, round, smaller, TINY, txt, UNIT } from "./unit";
 export { rem, round, txt };
 
 /** For the Home alone, not the launch effect, which is always mounted: Steam's bottom bar gives its room to the picture, and .corner stands in for its icons. */
@@ -64,7 +64,13 @@ export const css = `
 .aster-home .corner-places { position: absolute; top: calc(100% - var(--aster-r) * .1); right: 0; display: flex; gap: ${rem(1.7)}; transition: opacity var(--aster-t-focus) ease; }
 .aster-home .corner-place { display: flex; opacity: .78; transition: opacity var(--aster-t-focus) ease, transform var(--aster-t-focus) var(--aster-rail); }
 .aster-home .corner-place svg { width: ${rem(2.1)}; height: ${rem(2.1)}; }
-.aster-home .corner-place.is-here { opacity: 1; }
+.aster-home .here, .aster-home .here svg { display: block; flex: none; }
+.aster-home .here svg { width: ${rem(3.8)}; height: ${rem(3.8)}; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .45)); }
+.aster-home .here-bar { position: absolute; z-index: 2; left: ${rem(12.6)}; top: ${rem(1.8)}; height: ${rem(6)}; display: flex; align-items: center; gap: ${rem(1.6)}; pointer-events: none; }
+.aster-home .here-bar i { width: 1px; height: ${rem(3.8)}; background: rgb(244 244 241 / .42); }
+.aster-home.is-library .here-bar { left: ${rem(10.4)}; top: ${rem(1.4)}; height: ${rem(4.6)}; gap: ${rem(1.2)}; } .aster-home.is-library .here-bar i { height: ${rem(2.8)}; } .aster-home.is-library .here svg { width: ${rem(2.8)}; height: ${rem(2.8)}; }
+.aster-home .lib-add { color: var(--aster-ink-2); box-shadow: inset 0 0 0 1px rgb(244 244 241 / .28); }
+.aster-home .lib-add.is-focused { color: #0b0b0c; background: var(--aster-ink); }
 .aster-home .corner-place.is-new { opacity: 1; }
 .aster-home .corner-place.is-new::after { content: ""; position: absolute; z-index: -1; inset: ${rem(-1.4)}; border-radius: 50%; background: radial-gradient(closest-side, var(--aster-accent), transparent); opacity: .55; animation: aster-new 1.6s ease-in-out 4; }
 @keyframes aster-new { 50% { opacity: .9; transform: scale(1.35); } }
@@ -74,6 +80,17 @@ export const css = `
 .aster-home .corner-time { font-size: ${txt(1.9)}; font-weight: 420; letter-spacing: -.02em; }
 .aster-home .corner-net { display: flex; }
 .aster-home .options.wifi { left: auto; bottom: auto; right: ${rem(4.5)}; top: ${rem(7.4)}; z-index: 2; width: ${rem(30)}; max-height: 62vh; overflow: hidden auto; scrollbar-width: none; }
+.aster-home .add-shade { position: absolute; z-index: 4; inset: 0; }
+.aster-home .options.adding { right: auto; left: ${rem(10.4)}; width: ${rem(56)}; max-height: 72vh; z-index: 4; display: flex; flex-direction: column; overflow: hidden; }
+.aster-home .add-place { padding: 0 ${rem(1.2)} ${rem(0.8)}; font-size: ${txt(1.1)}; color: var(--aster-ink-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.aster-home .add-list { flex: 1 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.aster-home .add-list .wifi-note { max-width: 50%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aster-home .option.is-chosen:not(.is-focused) { box-shadow: inset 0 0 0 ${rem(0.2)} var(--aster-accent); }
+.aster-home .add-foot { flex: none; display: flex; align-items: center; gap: ${rem(0.8)}; padding: ${rem(0.8)} 0 0 ${rem(1.2)}; }
+.aster-home .add-said { flex: 1; min-width: 0; font-size: ${txt(1.1)}; color: var(--aster-ink-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aster-home .add-foot .option { flex: none; justify-content: center; padding: ${rem(1)} ${rem(2)}; }
+.aster-home .add-foot .option:not(.is-focused) { background: rgb(244 244 241 / .1); }
+.aster-home .add-foot [aria-disabled=true] { opacity: .45; }
 .aster-home .wifi .option { display: flex; align-items: center; gap: ${rem(1)}; }
 .aster-home .wifi .option svg { flex: none; width: ${rem(1.9)}; height: ${rem(1.9)}; }
 .aster-home .wifi-name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -147,7 +164,7 @@ export const css = `
 .aster-home .is-paused .eye-pause { opacity: 1; }
 /* The beat: down on one, up on two, leaning a little to each side. */
 .aster-home .eye-lid { transform: var(--aster-lead, none); transition: transform .34s cubic-bezier(.3, 1.3, .5, 1) .05s; }
-.aster-home .is-drowsy .eye-lid { transform: rotate(-96deg); transition-duration: 1.6s; }
+.aster-home .is-drowsy .eye-lid { transform: rotate(-96deg); transition-duration: 1.6s; transition-timing-function: ease-in-out; }
 .aster-home .eye.is-drowsy mask .eye-dot { r: 0; }
 .aster-home .eye.is-drowsy .eye-dot { transform: translate(0, 7px) !important; transition-duration: 1.6s; }
 .aster-home .eye.is-drowsy .eye-lid path { d: path("M50 0C77.6 0 100 22.4 100 50S77.6 100 50 100V82.5C52.8 82.5 55 68 55 50S52.8 17.5 50 17.5Z"); transition: d 1.6s ease-in-out, opacity .5s ease; }
@@ -161,6 +178,71 @@ export const css = `
 .aster-home .eye.is-held:not(.is-field) { animation: aster-eye-breathe 3.6s ease-in-out infinite; }
 .aster-home .is-asleep .eye-face { animation: aster-eye-breathe 4.5s ease-in-out infinite; }
 /* Whatever moves for ever keeps the screen from its lowest refresh rate, and that costs battery. */
+/* The crab beside the resting eye, once in 22 s: down on the drowsy eye, which wakes, a wave, four hops together, a slip and a bump, up again, and both asleep. */
+.aster-home:has(.nap-crab) :is(.here-bar, .hero-eyebrow) { opacity: 0 !important; transition: opacity .6s ease; }
+${narrow(84)} { .aster-home:has(.nap-crab) .corner-place { opacity: .12; transition: opacity .6s ease; } }
+/* Caught asleep: it sleeps on for a moment, gets up, sees you, jumps, hides behind the eye (the mask is the eye's disc, in a box three eyes wide), peeps over the lid, and ducks for good. */
+.aster-home .crab-hide { position: absolute; z-index: 1; inset: -100%; pointer-events: none; -webkit-mask: radial-gradient(circle closest-side, transparent 33%, #000 33.4%); }
+.aster-home .hide-way { position: absolute; left: 33.33%; bottom: 34.33%; width: 26%; animation: aster-hide-way 4.2s ease-in-out both; }
+.aster-home .hide-way svg { display: block; width: 100%; overflow: visible; fill: #d97757; }
+.aster-home .crab-hide .crab-leg { transform-box: fill-box; transform-origin: 50% 0; animation: aster-hide-leg .35s ease-in-out .5s both, aster-nap-step .11s ease-in-out 1.45s 6 alternate; } .aster-home .crab-hide .leg-1 { animation-delay: .5s, 1.34s; }
+.aster-home .crab-hide .crab-body { animation: aster-hide-body .35s ease-in-out .5s both; }
+/* The eye keeps its size, and the bar its distance, until the crab is out of the way. */
+.aster-home:has(.crab-hide) .eye-button { transition: transform .5s ease-in-out 1.95s; }
+.aster-home:has(.crab-hide) :is(.here-bar, .hero-eyebrow) { animation: aster-hide-bar 2.4s ease both; }
+.aster-home:has(.is-caught) .eye-button { transition-delay: 1.05s; } .aster-home:has(.is-caught) :is(.here-bar, .hero-eyebrow) { animation-duration: 1.5s; }
+.aster-home .crab-hide .crab-claw { animation: aster-hide-claw 4.2s ease-in-out both; }
+.aster-home .crab-hide .crab-eyes { fill: #14100f; transform-box: fill-box; transform-origin: 50% 60%; animation: aster-hide-eyes 4.2s ease-in-out both; }
+/* Caught at play it stops, starts, and leaps clear of the eye; only then may the mask cut it. */
+.aster-home .is-caught { animation: aster-hide-mask 3.3s both; }
+.aster-home .is-caught .hide-way { animation: aster-hide-dash 3.3s ease-in-out both; } .aster-home .is-caught .hide-turn { animation: aster-hide-turn .3s ease-in-out .18s both; }
+.aster-home .is-caught :is(.crab-claw, .crab-eyes) { animation-delay: -.9s; } .aster-home .is-caught .crab-body { animation: none; }
+.aster-home .is-caught .crab-leg { animation: aster-nap-step .11s ease-in-out .6s 6 alternate; } .aster-home .is-caught .crab-leg.leg-1 { animation-delay: .49s; }
+@keyframes aster-hide-way { 0% { transform: translateX(130%); } 26.67% { transform: translateX(130%); } 30% { transform: translate(130%, -42%); } 33.81% { transform: translateX(130%); } 35.71% { transform: translateX(130%); } 47.14% { transform: translate(14%, -60%) rotate(0deg); } 54.76% { transform: translate(14%, -60%) rotate(0deg); } 54.79% { transform: translate(14%, -60%) rotate(55deg); } 62.38% { transform: translate(67%, -125%) rotate(55deg); } 69.05% { transform: translate(65%, -122%) rotate(50deg); } 77.38% { transform: translate(67%, -125%) rotate(60deg); } 83.33% { transform: translate(67%, -125%) rotate(55deg); } 90% { transform: translate(14%, -60%) rotate(55deg); } 100% { transform: translate(14%, -60%) rotate(55deg); } }
+@keyframes aster-hide-dash { 0% { transform: var(--aster-hide-from); } 5.45% { transform: var(--aster-hide-from); } 10.91% { transform: var(--aster-hide-from) translateY(-30%); } 18.79% { transform: translate(130%, -34%); } 32.72% { transform: translate(14%, -60%) rotate(0deg); } 42.42% { transform: translate(14%, -60%) rotate(0deg); } 42.46% { transform: translate(14%, -60%) rotate(55deg); } 52.12% { transform: translate(67%, -125%) rotate(55deg); } 60.61% { transform: translate(65%, -122%) rotate(50deg); } 71.21% { transform: translate(67%, -125%) rotate(60deg); } 78.78% { transform: translate(67%, -125%) rotate(55deg); } 87.27% { transform: translate(14%, -60%) rotate(55deg); } 100% { transform: translate(14%, -60%) rotate(55deg); } }
+@keyframes aster-hide-mask { 0%, 18.7% { -webkit-mask-image: none; } 18.8%, 100% { -webkit-mask-image: radial-gradient(circle closest-side, transparent 33%, #000 33.4%); } }
+@keyframes aster-hide-turn { from { transform: var(--aster-hide-turn); } to { transform: none; } }
+@keyframes aster-hide-leg { from { transform: scaleY(.32); } }
+@keyframes aster-hide-body { from { transform: translateY(26px); } }
+@keyframes aster-hide-bar { 0%, 75% { opacity: 0; } }
+@keyframes aster-hide-claw { 0% { transform: none; } 26.67% { transform: none; } 30% { transform: translateY(-60px); } 35.71% { transform: none; } 100% { transform: none; } }
+@keyframes aster-hide-eyes { 0% { transform: scaleY(.12); } 8.57% { transform: scaleY(.12); } 12.38% { transform: scaleY(.55); } 14.76% { transform: scaleY(.12); } 18.57% { transform: none; } 20% { transform: translateX(-10px); } 23.81% { transform: translateX(-10px); } 25.71% { transform: none; } 28.57% { transform: scaleY(1.35); } 34.52% { transform: scaleY(1.35); } 36.9% { transform: translateX(-10px); } 47.62% { transform: translateX(-10px); } 61.9% { transform: none; } 67.86% { transform: none; } 69.52% { transform: scaleY(.1); } 71.43% { transform: translateX(-8px); } 75.71% { transform: translateX(-8px); } 77.62% { transform: translateX(8px); } 83.33% { transform: translateX(8px); } 100% { transform: none; } }
+/* Down a little too: there must be room for it on the eye. */
+.aster-home:not(.is-library):has(.nap-crab) .eye-button { transform: translateY(${rem(1.9)}) scale(1.28); }
+.aster-home .eye:has(.nap-crab):not(.is-asleep) .eye-face { transform-origin: 50% 100%; animation: aster-nap-bob 21.8s ease-in-out both; }
+.aster-home .eye:has(.nap-crab) .eye-lid { animation: aster-nap-seat 8.2s ease-in-out; }
+.aster-home .nap-shade { position: absolute; left: 24%; bottom: 6%; width: 52%; height: 22%; border-radius: 50%; background: radial-gradient(closest-side, #1a0f0b, transparent); animation: aster-nap-shade 21.8s linear both; }
+.aster-home .nap-crab { position: absolute; z-index: 1; left: 0; bottom: 3%; width: 78%; pointer-events: none; }
+.aster-home .nap-way { position: relative; animation: aster-nap-way 21.8s linear both; }
+.aster-home .nap-fall { animation: aster-nap-fall 21.8s ease-in-out both; }
+.aster-home .nap-breath { transform-origin: 50% 100%; animation: aster-nap-breath 4.5s ease-in-out 18.8s infinite; }
+.aster-home .nap-breath svg { display: block; width: 100%; overflow: visible; fill: #d97757; }
+.aster-home .nap-crab .crab-body { transform-origin: 135px 120px; animation: aster-nap-body 21.8s ease-in-out both; }
+.aster-home .nap-crab .crab-leg { transform-box: fill-box; transform-origin: 50% 0; animation: aster-nap-step .26s ease-in-out calc(var(--aster-nap-early, 0) * -.26s) 44 alternate, aster-nap-dangle .42s ease-in-out .6s 16 alternate, aster-nap-sit 1.6s ease-in-out 16.6s forwards; } .aster-home .nap-crab .crab-leg.leg-1 { --aster-nap-early: 1; }
+/* Seated, its legs hang down either side of the lid. */
+.aster-home .nap-crab .crab-leg:nth-child(1) { --aster-nap-in: 38deg; --aster-nap-out: 58deg; } .aster-home .nap-crab .crab-leg:nth-child(2) { --aster-nap-in: 14deg; --aster-nap-out: 30deg; } .aster-home .nap-crab .crab-leg:nth-child(3) { --aster-nap-in: -30deg; --aster-nap-out: -14deg; } .aster-home .nap-crab .crab-leg:nth-child(4) { --aster-nap-in: -58deg; --aster-nap-out: -38deg; }
+.aster-home .nap-crab .claw-0 { animation: aster-nap-claw-0 21.8s ease-in-out both; } .aster-home .nap-crab .claw-1 { animation: aster-nap-claw-1 21.8s ease-in-out both; }
+.aster-home .nap-crab .crab-eyes { fill: #14100f; transform-box: fill-box; transform-origin: 50% 60%; animation: aster-nap-eyes 21.8s ease-in-out both; }
+.aster-home .nap-stars { position: absolute; inset: 0; transform: scaleY(.7); }
+.aster-home .nap-star { position: absolute; left: 39%; top: 26%; width: 22%; fill: #ffd76a; opacity: 0; animation: aster-nap-star 21.8s linear both; }
+.aster-home .nap-z { position: absolute; left: 78%; top: -18%; width: 34%; fill: none; stroke: #f0b49f; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; animation: aster-nap-z 4.5s ease-out 19.3s infinite; } .aster-home .nap-z.z-1 { animation-delay: 21.5s; }
+.aster-home .eye.is-still .nap-crab * { animation-play-state: paused; }
+@keyframes aster-nap-way { 0% { transform: translate(14.1%, -760%); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 2.75% { transform: translate(14.1%, -186.0%); animation-timing-function: ease-in-out; } 3.58% { transform: translate(14.1%, -153.7%); animation-timing-function: ease-in-out; } 5.28% { transform: translate(14.1%, -192.9%); animation-timing-function: ease-in-out; } 6.88% { transform: translate(14.1%, -186.0%); } 14.68% { transform: translate(14.1%, -186.0%); } 16.51% { transform: translate(14.1%, -162.9%); animation-timing-function: ease-in-out; } 18.44% { transform: translate(14.1%, -197.6%); animation-timing-function: ease-in-out; } 20.37% { transform: translate(14.1%, -162.9%); animation-timing-function: ease-in-out; } 22.29% { transform: translate(14.1%, -197.6%); animation-timing-function: ease-in-out; } 24.22% { transform: translate(14.1%, -162.9%); animation-timing-function: ease-in-out; } 26.15% { transform: translate(14.1%, -197.6%); animation-timing-function: ease-in-out; } 28.07% { transform: translate(14.1%, -162.9%); animation-timing-function: ease-in-out; } 30% { transform: translate(14.1%, -197.6%); animation-timing-function: ease-in-out; } 32.8% { transform: translate(14.1%, -186.0%); animation-timing-function: ease-in-out; } 33.94% { transform: translate(14.1%, -186.0%); } 36.01% { transform: translate(52%, -187.0%); animation-timing-function: cubic-bezier(.6, 0, .8, .3); } 39.45% { transform: translateX(138%); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 40.6% { transform: translate(146%, -26%); animation-timing-function: cubic-bezier(.6, 0, .8, .3); } 41.74% { transform: translateX(150%); } 67.89% { transform: translateX(150%); } 75.23% { transform: translateX(130%); } 100% { transform: translateX(130%); } }
+@keyframes aster-nap-fall { 0% { transform: rotate(-16deg); } 2.75% { transform: none; } 33.49% { transform: none; } 34.86% { transform: rotate(-9deg); } 36.24% { transform: rotate(24deg); } 39.45% { transform: rotate(180deg); } 40.6% { transform: rotate(180deg); } 45.41% { transform: rotate(174deg); } 47.71% { transform: rotate(186deg); } 50.46% { transform: rotate(180deg); } 53.21% { transform: rotate(350deg); } 54.59% { transform: rotate(366deg); } 55.96% { transform: rotate(360deg); } 100% { transform: rotate(360deg); } }
+@keyframes aster-nap-bob { 0% { transform: none; } 2.75% { transform: scale(1.000, 1); animation-timing-function: ease-in-out; } 3.58% { transform: scale(1.084, 0.86); animation-timing-function: ease-in-out; } 5.28% { transform: scale(0.982, 1.03); animation-timing-function: ease-in-out; } 6.88% { transform: none; } 14.68% { transform: none; } 16.51% { transform: scale(1.060, 0.9); animation-timing-function: ease-in-out; } 18.44% { transform: scale(0.970, 1.05); animation-timing-function: ease-in-out; } 20.37% { transform: scale(1.060, 0.9); animation-timing-function: ease-in-out; } 22.29% { transform: scale(0.970, 1.05); animation-timing-function: ease-in-out; } 24.22% { transform: scale(1.060, 0.9); animation-timing-function: ease-in-out; } 26.15% { transform: scale(0.970, 1.05); animation-timing-function: ease-in-out; } 28.07% { transform: scale(1.060, 0.9); animation-timing-function: ease-in-out; } 30% { transform: scale(0.970, 1.05); animation-timing-function: ease-in-out; } 32.8% { transform: scale(1.000, 1); animation-timing-function: ease-in-out; } 34.4% { transform: none; } 100% { transform: none; } }
+/* The lid lies down for it to sit on, and gets up again as it falls. It must be over by then: an animation still holding the lid would let it jump to its drowsy place. */
+@keyframes aster-nap-seat { 0%, 7.3% { transform: rotate(-96deg); } 9.8%, 91.5% { transform: rotate(-90deg); } 100% { transform: none; } }
+@keyframes aster-nap-shade { 0% { opacity: 0; } 2.52% { opacity: 0; } 2.98% { opacity: .5; } 33.49% { opacity: .5; } 34.86% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes aster-nap-dangle { from { transform: rotate(var(--aster-nap-in)) scaleY(1.8); } to { transform: rotate(var(--aster-nap-out)) scaleY(1.8); } }
+@keyframes aster-nap-body { 0% { transform: none; } 2.75% { transform: none; } 3.58% { transform: scale(1.1, .82); } 5.28% { transform: rotate(-4deg); } 7.34% { transform: none; } 14.68% { transform: none; } 16.51% { transform: scale(1.05, .92); } 18.44% { transform: rotate(5deg); } 20.37% { transform: scale(1.05, .92); } 22.29% { transform: rotate(-5deg); } 24.22% { transform: scale(1.05, .92); } 26.15% { transform: rotate(5deg); } 28.07% { transform: scale(1.05, .92); } 30% { transform: rotate(-5deg); } 32.8% { transform: none; } 55.96% { transform: none; } 61.47% { transform: rotate(-6deg); } 70.64% { transform: rotate(-6deg); } 75.23% { transform: none; } 83.49% { transform: translateY(26px); } 100% { transform: translateY(26px); } }
+@keyframes aster-nap-claw-0 { 0% { transform: translateY(-72px); } 2.52% { transform: translateY(-72px); } 4.36% { transform: none; } 14.68% { transform: none; } 16.97% { transform: translateY(-66px); } 29.36% { transform: translateY(-66px); } 32.11% { transform: none; } 34.86% { transform: translateY(-70px); } 38.53% { transform: translateY(-70px); } 40.83% { transform: none; } 100% { transform: none; } }
+@keyframes aster-nap-claw-1 { 0% { transform: translateY(-72px); } 2.52% { transform: translateY(-72px); } 4.36% { transform: none; } 8.72% { transform: none; } 9.86% { transform: translateY(-72px); } 11.01% { transform: translateY(-30px); } 12.16% { transform: translateY(-72px); } 13.3% { transform: translateY(-30px); } 14.45% { transform: translateY(-72px); } 16.97% { transform: translateY(-66px); } 29.36% { transform: translateY(-66px); } 32.11% { transform: none; } 34.86% { transform: translateY(-70px); } 38.53% { transform: translateY(-70px); } 40.83% { transform: none; } 60.55% { transform: none; } 64.22% { transform: translateY(-52px); } 68.81% { transform: translateY(-52px); } 72.48% { transform: none; } 100% { transform: none; } }
+@keyframes aster-nap-eyes { 0% { transform: scaleY(1.25); } 2.52% { transform: scaleY(1.25); } 2.98% { transform: scaleY(.1); } 4.13% { transform: none; } 6.42% { transform: translateY(8px); } 33.03% { transform: translateY(8px); } 34.86% { transform: scaleY(1.25); } 38.99% { transform: scaleY(1.25); } 39.68% { transform: scaleY(.18); } 49.54% { transform: scaleY(.18); } 52.29% { transform: none; } 56.42% { transform: none; } 56.88% { transform: scaleY(.1); } 57.57% { transform: translateX(-10px); } 61.47% { transform: translateX(-10px); } 63.76% { transform: translateX(-10px); } 65.14% { transform: translateX(-6px) scaleY(.3); } 68.35% { transform: translateX(-6px) scaleY(.3); } 70.64% { transform: scaleY(.6); } 75.23% { transform: scaleY(.3); } 77.06% { transform: scaleY(.55); } 81.65% { transform: scaleY(.12); } 100% { transform: scaleY(.12); } }
+@keyframes aster-nap-star { 0% { opacity: 0; transform: rotate(var(--aster-nap-at)) translateX(260%) rotate(0deg); } 39.45% { opacity: 0; transform: rotate(var(--aster-nap-at)) translateX(260%) rotate(0deg); } 40.83% { opacity: 1; } 50.46% { opacity: 1; } 52.29% { opacity: 0; transform: rotate(calc(var(--aster-nap-at) + 720deg)) translateX(260%) rotate(-720deg); } 100% { opacity: 0; transform: rotate(calc(var(--aster-nap-at) + 720deg)) translateX(260%) rotate(-720deg); } }
+@keyframes aster-nap-step { from { transform: none; } to { transform: translateY(-14px); } }
+@keyframes aster-nap-sit { to { transform: scaleY(.32); } }
+@keyframes aster-nap-breath { 50% { transform: scale(1.03, .94); } }
+@keyframes aster-nap-z { 0% { opacity: 0; transform: translate(0, 40%) scale(.5); } 25% { opacity: .9; } 80%, 100% { opacity: 0; transform: translate(70%, -120%) scale(1.1); } }
 .aster-home .eye.is-still :is(.eye-face, .eye-note), .aster-home:has(.eye.is-still) .load-fill::after { animation-play-state: paused; }
 .aster-home .eye.is-still .eye-ring, .aster-home:has(.eye.is-still) .load-fill { transition: none; }
 @keyframes aster-eye-breathe { 50% { transform: translateY(4%) scale(1.05, .95); } }
@@ -183,21 +265,29 @@ export const css = `
 }
 @keyframes aster-eye-load { from { opacity: 0; transform: rotate(-200deg) scale(.7); } }
 .aster-home .hero {
-  position: absolute; left: ${rem(4.5)}; top: ${rem(8)}; width: ${rem(74)};
+  position: absolute; left: ${rem(4.5)}; top: ${rem(8)}; bottom: ${rem(24.5)}; width: ${rem(74)};
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
 }
+/* Between the top and the covers it lies nearer to the covers, however high the screen is. */
+.aster-home:not(.is-page) .hero::before { content: ""; flex: 3; } .aster-home:not(.is-page) .hero::after { content: ""; flex: 1; }
+.aster-home .hero > * { flex-shrink: 0; }
 .aster-home .hero > * { animation: aster-item-in var(--aster-t-page) var(--aster-rail) both; }
 .aster-home .hero > :nth-child(2) { animation-delay: 45ms; }
 .aster-home .hero > :nth-child(3) { animation-delay: 90ms; }
 .aster-home .hero-layer { transition: opacity var(--aster-t-cover) ease, transform var(--aster-t-cover) ease; }
 .aster-home .hero-layer.is-leaving { opacity: 0; transform: translateX(-16px); }
 /* Beside the eye, as one heading. */
-.aster-home .hero-eyebrow { position: absolute; left: ${rem(7.4)}; top: ${rem(-4.9)}; height: ${rem(2.8)}; font-size: ${txt(1.4)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--aster-ink-2); }
+.aster-home .hero-eyebrow { position: absolute; left: ${rem(15.4)}; top: ${rem(-4.9)}; height: ${rem(2.8)}; font-size: ${txt(1.4)}; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--aster-ink-2); }
 .aster-home .hero-title { margin-bottom: ${rem(2.8)}; }
-.aster-home .hero-logo { display: block; max-height: min(${rem(17)}, 28vh); max-width: min(${rem(56)}, 48vw); object-fit: contain; }
+.aster-home .hero-logo { display: block; max-height: min(${rem(20)}, 28vh); max-width: min(${rem(62)}, 52vw); object-fit: contain; }
 /* Little is known about the game: its logo takes the room. */
 .aster-home .hero.is-sparse .hero-logo { max-height: min(${rem(25)}, 42vh); max-width: min(${rem(68)}, 58vw); }
 .aster-home .hero.is-sparse .hero-name { font-size: ${txt(7.5)}; max-width: 60vw; }
+/* A high screen has the room, so all of it grows. */
+@container aster (min-height: 78em) { .aster-home:not(.is-page) .hero > :is(.hero-title, .hero-stats) { ${smaller(1.2)} } }
+/* There the words lie on the film, which may be white. */
+@container aster (min-height: 78em) and (min-width: 71em) { .aster-home:not(.is-page) .bg-shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(78% 36% at 24% 60%, rgb(var(--aster-base) / .74) 30%, transparent); } }
+@container aster (min-height: 95em) { .aster-home:not(.is-page) .hero > .hero-title { ${smaller(1.5)} } }
 .aster-home .hero-name { font-size: ${txt(5)}; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
 .aster-home .hero-stats { display: flex; }
 .aster-home .stat { padding-right: ${rem(2.8)}; }
@@ -351,7 +441,7 @@ export const css = `
 .aster-home .lib-get svg { width: ${rem(2)}; height: ${rem(2)}; }
 .aster-home .lib-from { position: absolute; right: ${rem(0.6)}; bottom: ${rem(0.6)}; display: grid; place-items: center; width: ${rem(2.1)}; height: ${rem(2.1)}; border-radius: 50%; background: rgb(var(--aster-base) / .72); }
 .aster-home .lib-from svg { width: ${rem(1.4)}; height: ${rem(1.4)}; }
-.aster-home .lib-head { position: absolute; left: 0; right: 0; top: 0; height: ${rem(8)}; padding: ${rem(1.6)} 0 0 ${rem(10.1)}; display: flex; align-items: flex-start; gap: ${rem(0.8)}; background: linear-gradient(180deg, rgb(var(--aster-base) / .94) 60%, transparent); animation: aster-drop .45s var(--aster-rail) both; }
+.aster-home .lib-head { position: absolute; left: 0; right: 0; top: 0; height: ${rem(8)}; padding: ${rem(1.6)} 0 0 ${rem(16)}; display: flex; align-items: flex-start; gap: ${rem(0.8)}; background: linear-gradient(180deg, rgb(var(--aster-base) / .94) 60%, transparent); animation: aster-drop .45s var(--aster-rail) both; }
 .aster-home .lib-key { align-self: flex-start; margin-top: ${rem(1)}; padding: ${rem(0.2)} ${rem(0.6)}; border-radius: ${round(0.5)}; font-size: ${txt(0.9)}; font-weight: 700; color: var(--aster-ink-2); box-shadow: inset 0 0 0 1px rgb(244 244 241 / .4); }
 .aster-home .lib-tabs { position: relative; display: flex; gap: var(--aster-between); padding: ${rem(0.4)}; --aster-between: ${rem(1.1)}; }
 .aster-home .lib-tab { position: relative; display: grid; place-items: center; width: ${rem(3.4)}; height: ${rem(3.4)}; border-radius: 50%; cursor: pointer; color: var(--aster-ink-2); transition: color .25s; }
@@ -586,11 +676,16 @@ ${[0, 1].map((i) => `@keyframes aster-no-${i} { 20% { translate: ${rem(-0.55)} 0
 .aster-home .hand-keys { position: absolute; z-index: 8; right: max(${rem(4.2)}, var(--cut-r, 0px)); bottom: max(${rem(1.4)}, env(safe-area-inset-bottom, 0px)); display: flex; gap: ${rem(1)}; animation: aster-hand-rest .6s ease 4s forwards; }
 @keyframes aster-hand-rest { to { opacity: .55; } }
 /* Covers and rows reach the bottom there; beside the tabs and the title there is room. */
-.aster-home:is(.is-library, .is-covered) .hand-keys { right: auto; bottom: auto; left: 61%; top: ${rem(0.4)}; transform: translateX(-50%); }
-.aster-home.is-covered .hand-keys { left: ${rem(11.5)}; top: ${rem(0.5)}; transform: none; }
+.aster-home.is-covered .hand-keys { right: auto; bottom: auto; left: ${rem(11.5)}; top: ${rem(0.5)}; }
+/* Back ends the Library's bottom line, after the sorting. */
+.aster-home.is-library .hand-keys { right: ${rem(4.5)}; bottom: ${rem(1)}; }
+.aster-home.is-library .hand-key { position: relative; width: ${rem(12)}; height: max(${rem(3.8)}, 34px); }
+/* Looks slim beside the text and is still as tall as a finger needs. */
+.aster-home.is-library .hand-key::after { content: ""; position: absolute; inset: calc((max(${rem(3.8)}, 34px) - max(${rem(3.8)}, var(--aster-tap))) / 2) 0; }
+.aster-home[data-hand].is-library .lib-name { min-height: calc(${rem(4)} + max(${rem(3.8)}, 34px)); padding-bottom: ${rem(1)}; padding-right: calc(${rem(4.5)} + max(${rem(12)}, var(--aster-tap)) + ${rem(2.4)}); }
 .aster-home.is-downloads:has(.dl-next) .hand-keys { bottom: ${rem(15.2)}; }
 ${low(TINY)} { .aster-home.is-downloads:has(.dl-next) .hand-keys { bottom: ${rem(9.6)}; } }
-${narrow(THIN)} { .aster-home:is(.is-library, .is-covered) .hand-keys { top: auto; left: 50%; bottom: ${rem(1.4)}; transform: translateX(-50%); } [data-hand].is-library :is(.corner-place:first-child, .corner-place.is-here) { display: none; } [data-hand].is-library .library, [data-hand].is-covered .pad { bottom: calc(var(--aster-tap) + var(--aster-r) * 2.4); } }
+${narrow(84)} { .aster-home:is(.is-library, .is-covered) .hand-keys { top: auto; right: auto; left: 50%; bottom: ${rem(1.4)}; transform: translateX(-50%); } .aster-home[data-hand].is-library .lib-name { min-height: 0; padding-right: ${rem(2.5)}; } [data-hand].is-library :is(.corner-place:first-child, .corner-place.is-here) { display: none; } [data-hand].is-library .library, [data-hand].is-covered .pad { bottom: calc(var(--aster-tap) + var(--aster-r) * 2.4); } }
 .aster-home .hand-key { display: grid; place-items: center; min-width: max(${rem(9)}, var(--aster-tap)); height: max(${rem(4.6)}, var(--aster-tap)); padding: 0 ${rem(2)}; border-radius: 99px; background: linear-gradient(165deg, rgb(var(--aster-panel) / .9), rgb(var(--aster-base) / .94)); box-shadow: inset 0 0 0 1px rgb(244 244 241 / .16), 0 8px 24px rgb(0 0 0 / .4); color: var(--aster-ink); font-size: ${txt(1.6)}; cursor: pointer; }
 .aster-home .hand-key:is(:hover, :active) { background: var(--aster-ink); color: #0b0b0c; }
 .aster-home .lib-key.is-turn { cursor: pointer; }

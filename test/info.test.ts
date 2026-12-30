@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseIgn, parseSongs, parseYouTube, persist, pickArticle, pickFile, pickIgnGame, stillsOf } from "../src/storeInfo.ts";
+import { parseIgn, parseIgnFacts, parseSongs, parseYouTube, persist, pickArticle, pickFile, pickIgnGame, stillsOf } from "../src/storeInfo.ts";
 
 const page = (index: number, title: string, description?: string) => ({ index, title, description, extract: `${title} is a game.` });
 const body = (...pages: object[]) => ({ query: { pages: Object.fromEntries(pages.map((p, i) => [i, p])) } });
@@ -57,4 +57,15 @@ test("IGN's trailers are of this very game, and played in a size that fits", () 
   assert.match(pickFile(kept[0].files!, 2160), /1080/);
   assert.match(pickFile(kept[0].files!, 480), /720/);
   assert.deepEqual(parseIgn({}, "bloodborne", "Bloodborne"), []);
+});
+
+test("a game's genres, makers and year come from IGN, under Steam's numbers", () => {
+  const body = { data: { objectSelectByTypeAndSlug: {
+    metadata: { descriptions: { short: "Face your fears\tas you search\n" } },
+    genres: [{ name: "Third-Person", slug: "third-person" }, { name: "RPG", slug: "rpg" }, { name: "Open-World", slug: "open-world" }], producers: [{ name: "FromSoftware" }], publishers: [{ name: "FromSoftware" }],
+    objectRegions: [{ releases: [{ date: "2016-01-02" }, { date: null }] }, { releases: [{ date: "2015-03-24" }] }],
+  } } };
+  assert.deepEqual(parseIgnFacts(body), { genres: [{ id: "3", name: "RPG" }, { id: "world", name: "Open-World" }, { id: "view", name: "Third-Person" }], facts: ["FromSoftware", "2015"], about: "Face your fears as you search" });
+  assert.equal(parseIgnFacts(body, true).genres[0].name, "Nhập vai");
+  assert.deepEqual(parseIgnFacts({ data: { objectSelectByTypeAndSlug: null } }), { genres: [], facts: [], about: "" });
 });

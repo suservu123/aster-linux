@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { followInput, handShown, inputNow, setPads, watchInput, type Used } from "../src/input.ts";
+import { closeOutside, followInput, handShown, inputNow, setPads, signFor, watchInput, type Used } from "../src/input.ts";
 
 const used = (more: Partial<Used>): Used => ({ way: null, pads: 1, tapped: false, ...more });
 test("without a controller the buttons are there from the start, and no choice takes them from a hand that taps", () => {
@@ -32,4 +32,41 @@ test("a key is not taken for the controller Steam makes of it, and a still mouse
   stop(); unwatch();
   send("keydown");
   assert.equal(inputNow().way, "touch");
+});
+
+test("a press beside Steam's menu closes it and does nothing else, a press in it is left alone", () => {
+  const doc = new EventTarget() as Document;
+  let open = true, inside = true, reached = 0;
+  const stop = closeOutside(doc, () => open, () => { open = false; });
+  Object.assign(doc, { closest: () => (inside ? {} : null) });
+  const tap = () => { doc.dispatchEvent(new Event("pointerdown")); if (doc.dispatchEvent(new Event("click", { cancelable: true }))) reached++; };
+  tap();
+  assert.deepEqual([open, reached], [true, 1]);
+  inside = false; tap();
+  assert.deepEqual([open, reached], [false, 1]);
+  tap();
+  assert.equal(reached, 2);
+  stop(); open = true; tap();
+  assert.equal(open, true);
+});
+
+test("a button is named after what is held: the controller, the key Steam takes for it, or nothing for a hand", () => {
+  const onPad = (type: number | undefined, name: string) => `${type}:${name}`;
+  assert.equal(signFor(used({ way: "pad", type: 45 }), "y", onPad), "45:y");
+  assert.equal(signFor(used({ type: 4, pads: 0 }), "l1", onPad), "4:l1");
+  assert.equal(signFor(used({ pads: 0 }), "l1", onPad), "");
+  assert.deepEqual((["a", "b", "x", "y", "l1", "r1"] as const).map((name) => signFor(used({ way: "keys", type: 45 }), name, onPad)), ["Enter", "Esc", "F3", "F4", "F6", "F7"]);
+  for (const way of ["mouse", "touch"] as const) assert.equal(signFor(used({ way, type: 45 }), "y", onPad), "");
+});
+
+test("one controller for another is told, though their number stays", () => {
+  setPads(1, 45);
+  let told = 0;
+  const stop = watchInput(() => told++);
+  setPads(1, 45);
+  setPads(1, 32);
+  stop();
+  assert.deepEqual([told, inputNow().type], [1, 32]);
+  setPads(0);
+  assert.equal(signFor(inputNow(), "y", () => "Y"), "");
 });

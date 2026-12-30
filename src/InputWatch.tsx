@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { every } from "./front";
 import { followInput, setPads } from "./input";
 import { padsOf } from "./pads";
+import { padInUse } from "./panes";
 import { useSettings } from "./settings";
 
 export function InputWatch() {
@@ -10,7 +11,7 @@ export function InputWatch() {
   useEffect(() => {
     if (!settings.enabled) return;
     const unfollow = followInput(root.current!.ownerDocument);
-    const look = () => setPads(padsOf((globalThis as any).ControllerStore).length);
+    const look = () => setPads(padsOf((globalThis as any).ControllerStore).length, padInUse()?.eControllerType);
     look();
     const rest = every(300, look);
     return () => { unfollow(); rest(); };

@@ -22,9 +22,18 @@ test("every shape has the lid's number of points, or it would not flow", async (
 test("a game's most telling genre comes first", () => {
   assert.deepEqual(actsOf([{ id: "1" }, { id: "25" }, { id: "3" }]), ["rpg", "action", "adventure"]);
   assert.deepEqual(actsOf([], "2020 racing video game,Wikipedia"), ["racing"]);
-  assert.deepEqual(actsOf([{ id: "4" }]), []);
+  assert.deepEqual(actsOf([{ id: "3" }, { id: "horror" }, { id: "view" }]), ["horror", "rpg"]);
+  assert.deepEqual(actsOf([{ id: "view" }]), []);
 });
 
 test("scores are split as Steam splits its reviews", () => {
   assert.deepEqual([95, 70, 69, 40, 39, 0].map(verdict), ["nod", "nod", "soso", "soso", "no", undefined]);
+});
+
+test("every genre of IGN's has a sign, and an act unless it is a sign alone", async () => {
+  const { IGN_GENRES, SIGNS_ALONE } = await import("../src/genres.ts");
+  const { GENRES } = await import("../src/shapes.ts");
+  const used = new Set(Object.values(IGN_GENRES).map(([id]) => id));
+  for (const id of used) if (!SIGNS_ALONE.includes(id)) assert.equal(actsOf([{ id }]).length, 1, id), assert.ok(/^\d+$/.test(id) || id in GENRES, id);
+  for (const name of Object.keys(GENRES)) assert.ok(used.has(name), name);
 });

@@ -4,8 +4,7 @@ import { Focusable, GamepadButton, Navigation, type GamepadEvent, TextField } fr
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { every } from "./front";
 import { gameColours } from "./colours";
-import { padsOf } from "./pads";
-import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
+import { besideCorner, Corner, cornerButtons, openSettings, cornerPlaces, Here, openUpdate, toggleMute, togglePercent, type CornerButton, type Going } from "./Corner";
 import { diskSize, lastPlayed, playedTime } from "./format";
 import { watchDownloads, type Download } from "./downloads";
 import { actsOf, MOODS, stillAt, verdict, type MoodName } from "./moods";
@@ -17,17 +16,18 @@ import { CALENDAR, CLOCK, CLOUD, DISK, genreIcon, PAD, STAR, STEAM, THUMB, TROPH
 import { Library } from "./Library";
 import { columnsOf } from "./unit";
 import { useFit } from "./useFit";
-import { cardOf, libraryTabs, stepGrid, SORTS, findGames, sortGames, type Places } from "./tabs";
+import { panelStep, cardOf, libraryTabs, stepGrid, SORTS, findGames, sortGames, type Places } from "./tabs";
 import { cancelCurrent, isLaunching, launch } from "./Launch";
 import { loadScene, readyScene, type Scene } from "./scene";
 import { change, currentSettings, useSettings } from "./settings";
 import { dip, dive, fly, nudge, Presence, takeOff, useLowPower, useMood } from "./motion";
+import { AddPanel, canAdd, useAddable } from "./AddGame";
 import { canManageWifi, useWifi, WifiPanel } from "./Wifi";
 import { Tonight } from "./TonightReel";
 import { pickTonight, reelOf, STOP_AT } from "./tonight";
 import { loadTrophies, type Trophies } from "./trophies";
 import { TrophyRoom, type Place } from "./TrophyRoom";
-import { gameById, isMainMenuOpen, isRunning, runningGames, openNetworkSettings, readLibrary, readShelf, STEAMS_LIST, type Game } from "./steam";
+import { mainWindow, gameById, isMainMenuOpen, isRunning, runningGames, openNetworkSettings, readLibrary, readShelf, STEAMS_LIST, type Game } from "./steam";
 import { openGameMenu } from "./steamMenu";
 import { get, isKnown, loadInfo, RETRY_MS } from "./store";
 import type { StoreInfo } from "./storeInfo";
@@ -35,7 +35,7 @@ import { pickFinale } from "./finales";
 import { onReplay, takeIntro } from "./intro";
 import { skipWaking, Waking } from "./Waking";
 import { sessionMinutes } from "./playtime";
-import { HandKeys, useHand } from "./hand";
+import { HandKeys, useHand, useSigns } from "./hand";
 import { inputNow, watchInput } from "./input";
 import { sound as play, warmSounds } from "./sounds";
 import { barsCss, css } from "./style";
@@ -47,8 +47,6 @@ const GAP = 1.25;
 const FOCUS_SCALE = 1.32;
 const LIBRARY = -1;
 const TONIGHT = -2;
-/** The PlayStation's pads, whose left button is a square. */
-const SQUARES = [34, 45, 47, 48];
 const SETTLE_MS = 90;
 const FADE_MS = 1100;
 
@@ -58,6 +56,10 @@ let lastSelected: number | null = null;
 let lastLoad = 0;
 /** The game whose page is open, so that quitting it, or leaving a Steam page, comes back there. */
 let openPage: number | null = null;
+/** We opened this screen ourselves, and said where. */
+let asked = false;
+/** Steam's menu opens this address anew, and means its first screen; its Back returns to what was left. */
+const cameAnew = () => !asked && mainWindow()?.m_history?.action === "PUSH";
 /** Where the Library was left; `within`: the open page belongs to it, not to the shelf. */
 const lastLibrary = { /** Shown at the address Steam's own menu gives its Library. */ routed: false, tab: 0, places: {} as Places, within: false, search: null as string | null };
 
@@ -69,6 +71,7 @@ export function openHomeAt(place: Going | "page", id?: number) {
   lastLibrary.within = place === "page" ? !shelved : place !== "home";
   lastLibrary.search = place === "search" ? "" : null;
   openPage = place === "page" ? id! : null;
+  asked = true;
   if (place === "page" && shelved) lastSelected = id!;
   Navigation.Navigate("/library/home");
 }
@@ -188,7 +191,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 function Hero({ game, details, logo, info, page, live }: Scene & { info?: StoreInfo | null; page: boolean; /** Minutes of the session, while it runs. */ live?: number }) {
-  const { achievements } = details;
+  const { achievements } = details, sign = useSigns();
   const notes: [ReactNode, string][] = [
     game.shortcut ? [PAD, t("nonSteam")] : [STEAM, "Steam"],
     ...(game.installed ? [] : [[CLOUD, t("notInstalled")] as [ReactNode, string]]),
@@ -211,7 +214,7 @@ function Hero({ game, details, logo, info, page, live }: Scene & { info?: StoreI
         {game.score > 0 && <Stat icon={STAR} value={String(game.score)} label={t("score")} />}
         {game.userScore > 0 && <Stat icon={THUMB} value={String(game.userScore)} label={t("userScore")} />}
         {page && game.installed && game.bytes > 0 && <Stat icon={DISK} value={diskSize(game.bytes, locale)} label={t("size")} />}
-        {live !== undefined && !page && <div className="hero-resume"><b>{padsOf((globalThis as any).ControllerStore).slice(-1).some(({ type }) => SQUARES.includes(type)) ? "□" : "X"}</b>{t("resume")}</div>}
+        {live !== undefined && !page && <div className="hero-resume">{sign("x") && <b>{sign("x")}</b>}{t("resume")}</div>}
       </div>
     </section>
   );
@@ -343,7 +346,9 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     };
   }, [focused]);
   const [zone, setZone] = useState<Zone>(() => {
-    if (lastLibrary.routed !== library) {
+    const anew = cameAnew();
+    asked = false;
+    if (anew || lastLibrary.routed !== library) {
       openPage = null;
       lastLibrary.within = false;
     }
@@ -357,7 +362,15 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
   const [wifi, setWifi] = useState<number | null>(null);
   const wifiRows = useWifi(wifi !== null);
   const wifiAt = clamp(wifi ?? 0, wifiRows.length);
-  const here = focused && !corner;
+  // The panel that adds a game from outside Steam, opened by the button after the Library's tabs.
+  const [adding, setAdding] = useState<number | null>(null);
+  const [plus, setPlus] = useState(false);
+  const [grown, setGrown] = useState(0);
+  const local = useMemo(() => adding === null ? [] : readLibrary().games.filter((one) => one.shortcut).map((one) => one.name), [adding === null]);
+  // Steam puts a new game into its lists a moment later.
+  const add = useAddable(adding !== null, local, (at) => setAdding((now) => now === null ? null : at), () => setTimeout(() => setGrown((n) => n + 1), 600), () => back());
+  const addRows = add.rows, addAt = clamp(adding ?? 0, addRows.length);
+  const here = focused && !corner && adding === null;
   const [button, setButton] = useState(0);
   const [shot, setShot] = useState(0);
   const [option, setOption] = useState(0);
@@ -378,6 +391,14 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
   lastIndex.current = index;
   // A game opened from the Library need not be on the shelf.
   const [guest, setGuest] = useState(() => (lastLibrary.within && openPage !== null ? gameById(openPage) : null));
+  // Steam's menu, opened over this very screen.
+  useEffect(() => mainWindow()?.m_history?.listen?.((to: { pathname?: string }) => {
+    if (to?.pathname !== (library ? "/library" : "/library/home") || !cameAnew()) return;
+    openPage = null;
+    lastLibrary.within = library;
+    setGuest(null);
+    setZone(library ? "library" : "shelf");
+  }), []);
   const guestId = guest?.id;
   useEffect(() => {
     if (!guestId) return;
@@ -401,7 +422,7 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     if (!browsing) return { tabs: [], found: null };
     const { games: all, favorites } = readLibrary(), sorted = sortGames(all, sort);
     return { tabs: libraryTabs(sorted, favorites), found: search?.trim() ? findGames(sorted, search) : null };
-  }, [browsing, downloads.length, sort, search]);
+  }, [browsing, downloads.length, sort, search, grown]);
   const tabAt = clamp(tab, tabs.length);
   const tabId = found ? "search" : tabs[tabAt]?.id, cards = found ?? tabs[tabAt]?.games ?? [];
   const cardAt = cardOf(cards, places[tabId]);
@@ -445,6 +466,7 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     setWaking(nextFinale());
   }), []);
   const page = zone !== "shelf" && zone !== "tonight" && !browsing;
+  const spot = page ? undefined : !browsing ? "home" : search === null ? "library" : "search";
   const buttons = cornerButtons();
   useEffect(() => stand(!browsing ? null : search === null ? "search" : "field"), [browsing, search === null]);
   // The field is gone once the player moves on to what it found: the pad has the buttons again.
@@ -623,6 +645,7 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     setPlaces((now) => ({ ...now, search: undefined }));
   };
   const turnTo = (next: number) => {
+    setPlus(false);
     if (clamp(next, tabs.length) === tabAt) return bump(next - tabAt, 0);
     play("tab");
     setTab(clamp(next, tabs.length));
@@ -692,6 +715,19 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     }
     else openNetworkSettings();
   };
+  const openAdd = () => {
+    play("show");
+    setCorner(null);
+    setZone("tabs");
+    setPlus(true);
+    setGrown(0);
+    setAdding(0);
+  };
+  const pickAdd = (at: number) => {
+    if (at < add.list) setAdding(at);
+    if (addRows[at].run) addRows[at].run!();
+    else bump(1, 0);
+  };
   const pickWifi = (at: number) => {
     const row = wifiRows[at];
     setWifi(row.key === "settings" || row.key === "cable" ? null : at);
@@ -709,10 +745,11 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     play("ok");
     if (zone === "tonight") return answerTonight(answer);
     if (wifi !== null) return pickWifi(wifiAt);
+    if (adding !== null) return pickAdd(addAt);
     if (corner) return corner === "eye" ? pressEye?.() : corner === "wifi" ? openWifi() : corner === "battery" ? togglePercent() : corner === "sound" ? toggleMute() : corner === "update" ? openUpdate() : goTo(corner);
     if (zone === "shelf") open(index);
     else if (zone === "library") openCard(cardAt);
-    else if (zone === "tabs") setZone("library");
+    else if (zone === "tabs") plus ? openAdd() : setZone("library");
     else if (zone === "actions") actions[clamp(button, actions.length)]?.run();
     else if (zone === "options") pick(option);
     else if (zone === "media") {
@@ -727,6 +764,17 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
       return true;
     }
     if (zone !== "shelf" || corner) play(!corner && (zone === "actions" || zone === "media" || browsing) ? "out" : "hide");
+    if (adding !== null) {
+      setAdding(null);
+      // On to where the new games are.
+      const at = tabs.findIndex(({ id }) => id === "local");
+      if (grown && at >= 0) {
+        setPlus(false);
+        setTab(at);
+        setGrown(0);
+      }
+      return true;
+    }
     if (wifi !== null) {
       setWifi(null);
       return true;
@@ -756,6 +804,8 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
     setZone(zone === "viewer" ? "media" : zone === "options" || zone === "trophies" ? "actions" : guest && lastLibrary.within ? "library" : "shelf");
     return true;
   };
+  // The game is in the Library: the panel has done its work.
+  useEffect(() => { if (grown && adding !== null) back(); }, [grown]);
   const onDirection = (event: GamepadEvent) => {
     if (isLaunching()) return true;
     bumped.current = false;
@@ -775,9 +825,15 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
       else setWifi(wifiAt + down);
       return true;
     }
+    if (adding !== null) {
+      const to = panelStep(addAt, step, down, add.list, add.chosen);
+      if (to === addAt) stuck();
+      else setAdding(to);
+      return true;
+    }
     if (corner) {
-      const below: CornerButton[] = cornerPlaces().map(([place]) => place), row: CornerButton[] = below.includes(corner) ? below : buttons;
-      const next = besideCorner(buttons, corner, step);
+      const below: CornerButton[] = cornerPlaces(spot).map(([one]) => one), row: CornerButton[] = below.includes(corner) ? below : buttons;
+      const next = besideCorner(buttons, corner, step, spot);
       // In the Library the tabs lie between the eye and the rest.
       const beside = zone === "tabs" || (zone === "library" && search === null);
       if (beside && ((corner === "eye" && step > 0) || (next === "eye" && step < 0))) {
@@ -788,7 +844,7 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
         setCorner(null);
         setZone("library");
       }
-      else if (down > 0) setCorner(row === buttons && corner !== "eye" ? "library" : null);
+      else if (down > 0) setCorner(row === buttons && corner !== "eye" ? (spot === "home" ? "library" : "home") : null);
       else if (down < 0 && row !== buttons) setCorner(buttons[buttons.length - 1]);
       else if (step && next) setCorner(next);
       else stuck();
@@ -799,7 +855,9 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
       return true;
     }
     if (zone === "tabs") {
-      if (step > 0 && tabAt === tabs.length - 1) setCorner("wifi");
+      if (step > 0 && !plus && canAdd() && tabAt >= tabs.length - 1) setPlus(true);
+      else if (step > 0 && (plus || tabAt >= tabs.length - 1)) setCorner("wifi");
+      else if (step < 0 && plus) setPlus(false);
       else if (step < 0 && !tabAt) setCorner("eye");
       else if (step) turnTo(tabAt + step);
       else if (down < 0) setCorner("eye");
@@ -857,11 +915,25 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
 
   const xOf = (i: number) => (i - index) * (CARD_W + GAP) + (i > index ? CARD_W * (FOCUS_SCALE - 1) : 0);
   const byHand = useHand(root, {
-    ways: wifi !== null || zone === "library" || zone === "tabs" ? "y" : zone === "shelf" ? "x" : "xy",
+    ways: adding !== null ? "xy" : wifi !== null || zone === "library" || zone === "tabs" ? "y" : zone === "shelf" ? "x" : "xy",
     steer: waking ? skipWaking : onDirection, back: waking ? skipWaking : back,
     reach: () => {
       if (!corner || wifi !== null) return false;
       setCorner(null);
+      return true;
+    },
+    beside: (on) => {
+      if (waking || adding !== null || on.closest(".options, .search-bar, .hand-keys")) return false;
+      if (wifi !== null) {
+        if (on.closest(".corner")) return false;
+        setWifi(null);
+        return true;
+      }
+      if (zone === "options") return back();
+      if (!browsing || search === null || on.closest(".corner, .eye-button")) return false;
+      // What was found is there to be pressed; without a word, so are the games and tabs under the field.
+      if (on.closest(search.trim() ? ".lib-card, .lib-sort" : "[role=button], [role=tab], .lib-card, .lib-sort")) return false;
+      look(null);
       return true;
     },
   });
@@ -881,7 +953,8 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
         <div className="bg-page-shade" />
         <div className="bg-grain" />
       </div>
-      {zone !== "viewer" && <Corner at={focused && wifi === null ? corner : null} onNetwork={openWifi} place={page ? undefined : !browsing ? "home" : search === null ? "library" : "search"} onPlace={goTo} />}
+      {zone !== "viewer" && <Corner at={focused && wifi === null ? corner : null} onNetwork={openWifi} place={spot} onPlace={goTo} />}
+      {(spot === "home" || spot === "library") && zone !== "viewer" && <div className="here-bar" key={spot}><i /><Here place={spot} /></div>}
       {zone !== "viewer" && (
         <div role="button" aria-label={t(browsing ? "search" : "steamMenu")} className={`eye-button corner-button${focused && corner === "eye" ? " is-focused" : ""}`} onClick={pressEye}>
           <Eye load={load} images={loadGame?.covers ?? []} colours={(browsing || !seen) && !loadGame ? NO_COLOURS : colours} />
@@ -894,6 +967,8 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
         </div>
       ))}
       <Presence>{wifi !== null && <WifiPanel rows={wifiRows} at={focused ? wifiAt : -1} onPick={pickWifi} />}</Presence>
+      {adding !== null && <div className="add-shade" onClick={back} />}
+      <Presence>{adding !== null && <AddPanel {...add} at={focused ? addAt : -1} onPick={pickAdd} />}</Presence>
       {/* One Steam focus target for the whole screen: what is selected inside it is Aster's own. */}
       <Focusable
         className="pad"
@@ -939,7 +1014,7 @@ function AsterHome({ games, trailers: chosen, sound, youtube, library }: { games
         </div>
         <Presence>{browsing && (
           <Library columns={columns} tabs={tabs} tab={tabAt} places={places} found={found} searching={search !== null} focus={!here || typing ? null : zone === "tabs" ? "tabs" : "grid"}
-            cover={coverOf} onTab={(i) => { turnTo(i); setZone("library"); }} onPick={openCard} sort={sort} onSort={resort} />
+            cover={coverOf} onTab={(i) => { turnTo(i); setZone("library"); }} onPick={openCard} sort={sort} onSort={resort} onAdd={canAdd() ? openAdd : undefined} onPlus={plus} />
         )}</Presence>
         {browsing && search !== null && (
           <div className="search-bar" onClick={() => setTyping(true)}>

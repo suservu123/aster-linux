@@ -16,6 +16,8 @@ const sources = files(ui).filter((file) => /\.tsx?$/.test(file)).map(text).join(
 console.log(JSON.stringify({
   name, version,
   commit: execSync("git rev-parse HEAD", { cwd: root, encoding: "utf8" }).trim(),
+  // connect(version) gives the version asked for, up to the last one this loader knows.
+  apiVersion: Math.max(...[...loader.matchAll(/backendAPI\._version = (\d+)/g)].map((m) => +m[1])),
   api: [...given.matchAll(/^ {10}(\w+): /gm)].map((m) => m[1]).sort(),
   router: [...router.matchAll(/^ {2}(add\w+|remove\w+)\(/gm)].map((m) => m[1]).sort(),
   ui: used.filter((one) => new RegExp(`export (declare )?(const|function|class|enum|var|let) ${one}\\b`).test(sources)),
