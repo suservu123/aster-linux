@@ -1,8 +1,11 @@
 # Aster trên Decky Loader và Decky Reloaded
 
-Một mã nguồn, một file `aster-linux.zip`, dùng cho cả hai loader. Aster 0.8.1 đã được cài và chạy thật trên một máy Decky Reloaded (ảnh chụp của người dùng ngày 29/12/2026). Bản 0.8.4 đã phát hành và bản 0.8.5 dưới đây mới chỉ thử bằng bản giả lập trên macOS; Decky Loader chính thức chưa thử trên máy thật.
+[Aster 0.8.5 đã phát hành](https://github.com/suservu123/aster-linux/releases/tag/v0.8.5). Cả hai loader dùng chung [một file ZIP](https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux.zip).
 
-- Ngày kiểm tra: 30/12/2026, Aster 0.8.5 (Release Candidate, chưa phát hành). Bản đang phát hành là 0.8.4, SHA-256 `801da8a03571505ab012a1b39aa390891707e5662c3c8f31e986d7e2ed3da77b`
+**Phạm vi kiểm thử.** Bản 0.8.5 đã qua kiểm thử mô phỏng trên macOS, chưa được xác nhận trên Linux thật với cả hai loader. Kết quả trên máy thật của Decky Reloaded chỉ áp dụng cho Aster 0.8.1 trên một máy (ảnh người dùng gửi ngày 29/12/2026).
+
+- Ngày kiểm tra: 30/12/2026
+- Kết quả: 115/115 phép thử chung và 25/25 phép thử tương thích đạt.
 - SHA-256 của ZIP 0.8.5: `f4cd62f9e27be96a47edf4679a97c8efd10ed23bd85c9791be5947fb014e4ff2`
 
 | Loader đối chiếu | Phiên bản | Commit |

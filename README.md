@@ -2,28 +2,22 @@
 
 <div align="center">
 
-<img src="docs/brand/aster-linux-icon.svg" width="144" alt="Aster Linux: the eye cheek to cheek with the Claude Code crab">
-
-# Aster Linux
-
-**A console-style Home for Steam Game Mode**
-
 <a href="https://github.com/suservu123/aster-linux/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/suservu123/aster-linux?style=flat-square&labelColor=0b1430&color=22b8d1"></a>
 <a href="https://github.com/suservu123/aster-linux/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/suservu123/aster-linux/total?style=flat-square&labelColor=0b1430&color=22b8d1"></a>
 <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/suservu123/aster-linux?style=flat-square&labelColor=0b1430&color=8b6cf0"></a>
-<a href="#device-compatibility"><img alt="Linux" src="https://img.shields.io/badge/Linux-Steam%20Game%20Mode-4a6fd8?style=flat-square&labelColor=0b1430"></a>
-<a href="#decky-loader-and-decky-reloaded"><img alt="Decky Loader" src="https://img.shields.io/badge/Decky%20Loader-API%20verified-4a6fd8?style=flat-square&labelColor=0b1430"></a>
-<a href="#decky-loader-and-decky-reloaded"><img alt="Decky Reloaded" src="https://img.shields.io/badge/Decky%20Reloaded-installed%20on%20hardware-2f9e6e?style=flat-square&labelColor=0b1430"></a>
 
 <a href="https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip"><img src="docs/brand/download-en.svg" width="320" alt="Download for Linux"></a>
 
-**English** · [Tiếng Việt](README.vi.md) · [What's new](https://github.com/suservu123/aster-linux/releases/latest) · [Quick Installation](#quick-installation) · [FAQ](#faq)
+**English** · [Tiếng Việt](README.vi.md) · [Quick Installation](#quick-installation) · [FAQ](#faq)
+
+🔊 Unmute the player to hear the music and menu sounds.<br>
+<a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux-intro.mp4">Download 1080p video</a> · 90 s · 60 fps · 60.5 MB
 
 </div>
 
 https://github.com/user-attachments/assets/4620ab67-00be-4d5c-9bd5-ad96137d5ddc
 
-<p align="center"><sub>Original music, plus Aster's own button sounds. Made from the demo in a simulated Steam, not on a Linux PC.</sub></p>
+<p align="center"><sub>Recorded in the demo using a simulated Steam interface.</sub></p>
 
 ## Quick Installation
 
@@ -130,7 +124,7 @@ Everything works with a controller, a mouse, a keyboard or touch; Aster follows 
 
 | | Status |
 |---|---|
-| Decky Reloaded | **Verified on hardware**: Aster 0.8.1 installed and running on one PC |
+| Decky Reloaded | Aster 0.8.5 tested in simulation. Aster 0.8.1 ran on one PC. |
 | Decky Loader | API verified, tested in simulation |
 | SteamOS | Not tested |
 | Bazzite | Not tested |

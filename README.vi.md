@@ -2,28 +2,22 @@
 
 <div align="center">
 
-<img src="docs/brand/aster-linux-icon.svg" width="144" alt="Aster Linux: the eye cheek to cheek with the Claude Code crab">
-
-# Aster Linux
-
-**Màn Home kiểu máy console cho Steam Game Mode**
-
 <a href="https://github.com/suservu123/aster-linux/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/suservu123/aster-linux?style=flat-square&labelColor=0b1430&color=22b8d1"></a>
 <a href="https://github.com/suservu123/aster-linux/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/suservu123/aster-linux/total?style=flat-square&labelColor=0b1430&color=22b8d1"></a>
 <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/suservu123/aster-linux?style=flat-square&labelColor=0b1430&color=8b6cf0"></a>
-<a href="#thiết-bị-tương-thích"><img alt="Linux" src="https://img.shields.io/badge/Linux-Steam%20Game%20Mode-4a6fd8?style=flat-square&labelColor=0b1430"></a>
-<a href="#decky-loader-và-decky-reloaded"><img alt="Decky Loader" src="https://img.shields.io/badge/Decky%20Loader-API%20verified-4a6fd8?style=flat-square&labelColor=0b1430"></a>
-<a href="#decky-loader-và-decky-reloaded"><img alt="Decky Reloaded" src="https://img.shields.io/badge/Decky%20Reloaded-installed%20on%20hardware-2f9e6e?style=flat-square&labelColor=0b1430"></a>
 
 <a href="https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip"><img src="docs/brand/download-vi.svg" width="320" alt="Tải cho Linux"></a>
 
-[English](README.md) · **Tiếng Việt** · [Có gì mới](https://github.com/suservu123/aster-linux/releases/latest) · [Cài đặt nhanh](#cài-đặt-nhanh) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[English](README.md) · **Tiếng Việt** · [Cài đặt nhanh](#cài-đặt-nhanh) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+
+🔊 Bật tiếng trên trình phát để nghe nhạc và âm thanh điều hướng.<br>
+<a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux-intro.mp4">Tải video 1080p</a> · 90 s · 60 fps · 60,5 MB
 
 </div>
 
 https://github.com/user-attachments/assets/4620ab67-00be-4d5c-9bd5-ad96137d5ddc
 
-<p align="center"><sub>Nhạc nền tự soạn, kèm tiếng bấm của chính Aster. Dựng từ bản demo trong Steam giả lập, không quay trên máy Linux.</sub></p>
+<p align="center"><sub>Video được ghi từ bản demo mô phỏng Steam.</sub></p>
 
 ## Cài đặt nhanh
 
@@ -130,7 +124,7 @@ Dùng được bằng tay cầm, chuột, bàn phím hoặc cảm ứng; Aster t
 
 | | Trạng thái |
 |---|---|
-| Decky Reloaded | **Đã chạy trên máy thật**: Aster 0.8.1, trên một máy |
+| Decky Reloaded | Aster 0.8.5 đã thử mô phỏng. Aster 0.8.1 đã chạy trên một máy thật. |
 | Decky Loader | Đã đối chiếu API, đã thử mô phỏng |
 | SteamOS | Chưa thử |
 | Bazzite | Chưa thử |
