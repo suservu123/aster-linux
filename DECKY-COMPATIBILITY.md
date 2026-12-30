@@ -2,9 +2,9 @@
 
 [Aster 0.8.5 đã phát hành](https://github.com/suservu123/aster-linux/releases/tag/v0.8.5). Cả hai loader dùng chung [một file ZIP](https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux.zip).
 
-**Phạm vi kiểm thử.** Bản 0.8.5 đã qua kiểm thử mô phỏng trên macOS, chưa được xác nhận trên Linux thật với cả hai loader. Kết quả trên máy thật của Decky Reloaded chỉ áp dụng cho Aster 0.8.1 trên một máy (ảnh người dùng gửi ngày 29/12/2026).
+**Phạm vi kiểm thử.** Bản 0.8.5 đã qua kiểm thử mô phỏng trên macOS, còn trên Linux thật thì mới có kết quả chung trên Bazzite ở đoạn dưới. Dấu PASS REAL trong bảng chỉ áp dụng cho Aster 0.8.1 với Decky Reloaded trên một máy (ảnh người dùng gửi ngày 29/12/2026).
 
-**Bazzite.** Người duy trì dự án đã thử Aster trên máy thật chạy Bazzite và xác nhận chạy tốt. Chưa ghi rõ: mẫu máy, phiên bản Bazzite, loader và phiên bản loader, phiên bản Aster, ngày thử, các tính năng đã thử. Kết quả này chỉ áp dụng cho Bazzite, và không đổi trạng thái của loader nào trong các bảng dưới đây.
+**Bazzite.** Người duy trì dự án đã thử Aster trên máy thật chạy Bazzite, với cả Decky Loader và Decky Reloaded, và xác nhận chạy tốt. Bazzite và Aster là bản mới nhất tính đến ngày 30/12/2026; đã thử gần hết chức năng. Chưa ghi rõ: mẫu máy, số phiên bản cụ thể của Bazzite, Aster và hai loader, và những chức năng chưa thử. Kết quả này chỉ áp dụng cho Bazzite. Vì chưa có kết quả theo từng chức năng, các bảng dưới đây giữ nguyên.
 
 - Ngày kiểm tra: 30/12/2026
 - Kết quả: 115/115 phép thử chung và 25/25 phép thử tương thích đạt.

@@ -124,10 +124,10 @@ Dùng được bằng tay cầm, chuột, bàn phím hoặc cảm ứng; Aster t
 
 | | Trạng thái |
 |---|---|
-| Decky Reloaded | Aster 0.8.5 đã thử mô phỏng. Aster 0.8.1 đã chạy trên một máy thật. |
-| Decky Loader | Đã đối chiếu API, đã thử mô phỏng |
+| Decky Reloaded | Aster 0.8.5 đã thử mô phỏng. Aster 0.8.1 đã chạy trên một máy thật. Cũng đã chạy trên Bazzite, xem bên dưới. |
+| Decky Loader | Đã đối chiếu API, đã thử mô phỏng. Đã chạy trên Bazzite, xem bên dưới. |
 | SteamOS | Chưa thử |
-| Bazzite | Người duy trì dự án đã thử trên máy thật; chạy tốt. Chưa ghi rõ: mẫu máy, phiên bản Bazzite, loader, phiên bản Aster, ngày thử và các tính năng đã thử. |
+| Bazzite | Người duy trì dự án đã thử trên máy thật với cả Decky Loader và Decky Reloaded; chạy tốt. Bazzite và Aster là bản mới nhất tính đến ngày 30/12/2026, đã thử gần hết chức năng. Chưa ghi rõ: mẫu máy, số phiên bản cụ thể và những chức năng chưa thử. |
 | CachyOS | Chưa thử |
 | x86_64 | Thử nghiệm |
 | ARM64 | Chưa thử |
@@ -244,7 +244,6 @@ Plugin Decky chỉ nhận được số liệu Steam báo, sau Steam Input.
 ## Kế hoạch
 
 - Thử trên máy thật chạy SteamOS và CachyOS
-- Thử trên máy thật với Decky Loader chính thức
 - Đo bộ nhớ và mức hao pin trên máy cầm tay
 
 ## Tự build

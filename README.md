@@ -124,10 +124,10 @@ Everything works with a controller, a mouse, a keyboard or touch; Aster follows 
 
 | | Status |
 |---|---|
-| Decky Reloaded | Aster 0.8.5 tested in simulation. Aster 0.8.1 ran on one PC. |
-| Decky Loader | API verified, tested in simulation |
+| Decky Reloaded | Aster 0.8.5 tested in simulation. Aster 0.8.1 ran on one PC. Also ran on Bazzite, see below. |
+| Decky Loader | API verified, tested in simulation. Ran on Bazzite, see below. |
 | SteamOS | Not tested |
-| Bazzite | Tested on real hardware by the maintainer; works well. Device model, Bazzite version, loader, Aster version, test date and features covered: unspecified. |
+| Bazzite | Tested on real hardware by the maintainer with both Decky Loader and Decky Reloaded; works well. Bazzite and Aster were the latest versions as of December 30, 2026, and nearly all features were tried. Device model, exact version numbers and the features not tried: unspecified. |
 | CachyOS | Not tested |
 | x86_64 | Experimental |
 | ARM64 | Not tested |
@@ -244,7 +244,6 @@ Decky plugins receive what Steam reports, after Steam Input.
 ## Roadmap
 
 - Test on SteamOS and CachyOS hardware
-- Test on official Decky Loader hardware
 - Measure memory and battery use on a handheld
 
 ## Build from source
