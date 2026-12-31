@@ -8,7 +8,7 @@
 
 <a href="https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip"><img src="docs/brand/download-vi.svg" width="320" alt="Tải cho Linux"></a>
 
-[English](README.md) · **Tiếng Việt** · [Cài đặt nhanh](#cài-đặt-nhanh) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[English](README.md) · **Tiếng Việt** · [Cài đặt nhanh](#cài-đặt-nhanh) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp) · [🗺️ **Sơ đồ mã nguồn (đọc từ đây)**](DESIGN-SYSTEM.md)
 
 🔊 Bật tiếng trên trình phát để nghe nhạc và âm thanh điều hướng.<br>
 <a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux-intro.mp4">Tải video 1080p</a> · 90 s · 60 fps · 60,5 MB

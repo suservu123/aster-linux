@@ -8,7 +8,7 @@
 
 <a href="https://github.com/suservu123/aster-linux/releases/latest/download/aster-linux.zip"><img src="docs/brand/download-en.svg" width="320" alt="Download for Linux"></a>
 
-**English** · [Tiếng Việt](README.vi.md) · [Quick Installation](#quick-installation) · [FAQ](#faq)
+**English** · [Tiếng Việt](README.vi.md) · [Quick Installation](#quick-installation) · [FAQ](#faq) · [🗺️ **Code map (start here)**](DESIGN-SYSTEM.md)
 
 🔊 Unmute the player to hear the music and menu sounds.<br>
 <a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux-intro.mp4">Download 1080p video</a> · 90 s · 60 fps · 60.5 MB
