@@ -36,7 +36,7 @@ if not source:
 
     asyncio.run(check(call))
 else:
-    # Packages a loader's process imports and Aster's test does not use: empty stand-ins, so nothing has to be installed.
+    # Modules the loader imports but this test never uses: empty stand-ins, so nothing is installed.
     from unittest.mock import MagicMock
     for name in ("setproctitle", "aiohttp", "aiohttp.web", "aiohttp.web_middlewares", "aiohttp.typedefs", "certifi", "packaging", "packaging.version", "watchdog", "multidict"):
         sys.modules[name] = MagicMock(__path__=[], __spec__=None)

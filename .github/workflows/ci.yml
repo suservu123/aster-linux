@@ -16,5 +16,5 @@ jobs:
           node-version: 26
       - run: sudo apt-get update && sudo apt-get install -y python3 unzip zip
       - run: npm ci
-      # Unit tests, build, ZIP, then the compatibility tests on that ZIP; the first failure stops it.
+      # Unit tests, build, ZIP, then compatibility tests on that ZIP. Stops at the first failure.
       - run: npm run package

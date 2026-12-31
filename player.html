@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- YouTube's own player for the trailers of games Steam has none for. It needs a page with an address, which Steam's windows lack. -->
+<!-- YouTube trailer player, used when Steam has no video file for a game. It must be a page with its own address.
+     Controlled by src/video/player/youtube.ts through messages. -->
 <meta charset="utf-8">
 <style>html, body, #player { margin: 0; width: 100%; height: 100%; border: 0; background: #000; overflow: hidden; }</style>
 <div id="player"></div>
@@ -7,10 +8,10 @@
   let loud = 50;
   let ids = [], silent = false, ready = false, turn = 0;
   let at = 0, failed = 0, started = false, shown = false, held = false, player, fade, hidden;
-  // Made ready ahead of its game: it runs unseen past YouTube's own button, then crawls.
-  // Not paused, nor wound back when it is wanted: YouTube would show that button again.
+  // A player prepared early runs unseen until YouTube's own play button is gone, then crawls.
+  // Do not pause or rewind it when it is needed: YouTube would show that button again.
   let early = false, waiting = false;
-  // Only heard: from its first second to its last.
+  // Sound only: play from the first second to the last.
   let song = false;
   const tell = (state) => parent.postMessage({ aster: state, id: ids[at] }, "*");
   const fadeTo = (goal, ms, then) => {
@@ -23,7 +24,7 @@
     }, 50);
   };
   let reached = 0, broke = 0, spot = -1, moved = Infinity;
-  /** On to the next one, or the end of the list. */
+  /** Go to the next video, or to the end of the list. */
   const skip = (why) => { tell(why); shown = waiting = false; clearInterval(fade); player.setVolume(0); moved = Infinity; if (++failed < ids.length) next(); else tell("failed"); };
   const next = () => { reached = broke = 0; started = false; if (ids.length) { at = (at + 1) % ids.length; turn++; player.loadVideoById(ids[at]); } };
   const start = () => {
@@ -35,10 +36,10 @@
     if (silent || early) player.mute(); else player.unMute();
     player.setPlaybackRate(1);
     player.loadVideoById(ids[at]);
-    // Sound may be refused before the first key press: the picture alone then.
+    // Sound may be refused before the first key press: then show the picture only.
     setTimeout(() => { if (mine === turn && !started && !held && player.getPlayerState() !== YT.PlayerState.BUFFERING) { player.mute(); player.playVideo(); } }, 3000);
   };
-  // From the last time it began to run: a stop for data brings YouTube's button back.
+  // Count from the last time it started: after waiting for data YouTube shows its button again.
   const unseen = () => {
     clearTimeout(hidden);
     const mine = turn;
@@ -50,9 +51,9 @@
     }, 4800);
   };
   const appear = () => { shown = true; tell("playing"); fadeTo(loud, 1100); };
-  // Out before the end, so that the last picture never just disappears.
+  // Leave before the end so the last picture does not vanish suddenly.
   setInterval(() => {
-    // Waiting for long, it starts over, so that its game still finds the beginning.
+    // If it waited a long time, start over so the game still gets the beginning.
     if (waiting && player.getCurrentTime() > 10) start();
     // Stood still for long without being told to: YouTube sends nothing more. Before its beginning it may be showing an advertisement.
     const now = player?.getCurrentTime?.() ?? -1;

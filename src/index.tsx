@@ -1,56 +1,85 @@
-import { AuroraSettings } from "./AuroraPage";
-import { openUpdate, SETTINGS } from "./Corner";
-import { updateNow, useUpdate } from "./notice";
-import { exportLog, showLog } from "./panes";
-import { version } from "./version";
-import { w } from "./words";
-import { noteRunning } from "./playtime";
-import { mainDocument, onGameInFront, onGamesChange, runningGames, runningShortcuts } from "./steam";
-import { every, setCovered } from "./front";
-import { closeHall } from "./cinema";
-import { closeSounds } from "./sounds";
-import { styleSteamMenus } from "./theme";
+// MAIN FILE. Start reading here. Decky calls definePlugin() below when the plugin loads.
+// What it does: puts Aster in place of Steam's Home, Library and Downloads, and adds the settings page.
+// First priority: never break Steam. Each part starts on its own with begin(); if one fails the others still run,
+// and Home falls back to Steam's own screen. Everything started here is undone when the plugin unloads.
+// Order: screens, then the settings page, then global helpers and background watchers.
+// Next file to read: home/Home.tsx. Project map: ../DESIGN-SYSTEM.md.
+//
+// Uses: ./animation/intro.ts, ./components/corner/places.tsx, ./components/gauges.tsx, ./components/notice.tsx,
+//   ./controller/Skins.tsx, ./core/front.ts, ./core/log.ts, ./core/screen.ts, ./core/settings.ts, ./core/update.ts,
+//   ./core/version.ts, ./core/words.ts, ./home/Home.tsx, ./home/Launch.tsx, ./home/Now.tsx, ./input/InputWatch.tsx,
+//   ./pages/AuroraPage.tsx, ./pages/DownloadPage.tsx, ./pages/settings/Misc.tsx, ./steam/playtime.ts,
+//   ./steam/status.ts, ./steam/steam.ts, ./theme/theme.ts, ./video/cinema.ts, ./video/quality.ts, ./video/sounds.ts
+
+import { AuroraSettings } from "./pages/AuroraPage";
+import { openUpdate, SETTINGS } from "./components/corner/places";
+import { updateNow, useUpdate } from "./components/notice";
+import { exportLog, showLog } from "./pages/settings/Misc";
+import { version } from "./core/version";
+import { w } from "./core/words";
+import { noteRunning } from "./steam/playtime";
+import { mainDocument, onGameInFront, onGamesChange, runningGames, runningShortcuts } from "./steam/steam";
+import { every, setCovered } from "./core/front";
+import { closeHall } from "./video/cinema";
+import { closeSounds } from "./video/sounds";
+import { styleSteamMenus } from "./theme/theme";
 import { definePlugin, routerHook, toaster } from "@decky/api";
-import { foundUpdate, lookForUpdate, watchUpdate } from "./update";
+import { foundUpdate, lookForUpdate, watchUpdate } from "./core/update";
 import { ButtonItem, PanelSection, PanelSectionRow, ToggleField, staticClasses } from "@decky/ui";
-import { Downloads } from "./DownloadPage";
-import { Fallback, Home } from "./Home";
-import { note } from "./log";
+import { Downloads } from "./pages/DownloadPage";
+import { Fallback, Home } from "./home/Home";
+import { note } from "./core/log";
 import type { ComponentType, ReactNode } from "react";
-import { Now } from "./Now";
-import { replaceSteamsVideo } from "./intro";
-import { Launch } from "./Launch";
-import { powerChanged, readFrom } from "./quality";
-import { watchSleep } from "./screen";
-import { change, currentSettings, useSettings, saveOnLeave } from "./settings";
-import { Gauges } from "./gauges";
-import { InputWatch } from "./InputWatch";
-import { Skins } from "./Skins";
-import { batteryOf } from "./status";
+import { Now } from "./home/Now";
+import { replaceSteamsVideo } from "./animation/intro";
+import { Launch } from "./home/Launch";
+import { powerChanged, readFrom } from "./video/quality";
+import { watchSleep } from "./core/screen";
+import { change, currentSettings, useSettings, saveOnLeave } from "./core/settings";
+import { Gauges } from "./components/gauges";
+import { InputWatch } from "./input/InputWatch";
+import { Skins } from "./controller/Skins";
+import { batteryOf } from "./steam/status";
 
 const ROUTE = "/library/home";
-/** Where "Library" in Steam's menu leads. */
 const LIBRARY = "/library";
 const DOWNLOADS = "/library/downloads";
 const LAUNCH = "AsterLaunch";
-const SKINS = "AsterSkins", GAUGES = "AsterGauges", WATCH = "AsterInput";
+const SKINS = "AsterSkins",
+  GAUGES = "AsterGauges",
+  WATCH = "AsterInput";
 
-/** The way out when Aster's own pages fail: turn it off, update it, or see what went wrong. Everything else is in Aster's settings. */
 function Settings() {
-  const { enabled } = useSettings(), found = useUpdate();
+  const { enabled } = useSettings(),
+    found = useUpdate();
   return (
     <PanelSection>
       <PanelSectionRow>
         <ToggleField label="Aster" checked={enabled} onChange={(enabled) => change({ enabled })} />
       </PanelSectionRow>
       <PanelSectionRow>
-        {found.at === "newer"
-          ? <ButtonItem layout="below" description={w("updateNote")} onClick={updateNow}>{w("update")} v{found.release.version}</ButtonItem>
-          : <ButtonItem layout="below" description={`v${version}${found.at === "unknown" ? "" : ` · ${w(found.at)}`}`} disabled={found.at === "checking"} onClick={() => void lookForUpdate(true)}>{w("updateCheck")}</ButtonItem>}
+        {found.at === "newer" ? (
+          <ButtonItem layout="below" description={w("updateNote")} onClick={updateNow}>
+            {w("update")} v{found.release.version}
+          </ButtonItem>
+        ) : (
+          <ButtonItem
+            layout="below"
+            description={`v${version}${found.at === "unknown" ? "" : ` · ${w(found.at)}`}`}
+            disabled={found.at === "checking"}
+            onClick={() => void lookForUpdate(true)}
+          >
+            {w("updateCheck")}
+          </ButtonItem>
+        )}
       </PanelSectionRow>
       <PanelSectionRow>
-        <ButtonItem layout="below" onClick={showLog}>{w("log")}</ButtonItem>
-        <ButtonItem layout="below" description={w("exportNote")} onClick={exportLog}>{w("exportLog")}</ButtonItem>
+        <ButtonItem layout="below" onClick={showLog}>
+          {w("log")}
+        </ButtonItem>
+        <ButtonItem layout="below" description={w("exportNote")} onClick={exportLog}>
+          {w("exportLog")}
+        </ButtonItem>
       </PanelSectionRow>
     </PanelSection>
   );
@@ -64,13 +93,11 @@ const Icon = () => (
 
 const countGames = () => noteRunning(runningGames(), runningShortcuts());
 
-/** Steam does not always say that it is in front again when a game ends. */
 const gamesChanged = () => {
   countGames();
   if (!runningGames().length) setCovered(false);
 };
 
-/** Behind a game nothing of ours may play, load or keep a sound device open. */
 const cover = (front: boolean) => {
   countGames();
   setCovered(front, () => runningGames().length > 0);
@@ -80,17 +107,17 @@ const cover = (front: boolean) => {
 };
 
 const TOLD = "aster-linux-update-told";
-/** One word about each new version; the button stays in Aster's tab. */
 const tellUpdate = () => {
   const found = foundUpdate();
   if (found.at !== "newer" || localStorage.getItem(TOLD) === found.release.version) return;
-  try { localStorage.setItem(TOLD, found.release.version); } catch { /* said again next time */ }
+  try {
+    localStorage.setItem(TOLD, found.release.version);
+  } catch {}
   toaster.toast({ title: `Aster v${found.release.version}`, body: w("updateToast"), onClick: openUpdate });
 };
 
 export default definePlugin(() => {
   const undo: (() => void)[] = [];
-  // Each part alone: one that a Steam update broke is left out, and what did start is always taken back.
   const begin = (part: string, start: () => (() => void) | null) => {
     try {
       const end = start();
@@ -99,22 +126,32 @@ export default definePlugin(() => {
       note(`${part} left out`, error);
     }
   };
-  const patch = (path: string, page: (original: ReactNode) => ReactNode) => begin(path, () => {
-    const put = routerHook.addPatch(path, (route) => ({ ...route, children: page(route.children as ReactNode) }));
-    return () => routerHook.removePatch(path, put);
-  });
-  // Decky Loader draws these with nothing around them: an error in one would take all of Steam's interface with it.
-  const add = (name: string, Part: ComponentType) => begin(name, () => {
-    routerHook.addGlobalComponent(name, () => <Fallback original={null}><Part /></Fallback>);
-    return () => routerHook.removeGlobalComponent(name);
-  });
+  const patch = (path: string, page: (original: ReactNode) => ReactNode) =>
+    begin(path, () => {
+      const put = routerHook.addPatch(path, (route) => ({ ...route, children: page(route.children as ReactNode) }));
+      return () => routerHook.removePatch(path, put);
+    });
+  const add = (name: string, Part: ComponentType) =>
+    begin(name, () => {
+      routerHook.addGlobalComponent(name, () => (
+        <Fallback original={null}>
+          <Part />
+        </Fallback>
+      ));
+      return () => routerHook.removeGlobalComponent(name);
+    });
   patch(ROUTE, (original) => <Home original={original} />);
   patch(LIBRARY, (original) => <Home original={original} library />);
   patch(DOWNLOADS, (original) => <Downloads original={original} />);
-  readFrom(() => currentSettings().mode, () => batteryOf((globalThis as any).SystemPowerStore), () => currentSettings().lowPower);
+  readFrom(
+    () => currentSettings().mode,
+    () => batteryOf((globalThis as any).SystemPowerStore),
+    () => currentSettings().lowPower,
+  );
   begin("battery", () => {
-    // After Steam's own store has taken the news in.
-    const told = (globalThis as any).SteamClient?.System?.RegisterForBatteryStateChanges?.(() => setTimeout(powerChanged));
+    const told = (globalThis as any).SteamClient?.System?.RegisterForBatteryStateChanges?.(() =>
+      setTimeout(powerChanged),
+    );
     return () => told?.unregister?.();
   });
   begin(SETTINGS, () => {
@@ -127,17 +164,29 @@ export default definePlugin(() => {
   add(GAUGES, Gauges);
   add(WATCH, InputWatch);
   begin("updates", () => watchUpdate(tellUpdate));
-  begin("updates", () => { void lookForUpdate(); return every(1800_000, () => void lookForUpdate()); });
+  begin("updates", () => {
+    void lookForUpdate();
+    return every(1800_000, () => void lookForUpdate());
+  });
   begin("sleep", watchSleep);
   begin("menus", styleSteamMenus);
-  begin("games", () => { countGames(); undo.push(countGames); return onGamesChange(gamesChanged); });
+  begin("games", () => {
+    countGames();
+    undo.push(countGames);
+    return onGamesChange(gamesChanged);
+  });
   begin("intro", () => replaceSteamsVideo(currentSettings().enabled && currentSettings().intro, mainDocument));
   undo.push(closeSounds, closeHall);
   begin("front", () => onGameInFront(cover));
   return {
     name: "Aster",
     titleView: <div className={staticClasses.Title}>Aster</div>,
-    content: <><Now /><Settings /></>,
+    content: (
+      <>
+        <Now />
+        <Settings />
+      </>
+    ),
     icon: <Icon />,
     onDismount: () => {
       for (const end of undo.splice(0)) {

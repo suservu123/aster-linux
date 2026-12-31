@@ -262,9 +262,9 @@ Design, layout and motion of Home and the game page are based on **[Aster](https
 <summary><b>Everyone whose work is used</b></summary>
 <br>
 
-- `src/LaunchWave.tsx` and the motion in `src/Launch.tsx` come from Aster's code, changed to run in Steam's window.
-- `src/trailers.ts` and its test: [decky-trailer-hero](https://github.com/Ak4ai/decky-trailer-hero) by Ak4ai (Henrique), BSD-3-Clause, [license](LICENSE-decky-trailer-hero). Sound was added.
-- `src/anime4k.ts`: [Anime4K](https://github.com/bloc97/Anime4K) by bloc97, MIT, [license](LICENSE-Anime4K). `src/upscale.ts` runs it with WebGL.
+- `src/home/LaunchWave.tsx` and the motion in `src/home/Launch.tsx` come from Aster's code, changed to run in Steam's window.
+- `src/video/trailers.ts` and its test: [decky-trailer-hero](https://github.com/Ak4ai/decky-trailer-hero) by Ak4ai (Henrique), BSD-3-Clause, [license](LICENSE-decky-trailer-hero). Sound was added.
+- `src/video/anime4k/`: [Anime4K](https://github.com/bloc97/Anime4K) by bloc97, MIT, [license](LICENSE-Anime4K). `src/video/upscale.ts` runs it with WebGL.
 - **FluxArc / punktfunk** (MIT or Apache-2.0): direction from the gyro and how the DualSense model is cut, [license](LICENSE-FluxArc).
 - Finding trailers and genres on IGN: [Decky Metadata](https://github.com/beallio/Decky-Metadata) by beallio (GPL-3.0-or-later).
 - The idea of music after the trailers: [Game Theme Music](https://github.com/OMGDuke/SDH-GameThemeMusic) by OMGDuke; none of its code is used.

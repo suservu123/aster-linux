@@ -50,7 +50,7 @@ for bad in ("1);alert(1", float("nan")):
     raise AssertionError(bad)
 print("shape_youtube ok")
 
-# Steam's port shut, or Steam silent: an error within the time the interface waits, and no task left behind.
+# If Steam's port is closed or silent, expect an error in time and no task left running.
 class Shut(Session):
     def get(self, _): raise ConnectionRefusedError("localhost:8080")
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NAMES, pickFinale } from "../src/finales.ts";
-import { isDue } from "../src/intro.ts";
+import { NAMES, pickFinale } from "../src/animation/finales.ts";
+import { isDue } from "../src/animation/intro.ts";
 
 test("the eye wakes once, and only while Steam is starting", () => {
   assert.equal(isDue(false, 8_000), true);
@@ -10,7 +10,8 @@ test("the eye wakes once, and only while Steam is starting", () => {
 });
 
 test("each way of waking comes once before any comes again, and never twice in a row", () => {
-  let seen: string[] = [], last = "";
+  let seen: string[] = [],
+    last = "";
   for (let round = 0; round < 6; round++) {
     const names = NAMES.map(() => {
       const next = pickFinale(seen);

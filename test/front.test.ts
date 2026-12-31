@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { every, isSeen, setCovered, watchSeen } from "../src/front.ts";
+import { every, isSeen, setCovered, watchSeen } from "../src/core/front.ts";
 
 test("a game in front covers the interface even when its window stays visible", () => {
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" }) as unknown as Document;
-  let told = 0, running = true;
+  let told = 0,
+    running = true;
   const end = watchSeen(doc, () => told++);
   setCovered(true, () => running);
   setCovered(true);

@@ -262,9 +262,9 @@ Thiết kế, bố cục và chuyển động của Home và trang game dựa tr
 <summary><b>Tất cả những người có đóng góp được dùng</b></summary>
 <br>
 
-- `src/LaunchWave.tsx` và chuyển động trong `src/Launch.tsx` lấy từ mã của Aster, sửa để chạy trong cửa sổ Steam.
-- `src/trailers.ts` và test của nó: [decky-trailer-hero](https://github.com/Ak4ai/decky-trailer-hero) của Ak4ai (Henrique), BSD-3-Clause, [giấy phép](LICENSE-decky-trailer-hero). Đã thêm phần tiếng.
-- `src/anime4k.ts`: [Anime4K](https://github.com/bloc97/Anime4K) của bloc97, MIT, [giấy phép](LICENSE-Anime4K). `src/upscale.ts` chạy nó bằng WebGL.
+- `src/home/LaunchWave.tsx` và chuyển động trong `src/home/Launch.tsx` lấy từ mã của Aster, sửa để chạy trong cửa sổ Steam.
+- `src/video/trailers.ts` và test của nó: [decky-trailer-hero](https://github.com/Ak4ai/decky-trailer-hero) của Ak4ai (Henrique), BSD-3-Clause, [giấy phép](LICENSE-decky-trailer-hero). Đã thêm phần tiếng.
+- `src/video/anime4k/`: [Anime4K](https://github.com/bloc97/Anime4K) của bloc97, MIT, [giấy phép](LICENSE-Anime4K). `src/video/upscale.ts` chạy nó bằng WebGL.
 - **FluxArc / punktfunk** (MIT hoặc Apache-2.0): cách tính hướng từ con quay và cách cắt mô hình DualSense, [giấy phép](LICENSE-FluxArc).
 - Cách tìm trailer và thể loại trên IGN: [Decky Metadata](https://github.com/beallio/Decky-Metadata) của beallio (GPL-3.0-or-later).
 - Ý tưởng phát nhạc sau trailer: [Game Theme Music](https://github.com/OMGDuke/SDH-GameThemeMusic) của OMGDuke; không dùng mã của dự án này.

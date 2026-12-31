@@ -1,4 +1,6 @@
-# The only part of Aster outside Steam's interface: puts the log on the desktop, lists folders and tells games from other programs, and shapes the sound of YouTube's player.
+# Python backend: the few things the Steam interface cannot do itself.
+# Saves the log to the desktop, lists folders, finds games, and changes YouTube sound.
+# Called from: src/core/log.ts, src/library/AddGame.tsx, src/video/player/youtubeSound.ts
 import asyncio
 import json
 import os
@@ -37,13 +39,13 @@ def listing(home: Path, path: str) -> dict:
                 continue
             if one.is_dir():
                 folders.append(one.name)
-            # Linux games often have no ending, only leave to run.
+            # Linux games often have no file extension, only the permission to run.
             elif one.suffix.lower() in GAME_FILES or not one.suffix and one.is_file() and os.access(one, os.X_OK):
                 files.append(one.name)
         except OSError:
             continue
     tops = places(home)
-    # shortcut: the first 500 of each; page them if a player has a longer folder.
+    # shortcut: only the first 500 of each are listed; add paging if a player has a larger folder.
     return {
         "path": str(folder), "up": "" if folder in [top for _, top in tops] else str(folder.parent),
         "folders": sorted(folders, key=str.casefold)[:500], "files": sorted(files, key=str.casefold)[:500],
@@ -56,7 +58,7 @@ def games(folders: list[Path]) -> list[str]:
     names = set()
     for file in (one for folder in folders for one in folder.rglob("*.desktop")):
         try:
-            # Its other sections are about the program's actions.
+            # Later sections of the file describe extra actions, not the program.
             entry = file.read_text(encoding="utf-8", errors="replace").split("\n[Desktop Action", 1)[0]
         except OSError:
             continue
@@ -68,7 +70,7 @@ def games(folders: list[Path]) -> list[str]:
 STEAM = "http://localhost:8080"  # where Decky, too, speaks to Steam's browser
 OURS = "aster=1"  # in the address of our own YouTube players, and of no one else's
 
-# Runs in YouTube's frame, which no other page can reach into.
+# This script runs inside the YouTube frame, which the plugin page cannot reach directly.
 SHAPE = """(async ([bass, treble, level]) => {
   const video = document.querySelector("video");
   if (!video || !location.search.includes("aster=1")) return "no video";
@@ -103,7 +105,7 @@ async def ask(session, target: dict, script: str) -> list[str]:
     async with session.ws_connect(target["webSocketDebuggerUrl"]) as socket:
         where = [{}]
         if target["type"] == "page":
-            # Without a process of their own, YouTube's frames are worlds within the page.
+            # A frame without its own process is found as a context inside the page.
             await socket.send_json({"id": 1, "method": "Runtime.enable"})
             where = []
             async for message in socket:

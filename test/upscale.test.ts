@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MEDIUM, SMALL } from "../src/anime4k.ts";
-import { isBehind, sharpPlan, stepsOf } from "../src/upscale.ts";
+import { MEDIUM } from "../src/video/anime4k/medium.ts";
+import { SMALL } from "../src/video/anime4k/small.ts";
+import { isBehind, sharpPlan, stepsOf } from "../src/video/upscale.ts";
 
 test("trailers are enlarged to the screen they are on, and only where it shows more than they have", () => {
   assert.deepEqual(sharpPlan(940, 528, 1920, 1080), { size: [1923, 1080], passes: 1 });
@@ -30,13 +31,13 @@ test("every pass of a network reads only what an earlier one wrote", () => {
 test("a slow screen is not taken for a slow chip", () => {
   assert.equal(isBehind(120, 120, 2, 60), false);
   assert.equal(isBehind(120, 240, 4, 60), true);
-  // Every second picture of a 60 fps trailer is all that a 30 Hz television shows.
   assert.equal(isBehind(120, 240, 4, 30), false);
   assert.equal(isBehind(120, 240, 4, 144), true);
 });
 
 test("a tint in the shadows is noticed, and sharper edges are not one", async () => {
-  const { isTinted, tones } = await import("../src/upscale.ts"), picture = (shadow: number[]) => [...shadow, 255, 200, 200, 200, 255];
+  const { isTinted, tones } = await import("../src/video/upscale.ts"),
+    picture = (shadow: number[]) => [...shadow, 255, 200, 200, 200, 255];
   const green = tones(picture([30, 50, 30]));
   assert.deepEqual(green, [30, 50, 30, 200, 200, 200]);
   assert.ok(isTinted(green, tones(picture([42, 44, 32]))));
