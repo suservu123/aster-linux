@@ -6,7 +6,9 @@
 import { rem, txt, low, narrow, TINY } from "../../core/unit.ts";
 import { fitCss } from "../fit.ts";
 
-export const touchCss = `.aster-home .hand-keys { position: absolute; z-index: 8; right: max(${rem(4.2)}, var(--cut-r, 0px)); bottom: max(${rem(1.4)}, env(safe-area-inset-bottom, 0px)); display: flex; gap: ${rem(1)}; animation: aster-hand-rest .6s ease 4s forwards; }
+export const touchCss = `.aster-home .hand-keys:has(.is-focused) { animation: none; opacity: 1; }
+.aster-home .hand-key.is-focused { background: var(--aster-ink); color: #0b0b0c; transform: scale(1.08); box-shadow: 0 0 0 2px var(--aster-accent); }
+.aster-home .hand-keys { position: absolute; z-index: 8; right: max(${rem(4.2)}, var(--cut-r, 0px)); bottom: max(${rem(1.4)}, env(safe-area-inset-bottom, 0px)); display: flex; gap: ${rem(1)}; animation: aster-hand-rest .6s ease 4s forwards; }
 @keyframes aster-hand-rest { to { opacity: .55; } }
 .aster-home.is-covered .hand-keys { right: auto; bottom: auto; left: ${rem(11.5)}; top: ${rem(0.5)}; }
 .aster-home.is-library .hand-keys { right: ${rem(4.5)}; bottom: ${rem(1)}; }

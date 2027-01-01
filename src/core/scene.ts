@@ -1,7 +1,8 @@
 // Loads a background picture before showing it.
 //
 // Uses: ../steam/steam.ts
-// Used by: ../home/Launch.tsx, ../home/hooks/useScenes.ts, ../home/parts/hero.tsx, ../pages/settings/shared.tsx
+// Used by: ../animation/launch/Launch.tsx, ../home/hooks/useScenes.ts, ../home/parts/hero.tsx,
+//   ../pages/settings/shared.tsx
 
 import { readDetails, type Details, type Game } from "../steam/steam.ts";
 

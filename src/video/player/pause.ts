@@ -1,7 +1,7 @@
 // Pauses trailers when covered or when the screen sleeps.
 //
 // Uses: ./fade.ts
-// Used by: ../../animation/eye/sleep.ts, ../../animation/eye/useEyeLife.ts, ../../home/Launch.tsx,
+// Used by: ../../animation/eye/sleep.ts, ../../animation/eye/useEyeLife.ts, ../../animation/launch/Launch.tsx,
 //   ../../home/hooks/useMenuPause.ts, ./earlyTrailer.ts, ./file.ts, ./playIn.ts, ./song.ts, ../trailer.tsx
 
 import { fadeVolume } from "./fade.ts";

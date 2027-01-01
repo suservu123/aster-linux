@@ -1,18 +1,18 @@
 // Reads the game list and art from Steam.
 //
 // Uses: ./playtime.ts, ./trophies.ts
-// Used by: ../components/gauges.tsx, ../controller/Skins.tsx, ../core/scene.ts, ../core/store.ts, ../home/Launch.tsx,
-//   ../home/Now.tsx, ../home/TonightReel.tsx, ../home/controls/actions.ts, ../home/hooks/useBackdrop.ts,
-//   ../home/hooks/useColours.ts, ../home/hooks/useEyeStory.ts, ../home/hooks/useHomeState.ts,
-//   ../home/hooks/useInfo.ts, ../home/hooks/useLibraryView.ts, ../home/hooks/useLive.ts,
-//   ../home/hooks/useMenuPause.ts, ../home/hooks/usePanels.ts, ../home/hooks/useRunningGame.ts,
-//   ../home/hooks/useScenes.ts, ../home/hooks/useSelection.ts, ../home/hooks/useShelf.ts,
-//   ../home/hooks/useTrailerPreload.ts, ../home/hooks/useTrophyRoom.ts, ../home/hooks/useZone.ts, ../home/memory.ts,
-//   ../home/parts/shelf.tsx, ../home/tonight.ts, ../home/view/Shelf.tsx, ../index.tsx, ../library/Library.tsx,
-//   ../library/tabs.ts, ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx, ../pages/GamePage.tsx, ../pages/Wifi.tsx,
-//   ../pages/settings/Companion.tsx, ../pages/settings/Misc.tsx, ../pages/settings/System.tsx,
-//   ../pages/settings/shared.tsx, ../theme/style.ts, ../theme/theme.ts, ../video/player/earlyTrailer.ts,
-//   ../video/player/song.ts, ../video/player/youtube.ts, ../video/trailer.tsx
+// Used by: ../animation/launch/Launch.tsx, ../components/gauges.tsx, ../controller/Skins.tsx, ../core/scene.ts,
+//   ../core/store.ts, ../home/Now.tsx, ../home/TonightReel.tsx, ../home/controls/actions.ts,
+//   ../home/hooks/useBackdrop.ts, ../home/hooks/useColours.ts, ../home/hooks/useEyeStory.ts,
+//   ../home/hooks/useHomeState.ts, ../home/hooks/useInfo.ts, ../home/hooks/useLibraryView.ts,
+//   ../home/hooks/useLive.ts, ../home/hooks/useMenuPause.ts, ../home/hooks/usePanels.ts,
+//   ../home/hooks/useRunningGame.ts, ../home/hooks/useScenes.ts, ../home/hooks/useSelection.ts,
+//   ../home/hooks/useShelf.ts, ../home/hooks/useTrailerPreload.ts, ../home/hooks/useTrophyRoom.ts,
+//   ../home/hooks/useZone.ts, ../home/memory.ts, ../home/parts/shelf.tsx, ../home/tonight.ts, ../home/view/Shelf.tsx,
+//   ../index.tsx, ../library/Library.tsx, ../library/tabs.ts, ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx,
+//   ../pages/GamePage.tsx, ../pages/Wifi.tsx, ../pages/settings/Companion.tsx, ../pages/settings/Misc.tsx,
+//   ../pages/settings/System.tsx, ../pages/settings/shared.tsx, ../theme/style.ts, ../theme/theme.ts,
+//   ../video/player/earlyTrailer.ts, ../video/player/song.ts, ../video/player/youtube.ts, ../video/trailer.tsx
 
 import { tallyOf, type Tally } from "./trophies.ts";
 import { countedMinutes } from "./playtime.ts";
@@ -210,5 +210,19 @@ export function onLaunch(
   ];
   return () => handles.forEach((handle) => handle?.unregister?.());
 }
+
+/**
+ * How much of a launch's shader step is done, or nothing when the launch is at another step.
+ * Steam's own dialog asks the same way.
+ */
+export function shaderProgress(action: number, told: (percent?: number) => void) {
+  steam.SteamClient?.Apps?.GetGameActionDetails?.(action, (details: any) => {
+    if (details?.strTaskName !== "ProcessingShaderCache") return told();
+    const done = details.numDone ?? parseInt(details.strNumDone ?? "0"),
+      total = details.numTotal ?? parseInt(details.strNumTotal ?? "0");
+    told(total > 0 && done <= total ? Math.floor((done * 100) / total) : 0);
+  });
+}
+export const skipShaderStep = (action: number) => steam.SteamClient.Apps.ContinueGameAction?.(action, "SkipShaders");
 
 export const openNetworkSettings = () => mainWindow()?.Navigator?.Settings?.("Internet");

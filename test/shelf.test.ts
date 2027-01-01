@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { lastPlayed, playedTime } from "../src/core/format.ts";
-import { onLaunch, play, readDetails, readShelf } from "../src/steam/steam.ts";
+import { onLaunch, shaderProgress, play, readDetails, readShelf } from "../src/steam/steam.ts";
 import { cleanName, parseStore, parseYouTube, pickStoreId } from "../src/steam/storeInfo.ts";
 
 const steam = globalThis as any;
@@ -107,6 +107,22 @@ test("only launches start the effect, and a question or error from Steam ends it
   assert.deepEqual(seen, ["620", "stop", "stop", "end"]);
   stop();
   assert.equal(handles, 0);
+});
+
+test("only the shader step of a launch has a share done", () => {
+  let told: any;
+  steam.SteamClient = { Apps: { GetGameActionDetails: (_: number, back: (d: unknown) => void) => back(told) } };
+  const ask = () => {
+    let got: number | undefined = -1;
+    shaderProgress(1, (percent) => (got = percent));
+    return got;
+  };
+  told = { strTaskName: "ProcessingShaderCache", strNumDone: "30", strNumTotal: "120" };
+  assert.equal(ask(), 25);
+  told = { strTaskName: "ProcessingShaderCache", strNumDone: "0", strNumTotal: "0" };
+  assert.equal(ask(), 0, "no total yet");
+  told = { strTaskName: "WaitingGameWindow" };
+  assert.equal(ask(), undefined);
 });
 
 test("the store's answer becomes the game page, and only Steam's own trailers are played", () => {

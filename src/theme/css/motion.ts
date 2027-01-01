@@ -5,7 +5,14 @@
 
 import { rem } from "../../core/unit.ts";
 
-export const motionCss = `@media (max-aspect-ratio: 3 / 2) { .aster-home .dl-column { width: ${rem(46)}; } }
+export const motionCss = `/* Nothing pops in: whatever arrives on screen fades and grows into its place. :where keeps any motion of its own. */
+.aster-home :where(.btn-round, .btn-tip, .friends-here > span, .load-bar, .load-percent, .load-note, .lib-get, .lib-count, .hero-live, .hero-resume, .search-hint, .wifi-note, .wifi-lock, .aster-now-row, .corner-bolt, .corner-count, .trophies-count, .dl-note, .dl-line, .dl-next, .dl-tick, .dl-logo, .set-value, .set-dot, .set-here, .pad-line, .pad-small) { animation: aster-appear .34s ease-out backwards; }
+.aster-launch :where(.launch-told, .launch-center) { animation: aster-appear .34s ease-out backwards; }
+.aster-home :where(.load-percent, .load-note) { animation-delay: .3s; }
+.aster-home .friends-here > span:nth-child(2) { animation-delay: .05s; } .aster-home .friends-here > span:nth-child(3) { animation-delay: .1s; } .aster-home .friends-here > span:nth-child(4) { animation-delay: .15s; } .aster-home .friends-here > span:nth-child(5) { animation-delay: .2s; }
+.aster-home .btn { transition-property: background, color, box-shadow, transform, opacity; }
+@keyframes aster-appear { from { opacity: 0; scale: .86; } }
+@media (max-aspect-ratio: 3 / 2) { .aster-home .dl-column { width: ${rem(46)}; } }
 @media (prefers-reduced-motion: reduce) {
   .aster-home *, .aster-home, .aster-launch *, .aster-launch { animation: none !important; transition: none !important; }
 }

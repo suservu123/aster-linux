@@ -1,9 +1,10 @@
 // Loads store details for the chosen game.
 //
-// Uses: ../../core/store.ts, ../../steam/steam.ts, ../../steam/storeInfo.ts
+// Uses: ../../core/i18n.ts, ../../core/store.ts, ../../steam/steam.ts, ../../steam/storeInfo.ts
 // Used by: ./useEyeStory.ts, ./useHomeState.ts
 
 import { useEffect, useState, type RefObject } from "react";
+import { locale } from "../../core/i18n.ts";
 import { type Game } from "../../steam/steam";
 import { isKnown, loadInfo, RETRY_MS } from "../../core/store";
 import type { StoreInfo } from "../../steam/storeInfo";
@@ -37,6 +38,7 @@ export function useInfo(
       clearTimeout(timer);
       clearTimeout(again);
     };
-  }, [id, youtube]);
+    // The words follow the language, so a change of it asks again.
+  }, [id, youtube, locale]);
   return found && found.id === id ? found.info : undefined;
 }

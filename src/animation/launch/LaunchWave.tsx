@@ -1,9 +1,9 @@
 // The wave effect inside the launch animation.
 //
-// Uses: ../animation/motion.tsx
+// Uses: ../motion.tsx
 // Used by: ./Launch.tsx
 
-import { isCalm } from "../animation/motion";
+import { isCalm } from "../motion";
 import { useLayoutEffect, useRef } from "react";
 
 const breathe = () => new Promise((resolve) => setTimeout(resolve));

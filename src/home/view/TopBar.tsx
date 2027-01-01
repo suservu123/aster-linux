@@ -1,12 +1,13 @@
 // The top of the screen: corner icons, the eye, the game title and the small panels.
 //
 // Uses: ../../animation/Eye.tsx, ../../animation/motion.tsx, ../../components/Corner.tsx,
-//   ../../components/corner/places.tsx, ../../core/i18n.ts, ../memory.ts, ../parts/hero.tsx, ./props.ts,
-//   ../../library/AddGame.tsx, ../../pages/Wifi.tsx
+//   ../../components/GameSigns.tsx, ../../components/corner/places.tsx, ../../core/i18n.ts, ../memory.ts,
+//   ../parts/hero.tsx, ./props.ts, ../../library/AddGame.tsx, ../../pages/Wifi.tsx
 // Used by: ../Home.tsx
 
 import { Here } from "../../components/corner/places";
 import { Corner } from "../../components/Corner";
+import { Friends } from "../../components/GameSigns";
 
 import { Eye } from "../../animation/Eye";
 
@@ -58,6 +59,7 @@ export function TopBar({ h, a, c }: ViewProps) {
           <Here place={spot} />
         </div>
       )}
+      {zone !== "viewer" && seen && !seen.shortcut && <Friends key={seen.id} id={seen.id} />}
       {zone !== "viewer" && (
         <div
           role="button"

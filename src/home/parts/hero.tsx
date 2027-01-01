@@ -96,7 +96,12 @@ export function Hero({
       </Eyebrow>
       <div className="hero-title">
         {logo ? (
-          <img className="hero-logo" data-app={game.id} src={logo} alt={game.name} />
+          <span key={game.id} className="hero-mark">
+            <img className="hero-halo" src={logo} alt="" aria-hidden />
+            <img className="hero-logo" data-app={game.id} src={logo} alt={game.name} />
+            {/* The logo is its own stencil, so the light shows on the lettering only. */}
+            <i className="hero-shine" style={{ WebkitMaskImage: `url("${logo}")`, maskImage: `url("${logo}")` }} />
+          </span>
         ) : (
           <div className="hero-name">{game.name}</div>
         )}

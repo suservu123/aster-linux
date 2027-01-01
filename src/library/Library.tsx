@@ -244,6 +244,7 @@ export function Library({
       className={`library${searching ? " is-searching" : ""}${found ? " is-found" : ""}`}
       style={{ "--aster-columns": columns } as CSSProperties}
     >
+      <span className="lib-jump" aria-hidden />
       <div className="lib-strip">
         {tabs.map(
           (one, i) =>

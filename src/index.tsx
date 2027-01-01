@@ -1,3 +1,11 @@
+//
+// Uses: ./animation/intro.ts, ./animation/launch/Launch.tsx, ./animation/mascots/PanelCrab.tsx,
+//   ./components/corner/places.tsx, ./components/gauges.tsx, ./components/notice.tsx, ./controller/Skins.tsx,
+//   ./core/front.ts, ./core/log.ts, ./core/screen.ts, ./core/settings.ts, ./core/update.ts, ./core/version.ts,
+//   ./core/words.ts, ./home/Home.tsx, ./home/Now.tsx, ./input/InputWatch.tsx, ./pages/AuroraPage.tsx,
+//   ./pages/DownloadPage.tsx, ./pages/settings/Misc.tsx, ./steam/playtime.ts, ./steam/status.ts, ./steam/steam.ts,
+//   ./theme/theme.ts, ./video/cinema.ts, ./video/quality.ts, ./video/sounds.ts
+
 // MAIN FILE. Start reading here. Decky calls definePlugin() below when the plugin loads.
 // What it does: puts Aster in place of Steam's Home, Library and Downloads, and adds the settings page.
 // First priority: never break Steam. Each part starts on its own with begin(); if one fails the others still run,
@@ -5,14 +13,9 @@
 // Order: screens, then the settings page, then global helpers and background watchers.
 // Next file to read: home/Home.tsx. Project map: ../DESIGN-SYSTEM.md.
 //
-// Uses: ./animation/intro.ts, ./components/corner/places.tsx, ./components/gauges.tsx, ./components/notice.tsx,
-//   ./controller/Skins.tsx, ./core/front.ts, ./core/log.ts, ./core/screen.ts, ./core/settings.ts, ./core/update.ts,
-//   ./core/version.ts, ./core/words.ts, ./home/Home.tsx, ./home/Launch.tsx, ./home/Now.tsx, ./input/InputWatch.tsx,
-//   ./pages/AuroraPage.tsx, ./pages/DownloadPage.tsx, ./pages/settings/Misc.tsx, ./steam/playtime.ts,
-//   ./steam/status.ts, ./steam/steam.ts, ./theme/theme.ts, ./video/cinema.ts, ./video/quality.ts, ./video/sounds.ts
-
 import { AuroraSettings } from "./pages/AuroraPage";
 import { openUpdate, SETTINGS } from "./components/corner/places";
+import { PanelCrab, type PanelAct } from "./animation/mascots/PanelCrab";
 import { updateNow, useUpdate } from "./components/notice";
 import { exportLog, showLog } from "./pages/settings/Misc";
 import { version } from "./core/version";
@@ -29,10 +32,10 @@ import { ButtonItem, PanelSection, PanelSectionRow, ToggleField, staticClasses }
 import { Downloads } from "./pages/DownloadPage";
 import { Fallback, Home } from "./home/Home";
 import { note } from "./core/log";
-import type { ComponentType, ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { Now } from "./home/Now";
 import { replaceSteamsVideo } from "./animation/intro";
-import { Launch } from "./home/Launch";
+import { Launch } from "./animation/launch/Launch";
 import { powerChanged, readFrom } from "./video/quality";
 import { watchSleep } from "./core/screen";
 import { change, currentSettings, useSettings, saveOnLeave } from "./core/settings";
@@ -50,36 +53,55 @@ const SKINS = "AsterSkins",
   WATCH = "AsterInput";
 
 function Settings() {
-  const { enabled } = useSettings(),
+  const { enabled, duo } = useSettings(),
     found = useUpdate();
+  const [act, setAct] = useState<PanelAct>("idle");
+  // The option the controller or the mouse is on, for the crab above to act out.
+  const on = (next: PanelAct) => ({ onFocusCapture: () => setAct(next), onMouseEnter: () => setAct(next) });
   return (
     <PanelSection>
+      {duo && <PanelCrab act={act} />}
       <PanelSectionRow>
-        <ToggleField label="Aster" checked={enabled} onChange={(enabled) => change({ enabled })} />
+        <div {...on(enabled ? "on" : "off")}>
+          <ToggleField
+            label="Aster"
+            checked={enabled}
+            onChange={(enabled) => {
+              change({ enabled });
+              setAct(enabled ? "on" : "off");
+            }}
+          />
+        </div>
       </PanelSectionRow>
       <PanelSectionRow>
-        {found.at === "newer" ? (
-          <ButtonItem layout="below" description={w("updateNote")} onClick={updateNow}>
-            {w("update")} v{found.release.version}
-          </ButtonItem>
-        ) : (
-          <ButtonItem
-            layout="below"
-            description={`v${version}${found.at === "unknown" ? "" : ` · ${w(found.at)}`}`}
-            disabled={found.at === "checking"}
-            onClick={() => void lookForUpdate(true)}
-          >
-            {w("updateCheck")}
-          </ButtonItem>
-        )}
+        <div {...on("update")}>
+          {found.at === "newer" ? (
+            <ButtonItem layout="below" description={w("updateNote")} onClick={updateNow}>
+              {w("update")} v{found.release.version}
+            </ButtonItem>
+          ) : (
+            <ButtonItem
+              layout="below"
+              description={`v${version}${found.at === "unknown" ? "" : ` · ${w(found.at)}`}`}
+              disabled={found.at === "checking"}
+              onClick={() => void lookForUpdate(true)}
+            >
+              {w("updateCheck")}
+            </ButtonItem>
+          )}
+        </div>
       </PanelSectionRow>
       <PanelSectionRow>
-        <ButtonItem layout="below" onClick={showLog}>
-          {w("log")}
-        </ButtonItem>
-        <ButtonItem layout="below" description={w("exportNote")} onClick={exportLog}>
-          {w("exportLog")}
-        </ButtonItem>
+        <div {...on("log")}>
+          <ButtonItem layout="below" onClick={showLog}>
+            {w("log")}
+          </ButtonItem>
+        </div>
+        <div {...on("export")}>
+          <ButtonItem layout="below" description={w("exportNote")} onClick={exportLog}>
+            {w("exportLog")}
+          </ButtonItem>
+        </div>
       </PanelSectionRow>
     </PanelSection>
   );

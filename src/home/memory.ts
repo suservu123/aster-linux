@@ -27,6 +27,8 @@ export const memory = {
   openPage: null as number | null,
   asked: false,
   tipTold: false,
+  /** How many times in a row the held D-pad has repeated. */
+  held: 0,
   lastLibrary: { routed: false, tab: 0, places: {} as Places, within: false, search: null as string | null },
 };
 

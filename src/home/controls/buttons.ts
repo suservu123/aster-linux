@@ -1,15 +1,17 @@
 // A / Enter / tap is press(). B / Esc / right click is back().
 // The order of the checks matters: whatever is on top is handled first.
 //
-// Uses: ../../animation/eye/signals.ts, ../../animation/motion.tsx, ../../components/corner/places.tsx, ../Launch.tsx,
-//   ./actions.ts, ../memory.ts, ../view/types.ts, ../../video/sounds.ts
+// Uses: ../../animation/eye/signals.ts, ../../animation/launch/Launch.tsx, ../../animation/motion.tsx,
+//   ../../components/corner/places.tsx, ./actions.ts, ../memory.ts, ../view/types.ts, ../../input/hand.tsx,
+//   ../../video/sounds.ts
 // Used by: ../Home.tsx, ../view/props.ts
 
+import { pillAt } from "../../input/hand.tsx";
 import { openUpdate, toggleMute, togglePercent } from "../../components/corner/places";
 
 import { cheer, sulk } from "../../animation/eye/signals";
 
-import { cancelCurrent, isLaunching } from "../Launch";
+import { cancelCurrent, isLaunching, skipShaders } from "../../animation/launch/Launch";
 
 import { dip } from "../../animation/motion";
 
@@ -69,7 +71,9 @@ export function makeButtons(h: HomeView, a: HomeActions) {
     toFound,
   } = a;
   const press = () => {
-    if (isLaunching()) return;
+    const pill = pillAt(h.root.current);
+    if (pill) return pill.click();
+    if (isLaunching()) return void skipShaders();
     if (typing) return toFound();
     cheer();
     dip(root.current!);

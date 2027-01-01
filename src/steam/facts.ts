@@ -25,7 +25,9 @@ function read(): Map<number, Entry> {
 
 export function recall(game: { id: number; name: string }, locale: string): Facts | undefined {
   const entry = read().get(game.id);
-  return entry?.name === game.name && entry.locale === locale && Array.isArray(entry.genres) ? entry : undefined;
+  return entry?.name === game.name && entry.locale.split("-")[0] === locale.split("-")[0] && Array.isArray(entry.genres)
+    ? entry
+    : undefined;
 }
 
 export function remember(

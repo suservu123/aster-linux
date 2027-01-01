@@ -49,7 +49,14 @@ export function Eye({
       ref={root}
       className={`eye${load ? " is-loading" : ""}${load?.status === "paused" ? " is-paused" : ""}${near ? " is-near" : ""}`}
       aria-hidden="true"
-      style={{ "--aster-iris": colours[0] } as CSSProperties}
+      style={
+        {
+          "--aster-iris": colours[0],
+          // The art's other colours blend in; a colour picked in the settings stays on its own.
+          "--aster-iris-2": eyeColour ? undefined : colours[1],
+          "--aster-iris-3": eyeColour ? undefined : (colours[2] ?? colours[1]),
+        } as CSSProperties
+      }
     >
       <svg className="eye-face" viewBox="0 0 100 100">
         <linearGradient id={`${mark}lid`} gradientUnits="userSpaceOnUse" x1="50" y1="0" x2="50" y2="100">

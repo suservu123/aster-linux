@@ -21,6 +21,7 @@ export const libraryFocusCss = `.aster-home .lib-strip { transition: opacity .35
 .aster-home.is-calm .lib-title > span { display: flex; }
 .aster-home.is-calm .lib-title > span > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .aster-home.is-calm .lib-title > span > :last-child { flex: none; }
+.aster-home .lib-jump { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 5; padding: ${rem(1)} ${rem(2.4)}; border-radius: ${rem(1.4)}; background: #000c; color: #fff; font-size: ${rem(3)}; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; }
 .aster-home .lib-tip { flex: none; margin-right: auto; padding-left: ${rem(1.6)}; display: flex; align-items: center; gap: ${rem(0.6)}; font-size: ${txt(1.2)}; font-weight: 500; color: var(--aster-ink); animation: aster-search-in .25s ease-out; }
 .aster-home .lib-tip .lib-key { align-self: center; margin: 0; }
 .aster-home .lib-count:has(+ .lib-tip) { margin-right: 0; }

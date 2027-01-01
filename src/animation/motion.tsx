@@ -1,10 +1,11 @@
 // Small shared helpers for enter/leave transitions and reduced motion.
 //
 // Uses: ../core/beat.ts, ../core/front.ts, ../core/settings.ts, ../video/quality.ts
-// Used by: ../controller/labStage.tsx, ../home/Launch.tsx, ../home/LaunchWave.tsx, ../home/controls/actions.ts,
-//   ../home/controls/buttons.ts, ../home/hooks/useBackdrop.ts, ../home/hooks/useHomeState.ts,
-//   ../home/hooks/useTrailerPreload.ts, ../home/view/Backdrop.tsx, ../home/view/LibraryArea.tsx,
-//   ../home/view/Overlays.tsx, ../home/view/TopBar.tsx, ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx
+// Used by: ./launch/Launch.tsx, ./launch/LaunchShaders.tsx, ./launch/LaunchStage.tsx, ./launch/LaunchWave.tsx,
+//   ./mascots/BuildCrew.tsx, ../controller/labStage.tsx, ../home/controls/actions.ts, ../home/controls/buttons.ts,
+//   ../home/hooks/useBackdrop.ts, ../home/hooks/useHomeState.ts, ../home/hooks/useTrailerPreload.ts,
+//   ../home/view/Backdrop.tsx, ../home/view/LibraryArea.tsx, ../home/view/Overlays.tsx, ../home/view/TopBar.tsx,
+//   ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx, ../pages/GamePage.tsx
 
 import { every, isSeen, watchSeen } from "../core/front";
 import { keepBeat } from "../core/beat";

@@ -1,7 +1,7 @@
 // What happens when something is opened, picked or closed. Called by ./buttons.ts, ./dpad.ts and ../view/.
 //
-// Uses: ../../animation/eye/signals.ts, ../../animation/motion.tsx, ../../components/corner/places.tsx,
-//   ../../core/settings.ts, ../Launch.tsx, ../hooks/useHomeState.ts, ../memory.ts, ../tonight.ts,
+// Uses: ../../animation/eye/signals.ts, ../../animation/launch/Launch.tsx, ../../animation/motion.tsx,
+//   ../../components/corner/places.tsx, ../../core/settings.ts, ../hooks/useHomeState.ts, ../memory.ts, ../tonight.ts,
 //   ../../library/tabs.ts, ../../pages/Wifi.tsx, ../../steam/steam.ts, ../../video/sounds.ts
 // Used by: ../Home.tsx, ./buttons.ts, ./dpad.ts, ./list.ts, ./paging.ts, ../hooks/useControlEffects.ts,
 //   ../view/props.ts
@@ -14,7 +14,7 @@ import { openSettings, type Going } from "../../components/corner/places";
 import { refuse } from "../../animation/eye/signals";
 
 import { SORTS } from "../../library/tabs";
-import { isLaunching, launch } from "../Launch";
+import { isLaunching, launch } from "../../animation/launch/Launch";
 import { change } from "../../core/settings";
 import { dive, nudge, takeOff } from "../../animation/motion";
 

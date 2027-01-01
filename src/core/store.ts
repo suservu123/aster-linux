@@ -1,6 +1,6 @@
 // Talks to the Steam store and finds music.
 //
-// Uses: ./i18n.ts, ./log.ts, ../steam/facts.ts, ../steam/steam.ts, ../steam/storeInfo.ts
+// Uses: ./i18n.ts, ./lang.ts, ./log.ts, ../steam/facts.ts, ../steam/steam.ts, ../steam/storeInfo.ts
 // Used by: ../home/hooks/useColours.ts, ../home/hooks/useInfo.ts, ../pages/settings/Audio.tsx,
 //   ../video/player/earlyTrailer.ts, ../video/player/file.ts, ../video/player/song.ts, ../video/trailer.tsx
 
@@ -8,6 +8,7 @@ import { note } from "./log.ts";
 import { fetchNoCors } from "@decky/api";
 import { recall, remember } from "../steam/facts.ts";
 import { locale } from "./i18n.ts";
+import { storeLanguage } from "./lang.ts";
 import type { Game } from "../steam/steam.ts";
 import {
   cleanName,
@@ -47,7 +48,7 @@ async function fromSteam(win: SteamWindow, game: Game): Promise<StoreInfo | null
       )
     : game.id;
   if (!id) return null;
-  const language = locale.startsWith("vi") ? "vietnamese" : "english";
+  const language = storeLanguage(locale);
   const ask = async (country = "") =>
     parseStore(await (await get(win, `${store}/appdetails?appids=${id}&l=${language}${country}`)).json(), id);
   return (await ask()) ?? (await ask("&cc=us"));
@@ -193,7 +194,7 @@ const KEPT = 30;
 const known = new Map<string, Promise<StoreInfo | null>>();
 
 export const RETRY_MS = [3000, 6000, 12000, 24000];
-export const isKnown = (game: Game, youtube: boolean) => known.has(`${game.id} ${youtube}`);
+export const isKnown = (game: Game, youtube: boolean) => known.has(`${game.id} ${youtube} ${locale}`);
 export const loadTrailers = (win: SteamWindow, game: Game, youtube: boolean, signal: AbortSignal) =>
   persist(async () => {
     if (signal.aborted) return [];
@@ -203,7 +204,7 @@ export const loadTrailers = (win: SteamWindow, game: Game, youtube: boolean, sig
   }, RETRY_MS);
 
 export function loadInfo(win: SteamWindow, game: Game, youtube: boolean): Promise<StoreInfo | null> {
-  const key = `${game.id} ${youtube}`;
+  const key = `${game.id} ${youtube} ${locale}`;
   let info = known.get(key);
   if (!info) {
     const forget = () => void known.delete(key);

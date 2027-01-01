@@ -1,14 +1,17 @@
 // Downloads page.
 //
-// Uses: ../animation/Eye.tsx, ../animation/eye/signals.ts, ../animation/motion.tsx, ../components/Corner.tsx,
+// Uses: ../animation/Eye.tsx, ../animation/eye/signals.ts, ../animation/launch/Launch.tsx,
+//   ../animation/mascots/TeaParty.tsx, ../animation/motion.tsx, ../components/Corner.tsx,
 //   ../components/corner/places.tsx, ../core/format.ts, ../core/i18n.ts, ../core/settings.ts, ../home/Home.tsx,
-//   ../home/Launch.tsx, ../home/hooks/useColours.ts, ../home/hooks/useScenes.ts, ../home/parts/shelf.tsx,
-//   ../input/hand.tsx, ../steam/downloads.ts, ../steam/steam.ts, ../steam/transfers.ts, ../theme/font.ts,
+//   ../home/hooks/useColours.ts, ../home/hooks/useScenes.ts, ../home/parts/shelf.tsx, ../input/hand.tsx,
+//   ./GamePage.tsx, ../steam/downloads.ts, ../steam/steam.ts, ../steam/transfers.ts, ../theme/font.ts,
 //   ../theme/icons.tsx, ../theme/style.ts, ../theme/useFit.ts, ../video/sounds.ts
 // Used by: ../index.tsx
 
+import { TeaParty } from "../animation/mascots/TeaParty";
+import { twoWays, type Ask } from "./GamePage";
 import { useFit } from "../theme/useFit";
-import { ConfirmModal, Focusable, GamepadButton, Navigation, showModal, type GamepadEvent } from "@decky/ui";
+import { Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   besideCorner,
@@ -36,10 +39,10 @@ import { locale, phase, t } from "../core/i18n";
 import { icon, PAUSE, PLAY, SQUARE, TRAY } from "../theme/icons";
 import { dip, fly, nudge, Presence, takeOff, useMood } from "../animation/motion";
 import { useSettings } from "../core/settings";
-import { HandKeys, useHand } from "../input/hand";
+import { HandKeys, useHand, dropPill, pillAt, takePill } from "../input/hand";
 import { sound as play } from "../video/sounds";
 import { gameById, openNetworkSettings, readShelf, type Game } from "../steam/steam";
-import { launch } from "../home/Launch";
+import { launch } from "../animation/launch/Launch";
 import { barsCss, css } from "../theme/style";
 import { transfersOf, type Transfer, type Transfers } from "../steam/transfers";
 
@@ -55,21 +58,15 @@ interface Item {
   icon?: ReactNode;
   run: () => void;
   main?: boolean;
+  /** The menu stays open for a second press. */
+  stays?: boolean;
 }
 type Card = { game: Game; load?: Transfer };
 
-const askStop = (load: Transfer, game: Game) =>
-  void showModal(
-    <ConfirmModal
-      strTitle={`${t("stop")}: ${game.name}`}
-      strDescription={t(game.installed ? "stopUpdate" : "stopSure")}
-      strOKButtonText={t("stop")}
-      onOK={() => {
-        sulk();
-        stopDownload(load, game.installed);
-      }}
-    />,
-  );
+const halt = (load: Transfer, game: Game) => {
+  sulk();
+  stopDownload(load, game.installed);
+};
 
 const sizes = ({ done, total }: Transfer) =>
   total > 0 ? `${diskSize(done, locale)} / ${diskSize(total, locale)}` : "";
@@ -86,7 +83,7 @@ const stateOf = (load: Transfer) =>
         ? load.phases.map(phase).join(" · ")
         : t(load.status);
 
-function menuFor({ game, load }: Card, openGame: (game: Game) => void): Item[] {
+function menuFor({ game, load }: Card, openGame: (game: Game) => void, ask: Ask): Item[] {
   return [
     ...(load ? [{ label: t("downloadNow"), run: () => downloadNow(load, load.scheduled) }] : []),
     ...(load?.status === "paused"
@@ -96,7 +93,13 @@ function menuFor({ game, load }: Card, openGame: (game: Game) => void): Item[] {
         : []),
     ...(game.installed ? [{ label: t("play"), run: () => launch(game) }] : []),
     { label: t("showGame"), run: () => openGame(game) },
-    ...(load ? [{ label: t("stop"), run: () => askStop(load, game) }] : []),
+    ...(load
+      ? [
+          ask.on === `menu${load.id}`
+            ? { label: t("again"), run: () => (ask.set(), halt(load, game)) }
+            : { label: t("stop"), stays: true, run: () => ask.set(`menu${load.id}`) },
+        ]
+      : []),
   ];
 }
 
@@ -136,6 +139,10 @@ function Screen({ transfers }: { transfers: Transfers }) {
     takeOff(root.current!, ".dl-logo");
     openHomeAt("page", id);
   };
+  const [asked, setAsked] = useState<string>();
+  const ask: Ask = { on: asked, set: setAsked };
+  // Moving off takes the question back.
+  useEffect(() => setAsked(undefined), [zone, picked, game?.id]);
   const actions: Item[] = !game
     ? [{ label: t("library"), run: () => openHomeAt("library"), main: true }]
     : load
@@ -148,7 +155,10 @@ function Screen({ transfers }: { transfers: Transfers }) {
                 run: () => (load.status === "paused" ? toggleDownload(load) : downloadNow(load, load.scheduled)),
                 main: true,
               },
-          { label: t("stop"), said: true, icon: SQUARE, run: () => askStop(load, game) },
+          ...twoWays(ask, `stop${load.id}`, { label: t("stop"), icon: SQUARE }, () => halt(load, game)).map((one) => ({
+            ...one,
+            said: true,
+          })),
           {
             label: t("launchWhenDone"),
             icon: load.launches ? TICK : BOLT,
@@ -160,7 +170,7 @@ function Screen({ transfers }: { transfers: Transfers }) {
           ...(game.installed ? [{ label: t("play"), icon: PLAY, run: () => launch(game), main: true }] : []),
           { label: t("showGame"), icon: OPTIONS, run: () => openGame(game), main: !game.installed },
         ];
-  const menu = rest[at] ? menuFor(rest[at], openGame) : [];
+  const menu = rest[at] ? menuFor(rest[at], openGame, ask) : [];
   const buttonAt = clamp(button, actions.length),
     optionAt = clamp(option, menu.length);
 
@@ -202,16 +212,19 @@ function Screen({ transfers }: { transfers: Transfers }) {
   const press = () => {
     dip(root.current!);
     play("ok");
+    const pill = pillAt(root.current);
+    if (pill) return pill.click();
     if (corner) return pressCorner(corner);
     if (place === "actions") return actions[buttonAt].run();
     if (place === "cards") {
       setOption(0);
       return setZone("menu");
     }
-    setZone("cards");
+    if (!menu[optionAt]?.stays) setZone("cards");
     menu[optionAt]?.run();
   };
   const back = () => {
+    dropPill(root.current);
     play(corner || place === "menu" ? "hide" : "out");
     if (corner) setCorner(null);
     else if (place === "menu") setZone("cards");
@@ -225,8 +238,14 @@ function Screen({ transfers }: { transfers: Transfers }) {
     const key = event.detail.button;
     const down = key === GamepadButton.DIR_UP ? -1 : key === GamepadButton.DIR_DOWN ? 1 : 0;
     const step = key === GamepadButton.DIR_LEFT ? -1 : key === GamepadButton.DIR_RIGHT ? 1 : 0;
+    if (pillAt(root.current)) {
+      if (down < 0 || step < 0) dropPill(root.current);
+      return true;
+    }
     lookAt(step, down);
     const stuck = () => {
+      // Below the last thing on screen is the Back pill, when the pointer or the keys have it showing.
+      if (down > 0) takePill(root.current);
       nudge(root.current!, step, down);
       play("edge", step, down);
       refuse();
@@ -269,9 +288,10 @@ function Screen({ transfers }: { transfers: Transfers }) {
   };
   const byHand = useHand(root, { ways: "xy", steer, back });
   return (
-    <div ref={root} className={`aster-home is-downloads${mood}${place === "menu" ? " is-menu" : ""}`}>
+    <div ref={root} lang={locale} className={`aster-home is-downloads${mood}${place === "menu" ? " is-menu" : ""}`}>
       <style>{fontCss}</style>
       <style>{css + barsCss()}</style>
+      <TeaParty id={game?.id} on={load?.status === "running"} beside={!!rest.length} />
       <div className="bg">
         {scenes.map(({ serial, hero, ready }) => (
           <div key={serial} className={`bg-layer${ready ? " is-ready" : ""}`}>

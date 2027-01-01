@@ -30,7 +30,7 @@ import { Eye } from "../animation/Eye";
 import { lookAt, refuse } from "../animation/eye/signals";
 import { fontCss } from "../theme/font";
 import { Fallback, openHomeAt } from "../home/Home";
-import { t } from "../core/i18n";
+import { t, locale } from "../core/i18n";
 import { icon } from "../theme/icons";
 import { lookOf, lookVars, settingsLook } from "../theme/look";
 import { dip, nudge, useMood } from "../animation/motion";
@@ -363,6 +363,7 @@ function Screen() {
   return (
     <div
       ref={root}
+      lang={locale}
       className={`aster-home is-settings${mood}`}
       data-theme={settings.theme}
       style={{ ...look, "--aurora": `url("${AURORA}")` } as CSSProperties}
@@ -381,7 +382,7 @@ function Screen() {
         className={`eye-button corner-button${focused && corner === "eye" ? " is-focused" : ""}`}
         onClick={() => pressCorner("eye")}
       >
-        <Eye images={[]} colours={[look["--aster-accent"]]} />
+        <Eye images={[]} colours={["#1a9fff"]} />
         {focused && corner === "eye" && <span className="btn-tip">{t("steamMenu")}</span>}
       </div>
       <div className="set-title">

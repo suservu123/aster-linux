@@ -116,6 +116,7 @@ Aster chỉ gồm JavaScript, Python và dữ liệu, không có file nhị phâ
 - Bản 0.8.4: 105 phép thử chung và 22 phép thử tương thích: đạt.
 - Bản 0.8.5: 115 phép thử chung và 25 phép thử tương thích: đạt. Thêm một phép thử cho Steam menu, và ba phép thử cho phiên bản API của từng loader.
 - Bản 0.8.6: 119 phép thử chung và 26 phép thử tương thích: đạt. Thêm một phép thử bảo đảm ZIP không có mã riêng cho một loại chip, và ba phép thử cho các cảnh Aster vs Claude.
+- Bản 0.8.7: 136 phép thử chung và 26 phép thử tương thích: đạt trên macOS và bản demo. Chưa thử trên máy Linux thật.
 - **Cảnh báo "only supports version undefined"** là do bộ mô phỏng thiếu trường `_version`, không phải do Aster. Theo mã nguồn, Decky Loader 4.0.0 và Decky Reloaded cấp bản 3 nên không có cảnh báo. Decky Loader 3.3.1 chỉ có bản 2 nên cảnh báo thật sẽ hiện ("version 2"); nó vô hại, vì bản 3 chỉ thêm `tabsHook` mà Aster không dùng.
 - Bản ZIP trước đợt đối chiếu trượt 6 trong 19 phép thử lúc đó, đúng ở điểm 1 và 2 đã sửa.
 - `main.py` chạy bằng mã `sandboxed_plugin.py` thật của cả ba bản, trên Python 3.12, 3.13 và 3.14, với thư viện ngoài được thay bằng bản giả (chạy ngày 29/12/2026; phần Python không đổi từ đó). Chạy lại: `LOADER_SOURCE=<thư mục mã nguồn> python3 test/compat/host.py <plugin> '<một dòng của loaders.json>'`.

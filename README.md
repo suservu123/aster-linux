@@ -81,6 +81,13 @@ You need [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) or De
 - **What to play tonight?** picks a game for you.
 - **12 settings pages**, with themes, accents and sizes from small screens to 4K.
 - **Updates from inside Aster**, installed by Decky.
+- **Launch with shader progress**: when Steam compiles shaders, a bar shows how far it is; games that need none go straight in.
+- **Download right on the button**: Install or Update stretches into a progress bar. While plugged in, the eye and the crab build along it, and have tea on the Downloads page.
+- **Friends and cloud saves** on the game page: up to five friends playing it, and a cloud mark you press to sync again.
+- **Living game logo**: it lands, then beats softly; the halo stays off while a trailer plays.
+- **Crab and eye in the Steam menu** and in Aster's Decky panel.
+- **More ways to move**: ☰ or right click for the game menu, L2/R2 to jump between sections, and every page reachable by D-pad or keyboard.
+- **11 languages**: English, Vietnamese, German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil), Russian and Simplified Chinese.
 
 <details>
 <summary><b>Compared with the original Aster</b></summary>
@@ -131,7 +138,7 @@ Everything works with a controller, a mouse, a keyboard or touch; Aster follows 
 
 | | Status |
 |---|---|
-| Decky Reloaded | Aster 0.8.6 tested in simulation. Aster 0.8.1 ran on one PC. Also ran on Bazzite, see below. |
+| Decky Reloaded | Aster 0.8.7 tested in the demo and automated tests only. Aster 0.8.1 ran on one PC. Also ran on Bazzite, see below. |
 | Decky Loader | API verified, tested in simulation. Ran on Bazzite, see below. |
 | SteamOS | Not tested |
 | Bazzite | Tested on real hardware by the maintainer with both Decky Loader and Decky Reloaded; works well, Aster 0.8.6 included. Bazzite was the latest version as of December 30, 2026, and nearly all features were tried. Device model, exact Bazzite and loader versions and the features not tried: unspecified. |
@@ -268,7 +275,7 @@ Design, layout and motion of Home and the game page are based on **[Aster](https
 <summary><b>Everyone whose work is used</b></summary>
 <br>
 
-- `src/home/LaunchWave.tsx` and the motion in `src/home/Launch.tsx` come from Aster's code, changed to run in Steam's window.
+- `src/animation/launch/LaunchWave.tsx` and the motion in `src/animation/launch/Launch.tsx` come from Aster's code, changed to run in Steam's window.
 - `src/video/trailers.ts` and its test: [decky-trailer-hero](https://github.com/Ak4ai/decky-trailer-hero) by Ak4ai (Henrique), BSD-3-Clause, [license](LICENSE-decky-trailer-hero). Sound was added.
 - `src/video/anime4k/`: [Anime4K](https://github.com/bloc97/Anime4K) by bloc97, MIT, [license](LICENSE-Anime4K). `src/video/upscale.ts` runs it with WebGL.
 - **FluxArc / punktfunk** (MIT or Apache-2.0): direction from the gyro and how the DualSense model is cut, [license](LICENSE-FluxArc).

@@ -51,9 +51,10 @@ export const eyeCss = `.aster-home:not(:has(.eye.is-asleep)) .corner-battery.is-
 .aster-home .eye-dot { transform-origin: 50px 50px; }
 .aster-home :is(.eye-morph, .eye-extra) { opacity: 0; }
 .aster-home .eye-extra { fill: color-mix(in srgb, var(--aster-iris, #8ea4ff) 30%, #fff); }
+.aster-home .eye[style*="--aster-iris-3"] { --aster-iris-keep: 78%; }
 .aster-home .iris { stop-color: color-mix(in srgb, var(--aster-iris, #8ea4ff) 86%, #000); }
-.aster-home .iris-light { stop-color: color-mix(in srgb, var(--aster-iris, #8ea4ff) 72%, #fff); }
-.aster-home .iris-dark { stop-color: color-mix(in srgb, var(--aster-iris, #8ea4ff) 48%, #000); }
+.aster-home .iris-light { stop-color: var(--aster-iris-2, color-mix(in srgb, var(--aster-iris, #8ea4ff) 72%, #fff)); }
+.aster-home .iris-dark { stop-color: color-mix(in srgb, var(--aster-iris-3, var(--aster-iris, #8ea4ff)) var(--aster-iris-keep, 48%), #000); }
 .aster-home :is(.iris, .iris-light, .iris-dark) { transition: stop-color .7s ease-in-out; }
 .aster-home .eye-ring { stroke: url(#aster-lid); }
 .aster-home .eye-track { opacity: .25; }

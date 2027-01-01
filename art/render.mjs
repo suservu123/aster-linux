@@ -67,7 +67,7 @@ try {
   const all = { aurora, stick, ...Object.fromEntries(rest) };
   writeFileSync(
     new URL("../src/theme/art.ts", here),
-    `// Painted by art/render.mjs; not to be changed by hand.\nconst webp = (data: string) => \`data:image/webp;base64,\${data}\`;\nexport const AURORA = webp("${aurora}");\nexport const STICK = webp("${stick}");\nexport const PAD_ART = {\n${rest.map(([kind, data]) => `  ${kind}: webp("${data}"),`).join("\n")}\n};\n`,
+    `// Painted by art/render.mjs; not to be changed by hand.\n// Used by: ../core/screens.ts, ../controller/PadStage.tsx, ../pages/AuroraPage.tsx\nconst webp = (data: string) => \`data:image/webp;base64,\${data}\`;\nexport const AURORA = webp("${aurora}");\nexport const STICK = webp("${stick}");\nexport const PAD_ART = {\n${rest.map(([kind, data]) => `  ${kind}: webp("${data}"),`).join("\n")}\n};\n`,
   );
   for (const [name, data] of Object.entries(all)) {
     console.log(name, Math.round((data.length * 0.75) / 1024), "KB");

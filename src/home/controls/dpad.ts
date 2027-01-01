@@ -1,10 +1,11 @@
 // D-pad, stick, arrows and swipes (see ../../input/hand.tsx): moves the focus.
 //
-// Uses: ../../animation/eye/signals.ts, ../../components/corner/places.tsx, ../Launch.tsx, ./actions.ts, ../memory.ts,
-//   ../view/types.ts, ../../library/AddGame.tsx, ../../library/Library.tsx, ../../library/tabs.ts,
-//   ../../video/sounds.ts
+// Uses: ../../animation/eye/signals.ts, ../../animation/launch/Launch.tsx, ../../components/corner/places.tsx,
+//   ./actions.ts, ../memory.ts, ../view/types.ts, ../../input/hand.tsx, ../../library/AddGame.tsx,
+//   ../../library/Library.tsx, ../../library/tabs.ts, ../../video/sounds.ts
 // Used by: ../Home.tsx, ../view/props.ts
 
+import { dropPill, pillAt, takePill } from "../../input/hand.tsx";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
 
 import { besideCorner, cornerPlaces, type CornerButton } from "../../components/corner/places";
@@ -14,7 +15,7 @@ import { lookAt } from "../../animation/eye/signals";
 import { rowsSeen } from "../../library/Library";
 
 import { panelStep, stepGrid } from "../../library/tabs";
-import { isLaunching } from "../Launch";
+import { isLaunching } from "../../animation/launch/Launch";
 
 import { canAdd } from "../../library/AddGame";
 
@@ -24,7 +25,7 @@ import type { HomeActions } from "./actions.ts";
 import type { HomeView } from "../view/types.ts";
 import { memory, clamp } from "../memory.ts";
 
-export function makeDpad(h: HomeView, a: HomeActions) {
+export function makeDpad(h: HomeView, a: HomeActions, jump: (way: number) => boolean) {
   const {
     actions,
     add,
@@ -79,9 +80,18 @@ export function makeDpad(h: HomeView, a: HomeActions) {
   const onDirection = (event: GamepadEvent) => {
     if (isLaunching()) return true;
     bumped.current = false;
-    const handled = steer(event);
+    // A D-pad held up or down in the Library moves on by section once it has run a few rows.
+    const way =
+      event.detail.button === GamepadButton.DIR_UP ? -1 : event.detail.button === GamepadButton.DIR_DOWN ? 1 : 0;
+    memory.held = way && event.detail.is_repeat ? memory.held + 1 : 0;
+    if (memory.held >= 5 && h.zone === "library" && !corner && !typing && jump(way)) return true;
     const { DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN } = GamepadButton,
       { button } = event.detail;
+    if (pillAt(h.root.current)) {
+      if (button === DIR_UP || button === DIR_LEFT) dropPill(h.root.current);
+      return true;
+    }
+    const handled = steer(event);
     if (!bumped.current)
       play("move", +(button === DIR_RIGHT) - +(button === DIR_LEFT), +(button === DIR_DOWN) - +(button === DIR_UP));
     return handled;
@@ -91,7 +101,11 @@ export function makeDpad(h: HomeView, a: HomeActions) {
     const down = key === GamepadButton.DIR_UP ? -1 : key === GamepadButton.DIR_DOWN ? 1 : 0;
     const step = key === GamepadButton.DIR_LEFT ? -1 : key === GamepadButton.DIR_RIGHT ? 1 : 0;
     lookAt(step, down);
-    const stuck = () => bump(step, down);
+    const stuck = () => {
+      bump(step, down);
+      // Below the last thing on screen is the Back pill, when the pointer or the keys have it showing.
+      if (down > 0) takePill(h.root.current);
+    };
     if (wifi !== null) {
       if (clamp(wifiAt + down, wifiRows.length) === wifiAt) stuck();
       else setWifi(wifiAt + down);

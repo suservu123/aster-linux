@@ -1,4 +1,5 @@
 // The embedded font (generated data).
+// Used by: ../animation/launch/Launch.tsx, ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx, ../home/Home.tsx
 // Google Sans, as Aster has it: @fontsource-variable/google-sans 6.0.1, under the SIL Open Font License (LICENSE-GoogleSans).
 // It lies in the plugin itself, so nothing is fetched to show text.
 const FACES = [

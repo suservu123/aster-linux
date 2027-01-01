@@ -2,9 +2,6 @@
 // Used by: ../upscale.ts
 
 /*! Anime4K v4 by bloc97 (https://github.com/bloc97/Anime4K), MIT license: see LICENSE-Anime4K. */
-//
-// Used by: ../upscale.ts
-
 export const SMALL = `//!HOOK MAIN
 //!BIND MAIN
 //!SAVE conv2d_tf

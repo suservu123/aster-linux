@@ -2,27 +2,31 @@
 // First priority: the player can always move and go back. If Aster crashes, Fallback shows Steam's Home.
 // Flow: hooks/ (what is selected) -> controls/ (what a press does) -> view/ (draws it).
 //
-// Uses: ../animation/Waking.tsx, ../animation/eye/signals.ts, ../core/i18n.ts, ../core/settings.ts, ./Fallback.tsx,
-//   ./Launch.tsx, ./controls/actions.ts, ./controls/buttons.ts, ./controls/dpad.ts, ./controls/list.ts,
-//   ./controls/paging.ts, ./hooks/useControlEffects.ts, ./hooks/useEyeMood.ts, ./hooks/useHomeState.ts,
-//   ./hooks/useShelf.ts, ./memory.ts, ./view/Backdrop.tsx, ./view/LibraryArea.tsx, ./view/Overlays.tsx,
-//   ./view/Shelf.tsx, ./view/TopBar.tsx, ../input/hand.tsx, ../theme/font.ts, ../theme/style.ts
+// Uses: ../animation/Waking.tsx, ../animation/eye/signals.ts, ../animation/launch/Launch.tsx,
+//   ../components/GameSigns.tsx, ../core/i18n.ts, ../core/settings.ts, ./Fallback.tsx, ./controls/actions.ts,
+//   ./controls/buttons.ts, ./controls/dpad.ts, ./controls/list.ts, ./controls/paging.ts, ./hooks/useControlEffects.ts,
+//   ./hooks/useEyeMood.ts, ./hooks/useHomeState.ts, ./hooks/useShelf.ts, ./memory.ts, ./view/Backdrop.tsx,
+//   ./view/LibraryArea.tsx, ./view/Overlays.tsx, ./view/Shelf.tsx, ./view/TopBar.tsx, ../input/hand.tsx,
+//   ../pages/GamePage.tsx, ../steam/live.ts, ../steam/steamMenu.tsx, ../theme/font.ts, ../theme/style.ts
 // Used by: ../index.tsx, ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx, ../pages/settings/Animation.tsx,
 //   ../pages/settings/System.tsx
 
 import { Focusable } from "@decky/ui";
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { fontCss } from "../theme/font";
 import { cheer } from "../animation/eye/signals";
 
-import { t } from "../core/i18n";
+import { t, locale } from "../core/i18n";
+import { openGameMenu } from "../steam/steamMenu";
+import { needsUpdate } from "../steam/live";
+import { updateNow } from "../pages/GamePage";
 
-import { isLaunching } from "./Launch";
+import { isLaunching } from "../animation/launch/Launch";
 import { useSettings } from "../core/settings";
 
 import { skipWaking, Waking } from "../animation/Waking";
-import { HandKeys, useHand } from "../input/hand";
+import { HandKeys, useHand, dropPill } from "../input/hand";
 
 import { barsCss, css } from "../theme/style";
 
@@ -32,6 +36,7 @@ import { useHomeState, type HomeProps, type HomeState } from "./hooks/useHomeSta
 import { useEyeMood } from "./hooks/useEyeMood.ts";
 import { useControlEffects } from "./hooks/useControlEffects.ts";
 import { makeActions } from "./controls/actions.ts";
+import { useCloud } from "../components/GameSigns";
 import { buildActions } from "./controls/list.ts";
 import { makeButtons } from "./controls/buttons.ts";
 import { makeDpad } from "./controls/dpad.ts";
@@ -48,10 +53,15 @@ export { openHomeAt } from "./memory.ts";
 function AsterHome(props: HomeProps) {
   const h: HomeState = useHomeState(props, () => back());
   const a = makeActions(h);
-  const actions = buildActions(h, a);
+  const cloud = useCloud(h.page && h.game?.installed && !h.game.shortcut ? h.game.id : undefined);
+  const [asked, setAsked] = useState<string>();
+  // Leaving the page, or choosing another game, takes the question back.
+  useEffect(() => setAsked(undefined), [h.page, h.game?.id]);
+  const actions = buildActions(h, a, cloud, { on: asked, set: setAsked });
   useEyeMood(h, actions);
   const view = { ...h, actions };
-  const c = { ...makeButtons(view, a), ...makeDpad(view, a), ...makePaging(view, a) };
+  const paging = makePaging(view, a);
+  const c = { ...makeButtons(view, a), ...makeDpad(view, a, paging.jump), ...paging };
   const { press, back, onDirection, onButton } = c;
   useControlEffects(view, a, c);
   const {
@@ -87,6 +97,18 @@ function AsterHome(props: HomeProps) {
             : "xy",
     steer: waking ? skipWaking : onDirection,
     back: waking ? skipWaking : back,
+    menu: (on) => {
+      if (waking || isLaunching()) return false;
+      const id = on?.closest("[data-id]")?.getAttribute("data-id");
+      // A right click beside every game stays Back; on a game's own page the whole page is that game.
+      if (on && !id && !page) return false;
+      const app = id ? (window as any).appStore?.GetAppOverviewByAppID?.(Number(id)) : seen?.app;
+      if (!app) return false;
+      if (openGameMenu(app, root.current!)) return true;
+      if (!page) return false;
+      actions[actions.length - 1]?.run();
+      return true;
+    },
     reach: () => {
       if (!corner || wifi !== null) return false;
       setCorner(null);
@@ -111,6 +133,7 @@ function AsterHome(props: HomeProps) {
     <div
       ref={root}
       onPointerDown={waking ? skipWaking : undefined}
+      lang={locale}
       className={`aster-home${lively}${page ? " is-page" : ""}${browsing ? " is-library" : ""}${zone === "trophies" || zone === "tonight" ? " is-covered" : ""}${verdictOfSearch}`}
     >
       <style>{fontCss}</style>
@@ -129,21 +152,29 @@ function AsterHome(props: HomeProps) {
         onOKButton={press}
         onButtonDown={onButton}
         onOKActionDescription={page ? t("select") : t("open")}
-        onCancelButton={back}
+        onCancelButton={() => {
+          dropPill(root.current);
+          return back();
+        }}
         onCancelActionDescription={zone === "shelf" ? undefined : t("back")}
         onOptionsButton={browsing ? resort : zone === "shelf" ? openTonight : undefined}
         onOptionsActionDescription={browsing ? t("sort") : zone === "shelf" ? t("tonight") : undefined}
+        onMenuButton={seen ? () => void (isLaunching() || openGameMenu(seen.app, root.current!)) : undefined}
+        onMenuActionDescription={seen && t("options")}
         onSecondaryButton={
           playable && !typing && zone !== "tonight"
             ? () => {
                 if (!isLaunching()) {
                   cheer();
-                  start(playable);
+                  if (needsUpdate(playable.app)) updateNow(playable);
+                  else start(playable);
                 }
               }
             : undefined
         }
-        onSecondaryActionDescription={playable && t(live?.id === playable.id ? "resume" : "play")}
+        onSecondaryActionDescription={
+          playable && t(live?.id === playable.id ? "resume" : needsUpdate(playable.app) ? "updateGame" : "play")
+        }
         {...(waking && {
           onGamepadDirection: skipWaking,
           onOKButton: skipWaking,

@@ -1,10 +1,10 @@
 // Interface sounds, made in code.
 //
 // Uses: ../core/log.ts, ../core/settings.ts
-// Used by: ../animation/Waking.tsx, ../controller/ControllerLab.tsx, ../home/Launch.tsx, ../home/TonightReel.tsx,
-//   ../home/controls/actions.ts, ../home/controls/buttons.ts, ../home/controls/dpad.ts, ../home/controls/list.ts,
-//   ../home/controls/paging.ts, ../home/hooks/useHomeState.ts, ../index.tsx, ../pages/AuroraPage.tsx,
-//   ../pages/DownloadPage.tsx, ../pages/settings/Audio.tsx, ./cinema.ts
+// Used by: ../animation/Waking.tsx, ../animation/launch/Launch.tsx, ../controller/ControllerLab.tsx,
+//   ../home/TonightReel.tsx, ../home/controls/actions.ts, ../home/controls/buttons.ts, ../home/controls/dpad.ts,
+//   ../home/controls/list.ts, ../home/controls/paging.ts, ../home/hooks/useHomeState.ts, ../index.tsx,
+//   ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx, ../pages/settings/Audio.tsx, ./cinema.ts
 
 import { note } from "../core/log.ts";
 import { currentSettings } from "../core/settings.ts";

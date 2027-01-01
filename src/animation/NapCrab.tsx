@@ -1,6 +1,7 @@
 // The crab while the screen rests: it plays, gets sleepy, and hides when you come back.
 //
-// Used by: ./Crab.tsx, ./Eye.tsx, ./eye/state.ts
+// Used by: ./Crab.tsx, ./Eye.tsx, ./eye/state.ts, ./launch/LaunchShaders.tsx, ./launch/LaunchStage.tsx,
+//   ./mascots/BuildCrew.tsx, ./mascots/PanelCrab.tsx, ./mascots/TeaParty.tsx, ../components/Corner.tsx
 
 import type { CSSProperties } from "react";
 
@@ -10,9 +11,9 @@ export const CrabFigure = () => (
       <rect key={x} className={`crab-leg leg-${i % 2}`} x={x} y="112" width="15" height="38" />
     ))}
     <g className="crab-body">
+      <rect x="45" y="0" width="180" height="120" />
       <rect className="crab-claw claw-0" x="15" y="60" width="38" height="30" />
       <rect className="crab-claw claw-1" x="217" y="60" width="38" height="30" />
-      <rect x="45" y="0" width="180" height="120" />
       <g className="crab-eyes">
         <rect x="75" y="30" width="15" height="30" />
         <rect x="180" y="30" width="15" height="30" />

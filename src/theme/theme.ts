@@ -1,7 +1,7 @@
 // Restyles Steam's own menus to match.
 //
 // Uses: ../core/front.ts, ../core/log.ts, ../core/settings.ts, ../input/hand.tsx, ../input/input.ts,
-//   ../steam/steam.ts, ./look.ts
+//   ../steam/steam.ts, ./css/menuFriends.ts, ./look.ts
 // Used by: ../index.tsx
 
 import { every } from "../core/front.ts";
@@ -11,6 +11,7 @@ import { note } from "../core/log.ts";
 import * as DFL from "@decky/ui";
 import { steamVars } from "./look.ts";
 import { currentSettings } from "../core/settings.ts";
+import { menuFriends } from "./css/menuFriends.ts";
 import { isMainMenuOpen, mainDocument } from "../steam/steam.ts";
 
 const ID = "aster-menus";
@@ -83,18 +84,25 @@ ${
 @media (prefers-reduced-motion: reduce) { [data-aster-menu] [role="menu"] > div { animation: none !important; } }
 `;
 
+/** The colour the corner eye has taken from the game's art. */
+const eyeColour = () =>
+  mainDocument()?.querySelector<HTMLElement>(".aster-home .eye")?.style.getPropertyValue("--aster-iris") ?? "";
+
 export function styleSteamMenus(): () => void {
   const { getGamepadNavigationTrees, gamepadContextMenuClasses, staticClasses } = DFL as any;
   const sheet = css(gamepadContextMenuClasses, staticClasses?.Title);
   const styled = new Set<Document>(),
     dragged = new Map<HTMLElement, () => void>();
   let page: Document | undefined, stopOutside: (() => void) | undefined;
+  let friends: { at: HTMLElement; stop: () => void } | undefined;
   const clear = () => {
     for (const doc of styled) {
       doc.getElementById(ID)?.remove();
       doc.querySelector("[data-aster-menu]")?.removeAttribute("data-aster-menu");
     }
     styled.clear();
+    friends?.stop();
+    friends = undefined;
     dragged.forEach((stop) => stop());
     dragged.clear();
     stopOutside?.();
@@ -124,6 +132,15 @@ export function styleSteamMenus(): () => void {
             dragged.delete(old);
           }
         if (!dragged.has(element)) dragged.set(element, dragScroll(element));
+        if (friends?.at !== element || !element.isConnected) {
+          friends?.stop();
+          friends = currentSettings().duo
+            ? { at: element, stop: menuFriends(element, isMainMenuOpen, eyeColour) }
+            : undefined;
+        } else if (!currentSettings().duo) {
+          friends.stop();
+          friends = undefined;
+        }
       }
       const { innerWidth = 0, innerHeight = 0 } = doc.defaultView ?? {},
         zoom = menuZoom(currentSettings().input, innerWidth, innerHeight);

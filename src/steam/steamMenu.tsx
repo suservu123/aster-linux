@@ -1,7 +1,7 @@
 // Opens Steam's own menu for a game.
 //
 // Uses: ../core/log.ts
-// Used by: ../home/controls/list.ts
+// Used by: ../home/Home.tsx, ../home/controls/list.ts
 
 import { note } from "../core/log";
 import * as DFL from "@decky/ui";

@@ -1,7 +1,7 @@
 // Appearance settings.
 //
-// Uses: ../../core/settings.ts, ../../core/words.ts, ../../home/hooks/useColours.ts, ../../home/parts/shelf.tsx,
-//   ./Companion.tsx, ./shared.tsx, ../../theme/look.ts
+// Uses: ../../core/lang.ts, ../../core/settings.ts, ../../core/words.ts, ../../home/hooks/useColours.ts,
+//   ../../home/parts/shelf.tsx, ./Companion.tsx, ./shared.tsx, ../../theme/look.ts
 // Used by: ../panes.tsx
 
 import { useRef, useState, type CSSProperties } from "react";
@@ -10,6 +10,7 @@ import { useColours } from "../../home/hooks/useColours";
 import { accentOf, ACCENTS, FOCI, lookOf, lookVars, sameLook, THEME_NAMES } from "../../theme/look";
 import { change, defaults } from "../../core/settings";
 import { w } from "../../core/words";
+import { LANGUAGES, NAMES } from "../../core/lang";
 import { type Shared, type Pane, useRows, useSample, pick, percent } from "./shared";
 import { LID } from "./Companion";
 
@@ -64,6 +65,14 @@ export function Appearance({ opened, inArt, enterArt }: Shared): Pane {
       </div>
     ),
     rows: [
+      {
+        kind: "choice",
+        id: "language",
+        label: w("language"),
+        names: [w("auto"), ...NAMES],
+        at: pick(LANGUAGES, settings.language),
+        set: (to) => change({ language: LANGUAGES[to] }),
+      },
       {
         kind: "choice",
         id: "theme",

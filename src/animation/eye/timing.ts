@@ -2,7 +2,7 @@
 //
 // Uses: ../moods.ts, ../../steam/status.ts
 // Used by: ../Eye.tsx, ./acts.ts, ./gaze.ts, ./listen.ts, ./live.ts, ./mood.ts, ./napCrab.ts, ./sleep.ts,
-//   ./useLidColours.ts
+//   ./useLidColours.ts, ../mascots/BuildCrew.tsx
 
 import { batteryOf } from "../../steam/status.ts";
 import { type MoodName } from "../moods.ts";

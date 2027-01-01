@@ -43,8 +43,16 @@ I want to change...
 ├─ Library ...................... library/Library.tsx  (rules: library/tabs.ts)
 ├─ Game page .................... pages/GamePage.tsx
 ├─ Downloads .................... pages/DownloadPage.tsx
+├─ Launch animation ............. animation/launch/
+├─ Shader compiling bar ......... animation/launch/LaunchShaders.tsx, steam/live.ts
+├─ Crab building a download ..... animation/mascots/BuildCrew.tsx
+├─ Tea party on Downloads ....... animation/mascots/TeaParty.tsx
+├─ Crab in Steam menus .......... animation/mascots/PanelCrab.tsx, theme/css/menuFriends.ts
+├─ Game logo beat and halo ...... home/parts/hero.tsx, theme/css/hero.ts
+├─ Friends, cloud, update ....... components/GameSigns.tsx
+├─ Languages .................... core/lang.ts, lang/*.json
 ├─ A setting .................... core/prefs.ts  +  pages/settings/
-├─ Words on screen .............. core/words.ts, core/i18n.ts
+├─ Words on screen .............. core/words.ts, core/i18n.ts, text in lang/*.json
 ├─ Colours and themes ........... theme/look.ts
 ├─ Trailer ...................... video/player/playIn.ts
 ├─ Game list and art ............ steam/steam.ts
@@ -65,6 +73,8 @@ animation/eye/
 └─ listen.ts, live.ts ........ mouse, sticks, requests from others
 animation/moods/ ............. the list of feelings
 animation/acts/ .............. the list of crab acts
+animation/mascots/ ........... crab scenes: building, tea, Steam menus
+animation/launch/ ............ everything between Play and the game
 animation/eye/timing.ts ...... how fast everything is
 ```
 

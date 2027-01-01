@@ -4,7 +4,7 @@
 //   ./css/downloads.ts, ./css/eye.ts, ./css/gamePage.ts, ./css/hero.ts, ./css/home.ts, ./css/library.ts,
 //   ./css/libraryFocus.ts, ./css/menus.ts, ./css/motion.ts, ./css/search.ts, ./css/shelf.ts, ./css/tonight.ts,
 //   ./css/touch.ts, ./css/transitions.ts, ./css/trophies.ts, ./css/waking.ts
-// Used by: ../controller/Skins.tsx, ../home/Home.tsx, ../home/Launch.tsx, ../pages/AuroraPage.tsx,
+// Used by: ../animation/launch/Launch.tsx, ../controller/Skins.tsx, ../home/Home.tsx, ../pages/AuroraPage.tsx,
 //   ../pages/DownloadPage.tsx
 
 import { baseCss } from "./css/base.ts";

@@ -1,9 +1,10 @@
 // List of settings, their choices and defaults.
 //
-// Uses: ../animation/moods.ts, ./machine.ts, ../input/input.ts, ../library/tabs.ts, ../theme/look.ts,
+// Uses: ../animation/moods.ts, ./lang.ts, ./machine.ts, ../input/input.ts, ../library/tabs.ts, ../theme/look.ts,
 //   ../video/quality.ts
 // Used by: ./settings.ts, ../video/loudness.ts
 
+import { LANGUAGES } from "./lang.ts";
 import { FOCI, THEME_NAMES, type FocusStyle, type ThemeName } from "../theme/look.ts";
 import { PEOPLE, type Person } from "../animation/moods.ts";
 import { SCREENS, type ScreenKind } from "./machine.ts";
@@ -48,6 +49,7 @@ export const defaults = {
   volume: 50,
   clicks: 60,
   sort: "recent" as Sort,
+  language: "",
   theme: "dynamic" as ThemeName,
   accent: "",
   dynamic: false,
@@ -113,6 +115,7 @@ const CHOICES: Partial<Record<keyof Settings, readonly unknown[]>> = {
   mode: MODES,
   screen: SCREENS,
   input: INPUTS,
+  language: LANGUAGES,
   theme: THEME_NAMES,
   focus: FOCI,
   person: Object.keys(PEOPLE),

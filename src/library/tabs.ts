@@ -83,6 +83,24 @@ export function turnPage(at: number, length: number, way: number, rows: number, 
   return Math.max(0, Math.min(length - 1, row * columns + (at % columns)));
 }
 
+/** What a game is filed under for L2 / R2: its letter, the month it was played, or a bucket of hours or gigabytes. */
+export function sectionOf(game: Game, sort: Sort): string {
+  const bucket = (value: number, steps: number[]) => String(steps.filter((step) => value >= step).pop() ?? 0);
+  if (sort === "name") return plain(game.name).match(/\p{L}/u)?.index === 0 ? plain(game.name)[0].toUpperCase() : "#";
+  if (sort === "mostPlayed") return bucket(game.minutes / 60, [0.01, 1, 10, 50, 100]);
+  if (sort === "size") return bucket(taken(game) / 1024 ** 3, [0.01, 5, 20, 50]);
+  const played = new Date(game.lastPlayed * 1000);
+  return game.lastPlayed ? `${played.getFullYear()}-${played.getMonth()}` : "";
+}
+
+/** Forward to the next section's first card; back to this section's first card, then the one before. */
+export function jumpSection(sections: string[], at: number, way: number): number {
+  const startOf = (i: number) => sections.indexOf(sections[i]);
+  if (way < 0) return at > startOf(at) ? startOf(at) : at ? startOf(at - 1) : 0;
+  const next = sections.findIndex((section, i) => i > at && section !== sections[at]);
+  return next < 0 ? sections.length - 1 : next;
+}
+
 export function panelStep(at: number, step: number, down: number, list: number, chosen: boolean): number {
   if (at < list)
     return (down > 0 && at === list - 1) || step > 0 ? list + (chosen ? 1 : 0) : Math.max(0, at + Math.min(down, 1));

@@ -81,6 +81,13 @@ Cần cài [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) ho�
 - **Tối nay chơi gì?** chọn game giúp bạn.
 - **12 trang cài đặt**, có chủ đề, màu nhấn và cỡ giao diện từ màn nhỏ tới 4K.
 - **Cập nhật ngay trong Aster**, do Decky cài.
+- **Mở game kèm tiến trình shader**: khi Steam biên dịch shader, có thanh cho biết đã tới đâu; game không cần thì vào thẳng.
+- **Tải game ngay trên nút bấm**: nút Cài đặt hoặc Cập nhật kéo dài thành thanh tiến trình. Khi cắm sạc, con mắt và cua cùng thi công trên thanh, và uống trà ở trang Tải xuống.
+- **Bạn bè và lưu đám mây** trên trang game: tối đa năm người bạn đang chơi, và dấu đám mây bấm vào để đồng bộ lại.
+- **Logo game sống động**: đáp xuống rồi đập nhịp nhẹ; không có viền sáng khi đang chiếu trailer.
+- **Cua và mắt trong menu Steam** và trong bảng Decky của Aster.
+- **Thêm cách điều hướng**: ☰ hoặc chuột phải mở menu game, L2/R2 nhảy theo mục, trang nào cũng tới được bằng D-pad hoặc bàn phím.
+- **11 ngôn ngữ**: tiếng Anh, Việt, Đức, Tây Ban Nha, Pháp, Ý, Nhật, Hàn, Bồ Đào Nha (Brazil), Nga và Trung giản thể.
 
 <details>
 <summary><b>So với Aster gốc</b></summary>
@@ -131,7 +138,7 @@ Dùng được bằng tay cầm, chuột, bàn phím hoặc cảm ứng; Aster t
 
 | | Trạng thái |
 |---|---|
-| Decky Reloaded | Aster 0.8.6 đã thử mô phỏng. Aster 0.8.1 đã chạy trên một máy thật. Cũng đã chạy trên Bazzite, xem bên dưới. |
+| Decky Reloaded | Aster 0.8.7 mới thử trên bản demo và kiểm thử tự động. Aster 0.8.1 đã chạy trên một máy thật. Cũng đã chạy trên Bazzite, xem bên dưới. |
 | Decky Loader | Đã đối chiếu API, đã thử mô phỏng. Đã chạy trên Bazzite, xem bên dưới. |
 | SteamOS | Chưa thử |
 | Bazzite | Người duy trì dự án đã thử trên máy thật với cả Decky Loader và Decky Reloaded; chạy tốt, gồm cả Aster 0.8.6. Bazzite là bản mới nhất tính đến ngày 30/12/2026, đã thử gần hết chức năng. Chưa ghi rõ: mẫu máy, số phiên bản cụ thể của Bazzite và hai loader, những chức năng chưa thử. |
@@ -268,7 +275,7 @@ Thiết kế, bố cục và chuyển động của Home và trang game dựa tr
 <summary><b>Tất cả những người có đóng góp được dùng</b></summary>
 <br>
 
-- `src/home/LaunchWave.tsx` và chuyển động trong `src/home/Launch.tsx` lấy từ mã của Aster, sửa để chạy trong cửa sổ Steam.
+- `src/animation/launch/LaunchWave.tsx` và chuyển động trong `src/animation/launch/Launch.tsx` lấy từ mã của Aster, sửa để chạy trong cửa sổ Steam.
 - `src/video/trailers.ts` và test của nó: [decky-trailer-hero](https://github.com/Ak4ai/decky-trailer-hero) của Ak4ai (Henrique), BSD-3-Clause, [giấy phép](LICENSE-decky-trailer-hero). Đã thêm phần tiếng.
 - `src/video/anime4k/`: [Anime4K](https://github.com/bloc97/Anime4K) của bloc97, MIT, [giấy phép](LICENSE-Anime4K). `src/video/upscale.ts` chạy nó bằng WebGL.
 - **FluxArc / punktfunk** (MIT hoặc Apache-2.0): cách tính hướng từ con quay và cách cắt mô hình DualSense, [giấy phép](LICENSE-FluxArc).

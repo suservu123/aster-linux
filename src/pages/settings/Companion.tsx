@@ -2,7 +2,8 @@
 //
 // Uses: ../../animation/Eye.tsx, ../../animation/eye/signals.ts, ../../animation/moods.ts, ../../core/settings.ts,
 //   ../../core/words.ts, ../../home/hooks/useColours.ts, ../rows.tsx, ./shared.tsx, ../../steam/steam.ts
-// Used by: ../../controller/tabs/Diagnostics.tsx, ../panes.tsx, ./Appearance.tsx, ./Misc.tsx
+// Used by: ../../animation/launch/LaunchShaders.tsx, ../../controller/tabs/Diagnostics.tsx, ../panes.tsx,
+//   ./Appearance.tsx, ./Misc.tsx
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cheer, feel } from "../../animation/eye/signals";

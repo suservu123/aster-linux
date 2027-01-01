@@ -1,17 +1,20 @@
 // Animation played while a game starts.
 //
-// Uses: ../animation/motion.tsx, ../core/i18n.ts, ../core/scene.ts, ../core/settings.ts, ./LaunchWave.tsx,
-//   ../steam/steam.ts, ../theme/font.ts, ../theme/style.ts, ../video/player/pause.ts, ../video/sounds.ts
-// Used by: ./Home.tsx, ./controls/actions.ts, ./controls/buttons.ts, ./controls/dpad.ts, ./controls/paging.ts,
-//   ../index.tsx, ../pages/DownloadPage.tsx, ../pages/GamePage.tsx
+// Uses: ./LaunchShaders.tsx, ./LaunchWave.tsx, ../motion.tsx, ../../core/i18n.ts, ../../core/scene.ts,
+//   ../../core/settings.ts, ../../steam/steam.ts, ../../theme/font.ts, ../../theme/style.ts,
+//   ../../video/player/pause.ts, ../../video/sounds.ts
+// Used by: ../../home/Home.tsx, ../../home/controls/actions.ts, ../../home/controls/buttons.ts,
+//   ../../home/controls/dpad.ts, ../../home/controls/paging.ts, ../../index.tsx, ../../pages/DownloadPage.tsx,
+//   ../../pages/GamePage.tsx
 
-import { isCalm } from "../animation/motion";
-import { fontCss } from "../theme/font";
-import { sound } from "../video/sounds";
+import { isCalm } from "../motion";
+import { fontCss } from "../../theme/font";
+import { sound } from "../../video/sounds";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LaunchShaders } from "./LaunchShaders";
 import { LaunchWave, prepareLaunchWave, type Wave } from "./LaunchWave";
-import { loadScene, readyScene, type Scene } from "../core/scene";
-import { currentSettings } from "../core/settings";
+import { loadScene, readyScene, type Scene } from "../../core/scene";
+import { currentSettings } from "../../core/settings";
 import {
   cancelLaunch,
   isRunning,
@@ -20,11 +23,13 @@ import {
   onGameInFront,
   onLaunch,
   play,
+  shaderProgress,
+  skipShaderStep,
   type Game,
-} from "../steam/steam";
-import { css } from "../theme/style";
-import { t } from "../core/i18n";
-import { holdTrailers, tellTrailers } from "../video/player/pause";
+} from "../../steam/steam";
+import { css } from "../../theme/style";
+import { locale } from "../../core/i18n";
+import { holdTrailers, tellTrailers } from "../../video/player/pause";
 
 const FLIGHT_MS = 1020 / 1.3;
 const LANDING_MS = 1010;
@@ -69,6 +74,10 @@ interface Shown {
   from?: { src: string; box: DOMRect };
   scene?: Scene;
   leaving?: boolean;
+  shaders?: number;
+  eye?: DOMRect;
+  colours?: string[];
+  seconds?: number;
 }
 const flightOf = ({ from }: Shown) => (from ? FLIGHT_MS : 350);
 const releaseOf = ({ from }: Shown) => (from ? LANDING_MS : 620);
@@ -176,12 +185,13 @@ function Curtain({ shown }: { shown: Shown }) {
           </div>
         )
       )}
-      <div className="launch-wait">
-        {t("starting")}
-        <i />
-        <i />
-        <i />
-      </div>
+      <LaunchShaders
+        colours={shown.colours}
+        from={shown.eye}
+        percent={shown.shaders}
+        seconds={shown.seconds ?? 0}
+        skip={skipShaders}
+      />
     </>
   );
 }
@@ -191,11 +201,18 @@ let current: number | null = null;
 let begin: ((game: Game) => void) | null = null;
 let stop: (() => void) | null = null;
 export const isLaunching = () => current !== null;
+let skip: (() => void) | null = null;
+/** Skips the shader step if one is on screen; false when there is none, so the press means something else. */
+export function skipShaders() {
+  skip?.();
+  return skip !== null;
+}
 export function cancelCurrent() {
   if (current === NOT_YET) stop?.();
   else if (current !== null) cancelLaunch(current);
 }
 export function launch(game: Game) {
+  if (skipShaders()) return;
   sound("launch");
   if (begin && currentSettings().launch) begin(game);
   else play(game);
@@ -213,6 +230,7 @@ export function Launch() {
     const clear = () => {
       serial++;
       current = null;
+      skip = null;
       timers.forEach(clearTimeout);
       timers = [];
     };
@@ -239,8 +257,16 @@ export function Launch() {
       );
       const box = mark?.getBoundingClientRect();
       const started = performance.now();
+      const iris = doc.querySelector(".aster-home .eye"),
+        style = iris && doc.defaultView!.getComputedStyle(iris),
+        colours =
+          style &&
+          ["--aster-iris", "--aster-iris-2", "--aster-iris-3"].map((name) => style.getPropertyValue(name).trim());
+      const eye = iris?.getBoundingClientRect();
       setShown({
         game: next,
+        eye: eye?.width ? eye : undefined,
+        colours: colours || undefined,
         started,
         from: mark && box?.width ? { src: mark.currentSrc || mark.src, box } : undefined,
       });
@@ -249,11 +275,40 @@ export function Launch() {
       });
       holdTrailers(true);
       tellTrailers(doc, "pause");
-      let ran = false;
+      let ran = false,
+        working = started,
+        since = 0;
+      const watchShaders = (action: number) =>
+        shaderProgress(action, (percent) => {
+          if (mine !== serial || current !== action) return;
+          if (percent === undefined) {
+            since = 0;
+            skip = null;
+          } else {
+            // Shaders can take many minutes: the clock that gives up on a launch starts again after them.
+            working = performance.now();
+            since ||= working;
+            // A second's grace, so the press that started the game does not skip as well.
+            skip = () => {
+              if (performance.now() - since >= 1000) skipShaderStep(action);
+            };
+          }
+          const seconds = since ? Math.floor((performance.now() - since) / 1000) : 0;
+          setShown((now) =>
+            now && (now.shaders !== percent || now.seconds !== seconds) ? { ...now, shaders: percent, seconds } : now,
+          );
+        });
       timers = [
         setInterval(() => {
           const running = isRunning(next);
-          const spent = performance.now() - started;
+          if (current !== null && current !== NOT_YET) watchShaders(current);
+          else if (current === null && since) {
+            // The launch's action is over, so its shader step is too.
+            since = 0;
+            skip = null;
+            setShown((now) => now && { ...now, shaders: undefined });
+          }
+          const spent = performance.now() - working;
           const over = spent > (current === NOT_YET ? SHOWN_MS : stopFront ? LONGEST_MS : SHOWN_MS);
           if (
             over ||
@@ -299,8 +354,9 @@ export function Launch() {
   return (
     <div
       ref={root}
+      lang={locale}
       className={`aster-launch${shown ? "" : " is-empty"}${shown?.leaving ? " is-leaving" : ""}`}
-      aria-hidden="true"
+      aria-hidden={shown?.shaders === undefined}
     >
       <style>{fontCss}</style>
       <style>{css}</style>

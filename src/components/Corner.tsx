@@ -1,10 +1,11 @@
 // The top right corner: controllers, network, battery, clock and shortcut icons.
 //
-// Uses: ../animation/eye/signals.ts, ./corner/battery.tsx, ./corner/network.tsx, ./corner/pads.tsx,
-//   ./corner/places.tsx, ./corner/steamStores.ts, ./notice.tsx, ../core/front.ts, ../core/i18n.ts,
+// Uses: ../animation/NapCrab.tsx, ../animation/eye/signals.ts, ./corner/battery.tsx, ./corner/network.tsx,
+//   ./corner/pads.tsx, ./corner/places.tsx, ./corner/steamStores.ts, ./notice.tsx, ../core/front.ts, ../core/i18n.ts,
 //   ../core/settings.ts, ../core/words.ts, ../input/pads.ts, ../steam/status.ts
 // Used by: ../home/view/TopBar.tsx, ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx
 
+import { CrabFigure } from "../animation/NapCrab";
 import { steam } from "./corner/steamStores";
 import { useUpdate } from "./notice";
 import { w } from "../core/words";
@@ -99,7 +100,7 @@ export function Corner({
   });
   const date = new Date(now.minute * 60_000),
     found = useUpdate();
-  const { muted } = useSettings();
+  const { muted, duo } = useSettings();
   const nameOf = (one: "update" | "sound" | Going) =>
     one === "sound"
       ? w(muted ? "unmute" : "mute")
@@ -127,6 +128,11 @@ export function Corner({
             onClick={() => (one === "sound" ? toggleMute() : one === "update" ? openUpdate() : onPlace(one))}
           >
             {icon}
+            {one === "update" && duo && (
+              <span className="update-crab" aria-hidden>
+                <CrabFigure />
+              </span>
+            )}
             {(over ?? at) === one && <span className="btn-tip">{nameOf(one)}</span>}
           </span>
         ))}

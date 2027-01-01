@@ -1,8 +1,9 @@
 // Touch and mouse support: swipe, scroll, right click, on-screen buttons.
 //
 // Uses: ../controller/PadStage.tsx, ../core/settings.ts, ./buttons.ts, ./input.ts
-// Used by: ../controller/ControllerLab.tsx, ../home/Home.tsx, ../home/parts/hero.tsx, ../library/Library.tsx,
-//   ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx, ../theme/theme.ts
+// Used by: ../controller/ControllerLab.tsx, ../home/Home.tsx, ../home/controls/buttons.ts, ../home/controls/dpad.ts,
+//   ../home/parts/hero.tsx, ../library/Library.tsx, ../pages/AuroraPage.tsx, ../pages/DownloadPage.tsx,
+//   ../theme/theme.ts
 
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
@@ -15,6 +16,8 @@ export interface Hand {
   ways: "x" | "y" | "xy";
   steer(event: GamepadEvent): unknown;
   back(): unknown;
+  /** Opens the menu of the game at this spot, or of the chosen one; false when there is none there. */
+  menu?(on?: Element): boolean;
   reach?(on: Element): boolean;
   beside?(on: Element): boolean;
 }
@@ -120,12 +123,21 @@ export function useHand(root: RefObject<HTMLElement | null>, hand: Hand): boolea
     on("contextmenu", (event) => {
       if ((event.target as Element).closest?.(".lab")) return;
       event.preventDefault();
-      now.current.back();
+      if (!now.current.menu?.(event.target as Element)) now.current.back();
+    });
+    on("keydown", (event) => {
+      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+      if (now.current.menu?.()) event.preventDefault();
     });
     return () => stop.abort();
   }, []);
   return shown;
 }
+
+/** The Back pill can be walked to: Down from a dead end lands on it, Up or Left leaves, OK presses it. */
+export const pillAt = (root: HTMLElement | null) => root?.querySelector<HTMLElement>(".hand-key.is-focused");
+export const dropPill = (root: HTMLElement | null) => pillAt(root)?.classList.remove("is-focused");
+export const takePill = (root: HTMLElement | null) => root?.querySelector(".hand-key")?.classList.add("is-focused");
 
 export function HandKeys({ keys }: { keys: { label: string; run: () => void }[] }) {
   const bar = useRef<HTMLDivElement>(null);

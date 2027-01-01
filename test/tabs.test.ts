@@ -1,7 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { columnsOf } from "../src/core/unit.ts";
-import { turnPage, cardOf, findGames, sortGames, COLUMNS, libraryTabs, stepGrid } from "../src/library/tabs.ts";
+import {
+  jumpSection,
+  sectionOf,
+  turnPage,
+  cardOf,
+  findGames,
+  sortGames,
+  COLUMNS,
+  libraryTabs,
+  stepGrid,
+} from "../src/library/tabs.ts";
 
 test("games are sorted into the Library's tabs, and empty tabs are left out", () => {
   const game = (id: number, name: string, installed: boolean, lastPlayed = 0, shortcut = false) =>
@@ -123,4 +133,19 @@ test("the Library's row follows the window, and stepping follows the row", () =>
   assert.equal(stepGrid(1, 10, 0, 1, 4), 5);
   assert.equal(stepGrid(3, 10, 1, 0, 4), 3);
   assert.equal(stepGrid(9, 10, 0, -1, 4), 5);
+});
+
+test("L2 and R2 go from one section to the next", () => {
+  const filed = ["A", "A", "B", "B", "C"];
+  assert.equal(jumpSection(filed, 0, 1), 2);
+  assert.equal(jumpSection(filed, 4, 1), 4);
+  assert.equal(jumpSection(filed, 3, -1), 2);
+  assert.equal(jumpSection(filed, 2, -1), 0);
+  assert.equal(jumpSection(filed, 0, -1), 0);
+  const game = { name: "Đảo", minutes: 700, lastPlayed: 0, installed: true, bytes: 0 } as any;
+  assert.deepEqual(
+    (["name", "mostPlayed", "size", "recent"] as const).map((sort) => sectionOf(game, sort)),
+    ["D", "10", "0", ""],
+  );
+  assert.equal(sectionOf({ ...game, name: "7 Days" }, "name"), "#");
 });
