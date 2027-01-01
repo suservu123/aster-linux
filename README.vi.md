@@ -15,7 +15,7 @@
 
 </div>
 
-https://github.com/user-attachments/assets/4620ab67-00be-4d5c-9bd5-ad96137d5ddc
+https://github.com/user-attachments/assets/d87f82fa-8e09-49cd-adac-fe7d54e0c976
 
 <p align="center"><sub>Video được ghi từ bản demo mô phỏng Steam.</sub></p>
 
