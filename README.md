@@ -11,13 +11,19 @@
 **English** · [Tiếng Việt](README.vi.md) · [Quick Installation](#quick-installation) · [FAQ](#faq) · [🗺️ **Code map (start here)**](DESIGN-SYSTEM.md)
 
 🔊 Unmute the player to hear the music and menu sounds.<br>
-<a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux-intro.mp4">Download 1080p video</a> · 90 s · 60 fps · 60.5 MB
+<a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.6/aster-linux-intro.mp4">Download 1080p video</a> · 90 s · 60 fps · 61.6 MB
 
 </div>
 
 https://github.com/user-attachments/assets/4620ab67-00be-4d5c-9bd5-ad96137d5ddc
 
 <p align="center"><sub>Recorded in the demo using a simulated Steam interface.</sub></p>
+
+## Funny Animations
+
+<img src="docs/shots/funny-animations.gif" width="100%" alt="36 short scenes of the eye and the crab, one per genre">
+
+The eye and Claude Code's crab act out all **36 game genres** together. In the settings this is called **Aster vs Claude**, and you can turn it off there.
 
 ## Quick Installation
 

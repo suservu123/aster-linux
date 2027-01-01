@@ -11,13 +11,19 @@
 [English](README.md) · **Tiếng Việt** · [Cài đặt nhanh](#cài-đặt-nhanh) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp) · [🗺️ **Sơ đồ mã nguồn (đọc từ đây)**](DESIGN-SYSTEM.md)
 
 🔊 Bật tiếng trên trình phát để nghe nhạc và âm thanh điều hướng.<br>
-<a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.5/aster-linux-intro.mp4">Tải video 1080p</a> · 90 s · 60 fps · 60,5 MB
+<a href="https://github.com/suservu123/aster-linux/releases/download/v0.8.6/aster-linux-intro.mp4">Tải video 1080p</a> · 90 s · 60 fps · 61,6 MB
 
 </div>
 
 https://github.com/user-attachments/assets/4620ab67-00be-4d5c-9bd5-ad96137d5ddc
 
 <p align="center"><sub>Video được ghi từ bản demo mô phỏng Steam.</sub></p>
+
+## Hoạt ảnh vui nhộn
+
+<img src="docs/shots/funny-animations.gif" width="100%" alt="36 cảnh ngắn của con mắt và chú cua, mỗi thể loại một cảnh">
+
+Con mắt và chú cua Claude Code cùng diễn đủ **36 thể loại game**. Trong cài đặt, tính năng này tên là **Aster vs Claude**, tắt được ở đó.
 
 ## Cài đặt nhanh
 
